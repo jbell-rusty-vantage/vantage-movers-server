@@ -78,7 +78,19 @@
         },
         "unknown_reason": "coverage_incomplete",
         "projection_revision": 41,
-        "computed_as_of": "2026-10-05T14:58:30.000Z"
+        "computed_as_of": "2026-10-05T14:58:30.000Z",
+        "overdue_leads": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        },
+        "calls_due_today": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        },
+        "sms_due_today": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        }
       },
       {
         "agent_id": "6650a1b2c3d4e5f60718293b",
@@ -120,7 +132,19 @@
         },
         "unknown_reason": "coverage_incomplete",
         "projection_revision": null,
-        "computed_as_of": null
+        "computed_as_of": null,
+        "overdue_leads": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        },
+        "calls_due_today": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        },
+        "sms_due_today": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        }
       },
       {
         "agent_id": "6650a1b2c3d4e5f60718293c",
@@ -162,7 +186,19 @@
         },
         "unknown_reason": "coverage_incomplete",
         "projection_revision": 39,
-        "computed_as_of": "2026-10-05T14:58:30.000Z"
+        "computed_as_of": "2026-10-05T14:58:30.000Z",
+        "overdue_leads": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        },
+        "calls_due_today": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        },
+        "sms_due_today": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        }
       },
       {
         "agent_id": "6650a1b2c3d4e5f60718293d",
@@ -208,7 +244,19 @@
         },
         "unknown_reason": "coverage_incomplete",
         "projection_revision": 40,
-        "computed_as_of": "2026-10-05T14:58:30.000Z"
+        "computed_as_of": "2026-10-05T14:58:30.000Z",
+        "overdue_leads": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        },
+        "calls_due_today": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        },
+        "sms_due_today": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        }
       },
       {
         "agent_id": "6650a1b2c3d4e5f60718293e",
@@ -254,7 +302,19 @@
         },
         "unknown_reason": "coverage_incomplete",
         "projection_revision": 33,
-        "computed_as_of": "2026-10-05T14:58:30.000Z"
+        "computed_as_of": "2026-10-05T14:58:30.000Z",
+        "overdue_leads": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        },
+        "calls_due_today": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        },
+        "sms_due_today": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        }
       },
       {
         "agent_id": "6650a1b2c3d4e5f60718293f",
@@ -296,7 +356,19 @@
         },
         "unknown_reason": "coverage_incomplete",
         "projection_revision": 12,
-        "computed_as_of": "2026-10-05T14:58:30.000Z"
+        "computed_as_of": "2026-10-05T14:58:30.000Z",
+        "overdue_leads": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        },
+        "calls_due_today": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        },
+        "sms_due_today": {
+          "value": null,
+          "unknown_reason": "cadence_disabled"
+        }
       }
     ],
     "unknown_reason": null
