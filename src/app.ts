@@ -1,6 +1,7 @@
 import granotRetentionCron from "./routes/granot-retention-cron.routes";
 import salesIntelligenceRetirementCron from "./routes/sales-intelligence-retirement-cron.routes";
 import ringcentralReceiptRetirementCron from "./routes/ringcentral-receipt-retirement-cron.routes";
+import dailyOperationsEventRetirementCron from "./routes/daily-operations-event-retirement-cron.routes";
 import entityChangeRetirementCron from "./routes/entity-change-retirement-cron.routes";
 import commandExecutionRetirementCron from "./routes/command-execution-retirement-cron.routes";
 import cors from "cors";
@@ -64,6 +65,7 @@ app.use(capacitySnapshotCronRoutes);
 app.use(granotRetentionCron);
 app.use(salesIntelligenceRetirementCron);
 app.use(ringcentralReceiptRetirementCron);
+app.use(dailyOperationsEventRetirementCron);
 app.use(entityChangeRetirementCron);
 app.use(commandExecutionRetirementCron);
 app.use(leadMessagingCronRoutes);
