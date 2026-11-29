@@ -3,6 +3,7 @@ import salesIntelligenceRetirementCron from "./routes/sales-intelligence-retirem
 import ringcentralReceiptRetirementCron from "./routes/ringcentral-receipt-retirement-cron.routes";
 import dailyOperationsEventRetirementCron from "./routes/daily-operations-event-retirement-cron.routes";
 import entityChangeRetirementCron from "./routes/entity-change-retirement-cron.routes";
+import commandExecutionRetirementCron from "./routes/command-execution-retirement-cron.routes";
 import cors from "cors";
 import express, { type Request, type Response } from "express";
 import mongoose from "mongoose";
@@ -66,6 +67,7 @@ app.use(salesIntelligenceRetirementCron);
 app.use(ringcentralReceiptRetirementCron);
 app.use(dailyOperationsEventRetirementCron);
 app.use(entityChangeRetirementCron);
+app.use(commandExecutionRetirementCron);
 app.use(leadMessagingCronRoutes);
 app.use(cplCorrectionCronRoutes);
 app.use(twilioMessageStatusRoutes);

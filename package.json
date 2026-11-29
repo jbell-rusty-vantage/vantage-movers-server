@@ -92,6 +92,7 @@
     "ringcentral:receipt-retirement": "node --env-file=.env --import tsx ops/ringcentral/receipt-retirement.ts",
     "dailyops:event-retirement": "node --env-file=.env --import tsx ops/daily-operations/event-retirement.ts",
     "domain:entity-change-retirement": "node --env-file=.env --import tsx ops/domain-commands/entity-change-retirement.ts",
+    "domain:command-execution-retirement": "node --env-file=.env --import tsx ops/domain-commands/command-execution-retirement.ts",
     "granot:call-lead-form-siblings": "node --env-file=.env --import tsx ops/sales-outreach/call-lead-form-siblings.ts",
     "outreach:call-leads-without-job": "node --env-file=.env --import tsx ops/sales-outreach/call-leads-without-job.ts",
     "outreach:rederive-contact-events": "node --env-file=.env --import tsx ops/sales-outreach/rederive-contact-events.ts",
