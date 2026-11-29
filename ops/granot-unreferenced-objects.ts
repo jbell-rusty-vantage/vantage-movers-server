@@ -194,8 +194,11 @@ async function apply(db: Db, manifestPath: string, limit: number) {
   };
   const outcomes: Record<string, number> = {};
   let acted = 0, failures = 0;
-  for (let start = 0; start < pending.length && acted < limit; start += 8) {
-    const batch = pending.slice(start, start + 8);
+  // `--limit` bounds mutations: each concurrent batch fits the remaining budget. A failure counts against
+  // it too, because it may have placed a hold before throwing; a re-run resumes from the object's own state.
+  for (let start = 0; start < pending.length && acted + failures < limit;) {
+    const batch = pending.slice(start, start + Math.min(8, limit - acted - failures));
+    start += batch.length;
     await Promise.all(batch.map(async (entry) => {
       try {
         const outcome = await applyEntry(store, db.databaseName, entry, guards, new Date());
