@@ -79,6 +79,10 @@
       "schedule": "3-59/10 * * * *"
     },
     {
+      "path": "/api/cron/entity-change-retirement",
+      "schedule": "3-59/10 * * * *"
+    },
+    {
       "path": "/api/cron/ringcentral-call-log-sync",
       "schedule": "*/30 * * * *"
     },
