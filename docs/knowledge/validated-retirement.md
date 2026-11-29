@@ -14,6 +14,7 @@ applies_to:
   - src/services/cloudStorage/namespaces.ts
   - src/services/granotHistory/retireOnUse.ts
   - src/services/granotHistory/endOfLife.ts
+  - src/services/granotHistory/unreferencedObjects.ts
   - src/services/domainCommands/retirement/shared.ts
   - src/services/domainCommands/retirement/entityChanges.ts
   - src/services/domainCommands/retirement/commandExecutions.ts
