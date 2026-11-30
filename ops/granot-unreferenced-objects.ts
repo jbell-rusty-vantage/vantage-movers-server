@@ -5,11 +5,11 @@
  *       Read-only: lists every object under history/granot/v1/<db>/, builds the set of hashes MongoDB rows name,
  *       downloads each unreferenced object (verified by SHA-256) and the live archives of its job, and classifies it
  *       `confirmed_superseded` or `held:<reason>`. MongoDB find only (secondary preferred); GCS list and get only.
- *   node --env-file=.env --import tsx ops/granot-unreferenced-objects.ts apply <manifest> --target=vantagemovers [--limit N]
- *       Owner-approved runs only. For up to N confirmed objects (default 200, at most 5000): re-check the live
- *       generation, that no row names the object and that its covering objects are still named; place the
+ *   node --env-file=.env --import tsx ops/granot-unreferenced-objects.ts apply <manifest> --target=vantagemovers [--limit N] --clearance=<private JSON evidence file>
+ *       Owner-approved runs only. For up to N attempted confirmed objects (default 200, at most 5000): re-check the live
+ *       generation, that no row names the object and that a fresh primary-read byte comparison still proves live, pinned covering archives; place the
  *       namespace review hold; on a later run (800 s after the hold) start the 90-day recovery clock through
- *       `startRecoveryClock` with `archiveObjectReferenced` as its guard. Restartable and idempotent: progress
+ *       `startRecoveryClock` with both reference and live-coverage checks inside its guard. Restartable and idempotent: progress
  *       is appended to <manifest>.apply.jsonl and the object's own state (hold token, clock) is authoritative.
  *   (--target=testvantagemovers_<x> targets a disposable test database instead of production.)
  *
@@ -26,10 +26,44 @@ import { evidenceFormat, liveRow } from "../src/services/granotHistory/evidenceP
 import { RETIRED_RECEIPT_FORMATS, restoreRetiredReceipt } from "../src/services/granotHistory/retiredRecords";
 import {
   applyEntry, classifyObject, decodeObject, evidenceDigests, objectReferenced, referencedHashes,
-  UNREFERENCED_REVIEW_TOKEN, type ApplyOutcome, type Coverage, type DocDigests, type ManifestEntry,
+  UNREFERENCED_REVIEW_TOKEN, verifyLiveCoverage, type ApplyOutcome, type Coverage, type DocDigests, type ManifestEntry,
 } from "../src/services/granotHistory/unreferencedObjects";
 
-const arg = (name: string) => process.argv.find((a) => a.startsWith(`${name}=`))?.slice(name.length + 1);
+export function parseArguments(args: string[]) {
+  const [mode, ...rest] = args;
+  if (mode !== "inventory" && mode !== "apply") throw new Error("Expected inventory | apply");
+  const options = new Map<string, string>(), files: string[] = [];
+  for (let i = 0; i < rest.length; i++) {
+    const value = rest[i]!;
+    if (!value.startsWith("--")) { files.push(value); continue; }
+    const split = value.indexOf("="), key = split < 0 ? value : value.slice(0, split);
+    if (!["--target", "--limit", "--clearance"].includes(key) || options.has(key)) throw new Error(`Unknown or duplicate option ${key}`);
+    const argument = split < 0 ? rest[++i] : value.slice(split + 1);
+    if (!argument || argument.startsWith("--")) throw new Error(`Missing value for ${key}`);
+    options.set(key, argument);
+  }
+  const database = options.get("--target");
+  if (!database || (database !== "vantagemovers" && !/^testvantagemovers_[a-z0-9]+$/.test(database))) throw new Error("Expected --target=vantagemovers | testvantagemovers_<x>");
+  if (files.length !== 1 || !files[0]!.endsWith(".json")) throw new Error("Supply exactly one private JSON manifest path");
+  const limit = Number(options.get("--limit") ?? 200);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 5000) throw new Error("Expected --limit=1..5000");
+  const clearance = options.get("--clearance");
+  if (mode === "apply" && !clearance) throw new Error("Apply requires --clearance=<private JSON evidence file>");
+  if (mode === "inventory" && (clearance || options.has("--limit"))) throw new Error("Inventory does not accept apply options");
+  return { mode, database, file: files[0]!, limit, clearance };
+}
+
+/** Manual attestations, not automated discovery of outside writers or backup health. Bound to this inventory and a short operating window. */
+export function assertClearance(value: unknown, database: string, manifestSha256: string, now = new Date()) {
+  const c = value as Record<string, unknown> | null;
+  const checked = Date.parse(String(c?.checked_at)), until = Date.parse(String(c?.valid_until));
+  if (!c || c.schema !== "granot-unreferenced-clearance-v1" || c.database !== database || c.manifest_sha256 !== manifestSha256 ||
+      !Number.isFinite(checked) || !Number.isFinite(until) || checked > +now || +now >= until || until - checked > 30 * 60_000 ||
+      typeof c.operator !== "string" || !c.operator.trim()) throw new Error("Missing, stale or mismatched cleanup clearance");
+  const evidence = c.evidence as Record<string, unknown> | undefined;
+  for (const key of ["external_writers_idle", "long_lived_readers_clear", "backup_restore_verified", "rollback_clear"])
+    if (typeof evidence?.[key] !== "string" || !(evidence[key] as string).trim()) throw new Error(`Cleanup clearance requires evidence: ${key}`);
+}
 const PRESERVE = { promoteValues: false, promoteLongs: false, promoteBuffers: false, bsonRegExp: true } as const;
 const NAME = /\/([a-f0-9]{64})\.bson\.gz$/;
 const CONCURRENCY = 24;
@@ -169,8 +203,13 @@ type Progress = { hash: string; outcome: ApplyOutcome; at: string };
 const TERMINAL = new Set<ApplyOutcome>(["released", "already_released", "object_missing", "generation_changed"]);
 const WAIT_MS = 800_000 + 60_000;
 
-async function apply(db: Db, manifestPath: string, limit: number) {
-  const manifest = JSON.parse(await readFile(manifestPath, "utf8")) as { summary: { database: string }; objects: ManifestEntry[] };
+async function apply(db: Db, manifestPath: string, limit: number, clearancePath: string) {
+  const manifestBytes = await readFile(manifestPath);
+  const manifestSha256 = digest(manifestBytes);
+  const clearance: unknown = JSON.parse(await readFile(clearancePath, "utf8"));
+  const cleared = async () => assertClearance(clearance, db.databaseName, manifestSha256);
+  await cleared(); // Before opening a release-capable store or any provider mutation.
+  const manifest = JSON.parse(manifestBytes.toString("utf8")) as { summary: { database: string }; objects: ManifestEntry[] };
   if (manifest.summary.database !== db.databaseName) throw new Error("Manifest is for another database");
   const progressPath = `${manifestPath}.apply.jsonl`;
   const last = new Map<string, Progress>();
@@ -187,23 +226,24 @@ async function apply(db: Db, manifestPath: string, limit: number) {
   });
   // The release capability exists only while the bucket rule deletes 90 days after the clock (checkRecoveryPolicy).
   const { store } = await openObjectStore(db, "granot-history", { capability: "release" });
-  const covered = new Map<string, Promise<boolean>>();
   const guards = {
     referenced: (hash: string) => objectReferenced(db, hash),
-    covered: (hash: string) => { let p = covered.get(hash); if (!p) { p = objectReferenced(db, hash); covered.set(hash, p); } return p; },
+    covered: (entry: ManifestEntry) => verifyLiveCoverage(db, store, entry),
+    cleared,
   };
   const outcomes: Record<string, number> = {};
-  let acted = 0, failures = 0;
-  // `--limit` bounds mutations: each concurrent batch fits the remaining budget. A failure counts against
-  // it too, because it may have placed a hold before throwing; a re-run resumes from the object's own state.
-  for (let start = 0; start < pending.length && acted + failures < limit;) {
-    const batch = pending.slice(start, start + Math.min(8, limit - acted - failures));
+  let acted = 0, failures = 0, attempted = 0;
+  // Bound objects attempted, including refusals that restore holds and ambiguous provider failures.
+  // Every concurrent batch fits the remaining budget; no read-only outcome replenishes it.
+  for (let start = 0; start < pending.length && attempted < limit;) {
+    const batch = pending.slice(start, start + Math.min(8, limit - attempted));
     start += batch.length;
+    attempted += batch.length;
     await Promise.all(batch.map(async (entry) => {
       try {
         const outcome = await applyEntry(store, db.databaseName, entry, guards, new Date());
         outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
-        if (outcome === "review_started" || outcome === "released") acted++;
+        if (outcome === "review_started" || outcome === "released" || outcome.endsWith("_reheld")) acted++;
         await appendFile(progressPath, JSON.stringify({ hash: entry.hash, outcome, at: new Date().toISOString() }) + "\n");
       } catch (error) {
         failures++;
@@ -212,37 +252,27 @@ async function apply(db: Db, manifestPath: string, limit: number) {
     }));
   }
   return { review_token: UNREFERENCED_REVIEW_TOKEN, confirmed: manifest.objects.filter((o) => o.class === "confirmed_superseded").length,
-    pending: pending.length, acted, outcomes, failures, progress: progressPath };
+    pending: pending.length, attempted, acted, outcomes, failures, progress: progressPath };
 }
 
 async function main() {
-  const mode = process.argv[2];
-  if (!["inventory", "apply"].includes(mode ?? "")) throw new Error("Expected inventory | apply");
+  const { mode, database, file, limit, clearance } = parseArguments(process.argv.slice(2));
   if (process.env.MONGO_DNS_SERVERS) dns.setServers(process.env.MONGO_DNS_SERVERS.split(",").map((s) => s.trim()));
-  const database = arg("--target");
-  if (!database || (database !== "vantagemovers" && !/^testvantagemovers_[a-z0-9]+$/.test(database))) throw new Error("Expected --target=vantagemovers | testvantagemovers_<x>");
-  const files = process.argv.slice(3).filter((a) => !a.startsWith("--"));
   const client = new MongoClient(process.env.MONGO_URI!, { maxPoolSize: 8, appName: "granot-unreferenced-objects" });
   try {
     const db = client.db(database);
-    let out: unknown;
     if (mode === "inventory") {
-      const file = files[0];
-      if (!file?.endsWith(".json")) throw new Error("Supply a new private JSON output file");
-      out = await inventory(db, file);
+      console.log(JSON.stringify(await inventory(db, file), null, 2));
     } else {
-      const file = files[0];
-      if (!file?.endsWith(".json")) throw new Error("Supply the inventory manifest");
-      const limit = Number(arg("--limit") ?? 200);
-      if (!Number.isInteger(limit) || limit < 1 || limit > 5000) throw new Error("Expected --limit=1..5000");
-      out = await apply(db, file, limit);
+      const out = await apply(db, file, limit, clearance!);
+      console.log(JSON.stringify(out, null, 2));
+      if (out.failures > 0) process.exitCode = 1;
     }
-    console.log(JSON.stringify(out, null, 2));
   } finally {
     await client.close();
   }
 }
-main().catch((e) => {
+if (require.main === module) main().catch((e) => {
   console.error(e instanceof Error ? e.message : e);
   process.exitCode = 1;
 });

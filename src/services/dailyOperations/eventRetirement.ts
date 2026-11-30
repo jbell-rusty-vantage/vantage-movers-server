@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { writeRetirementPack } from "../validatedRetirement/pack";
 import type { ClientSession, Db, Document, ObjectId } from "mongodb";
 import { getDailyOperationsCollectionName } from "../../config/domain/dailyOperations";
 import { logger } from "../../logger";
 import { DAILY_OPERATIONS_EVENT_TTL_INDEX, DAILY_OPERATIONS_LIVE_KIND } from "../../models/DailyOperationsEvent";
 import { toObjectId } from "../../utils/objectId";
-import { CONTENT_TYPES, isCloudStorageError, openObjectStore, retirementPackObjectName, sha256Hex, type ObjectStore } from "../cloudStorage";
-import { bson, decodePack, encodePack, packHoldsExactly, type RawRow } from "../salesIntelligence/retirement/pack";
+import { isCloudStorageError, openObjectStore, type ObjectStore } from "../cloudStorage";
+import { bson, decodePack, type RawRow } from "../salesIntelligence/retirement/pack";
 import { easternDayKey, easternInstantBounds, previousEasternDayKey } from "./dayDocument";
 
 /**
@@ -42,7 +43,6 @@ export const EVENT_SETTLE_MS = 5 * 60_000;
 export const EVENT_BATCH = 500;
 const EVENT_BATCH_BYTES = 8 * 1024 * 1024;
 const LEASE_MS = 3 * 60_000;
-const DAY_MS = 86_400_000;
 const NAMESPACE = "daily-operations-events" as const;
 const SCAN_HINT = DAILY_OPERATIONS_EVENT_TTL_INDEX.name;
 
@@ -204,31 +204,21 @@ export async function retireClosedDayEvents(db: Db, options: {
       const days = await loadDays(db, docs);
       const verdicts = docs.map((doc) => eventVerdict(doc, days.get(doc.day), window.cutoffDay));
       const raw: RawRow[] = rows.map((r) => ({ raw: r.raw, id: String(r.doc._id) }));
-      const bytes = encodePack(raw);
-      const sha = sha256Hex(bytes);
-      const name = retirementPackObjectName(store.prefix, db.databaseName, String(docs[0]!.day ?? easternDayKey(docs[0]!.createdAt)), sha);
-      const stored = await store.put({ name, bytes, contentType: CONTENT_TYPES.pack, customTime: now, metadata: { rows: String(rows.length) } });
-      if (stored.sha256 !== sha || !packHoldsExactly(stored.persisted, raw)) throw new Error("event_pack_verification_failed");
-      const ids = raw.map((r) => r.id).sort();
       const held: Record<string, number> = {};
       for (const v of verdicts) if (v.verdict === "hold") held[v.reason] = (held[v.reason] ?? 0) + 1;
       const retire = verdicts.filter((v) => v.verdict === "retire").length;
-      await db.collection(EVENT_ARCHIVE_PACKS_COLLECTION).updateOne({ name }, { $setOnInsert: {
-        name, generation: stored.generation, sha256: stored.sha256, size: stored.size, rows: rows.length,
-        first_id: toObjectId(ids[0]!), last_id: toObjectId(ids.at(-1)!),
+      const packed = await writeRetirementPack(db, { store, recoveryDays, catalog: EVENT_ARCHIVE_PACKS_COLLECTION, rows: raw, now, fields: {
         first_created_at: docs[0]!.createdAt, last_created_at: docs.at(-1)!.createdAt,
         days: [...new Set(docs.map((d) => String(d.day)))].sort(),
         retire, hold: rows.length - retire, held_reasons: held,
-        // One day before GCS can delete the object (the bucket counts whole days since its custom time).
-        created_at: now, expires_at: new Date(+now + (recoveryDays - 1) * DAY_MS),
-      } }, { upsert: true });
+      } });
       run.fenced += await fenceProven(db, raw.filter((_, i) => verdicts[i]!.verdict === "retire"), window.cutoffDay);
       cursor = next;
       const moved = await controls.updateOne({ _id: EVENT_RETIREMENT_CONTROL_ID, lease_owner: owner },
         { $set: { cursor, lease_until: new Date(clock() + LEASE_MS) } });
       run.batches++; run.rows += rows.length; run.retire += retire; run.hold += rows.length - retire;
       for (const [k, n] of Object.entries(held)) run.held_reasons[k] = (run.held_reasons[k] ?? 0) + n;
-      run.packs++; run.raw_bytes += raw.reduce((s, r) => s + r.raw.length, 0); run.packed_bytes += bytes.length;
+      run.packs++; run.raw_bytes += raw.reduce((s, r) => s + r.raw.length, 0); run.packed_bytes += packed.packed_bytes;
       if (moved.matchedCount !== 1) break; // lease lost: the next owner resumes from the stored cursor
     }
   } catch (error) {

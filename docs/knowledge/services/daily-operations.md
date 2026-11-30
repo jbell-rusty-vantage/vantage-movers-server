@@ -208,3 +208,12 @@ The snapshot reads run at most once per board build. The rebuild runs only on an
 - [`sales-outreach-desk.md`](./sales-outreach-desk.md) — goal milestones and Manager access.
 - [`job-number-timeline.md`](./job-number-timeline.md) — shares `leadArrivalInstant` for Lead arrival.
 - [`sheet-sync.md`](./sheet-sync.md) — source of `sheet_sync.completed` / `sheet_sync.failed` facts.
+
+
+### Recovery-clock and catalog guard (November 30, 2026)
+
+Before source removal or event-body compaction, `validatedRetirement/pack.ts` addresses a sealed pack by the **retirement day**, not the source record's day. Same-day retries reuse identical bytes; an aged retry writes a fresh day's pack instead of inheriting a nearly exhausted recovery clock. The configured object lifetime remains 90 days. The helper verifies the provider's live generation and actual recovery clock and refuses unless the catalog can remain usable for at least 60 days (the Owner's 60–90-day recovery band). Its expiry remains one day before that exact object's clock ends.
+
+The catalog is refreshed from the verified generation, including on retry after object recreation, rather than retaining stale generation metadata through `$setOnInsert`. A pinned read through the returned catalog must decode every original BSON row exactly before source mutation proceeds. Failure leaves source data unchanged. Source-byte transaction fences, usage predicates, duplicate fences, billing-evidence holds and enable switches are unchanged. These checks do not enable a retirement path or prove a production rollout.
+
+Daily Operations activation remains a separate gate: confirm how far back operators and investigation tools need complete event cards. A 400-day duplicate key is not 400-day full-card retention. Do not enable the 90-day card archive solely because this recovery-clock proof passes.

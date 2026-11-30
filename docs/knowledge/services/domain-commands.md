@@ -242,3 +242,10 @@ Measured baseline:
 - `entity_change_command_execution_id` and `domain_command_applied_at` have no code query in `src/`. They recorded 12 and 238 accesses; the source of those accesses is unmeasured.
 - Per-entity history reads chose `entity_change_entity_revision_unique` far more often (26,324) than `entity_change_entity_applied` (4). Which queries chose which index is unmeasured.
 - `domain_command_origin` serves only retired external-ingestion checks.
+
+
+### Recovery-clock and catalog guard (November 30, 2026)
+
+Before source removal or event-body compaction, `validatedRetirement/pack.ts` addresses a sealed pack by the **retirement day**, not the source record's day. Same-day retries reuse identical bytes; an aged retry writes a fresh day's pack instead of inheriting a nearly exhausted recovery clock. The configured object lifetime remains 90 days. The helper verifies the provider's live generation and actual recovery clock and refuses unless the catalog can remain usable for at least 60 days (the Owner's 60–90-day recovery band). Its expiry remains one day before that exact object's clock ends.
+
+The catalog is refreshed from the verified generation, including on retry after object recreation, rather than retaining stale generation metadata through `$setOnInsert`. A pinned read through the returned catalog must decode every original BSON row exactly before source mutation proceeds. Failure leaves source data unchanged. The delete transaction rechecks both exact source bytes and current eligibility (tails, newest revisions, hot Granot sources and referenced entities). Usage predicates, duplicate fences, billing-evidence holds and enable switches are unchanged. Operator restores or tail resets must still be isolated from a running retirement worker; snapshot rechecks do not serialize unrelated administrative writes. These checks do not enable a retirement path or prove a production rollout.
