@@ -72,9 +72,34 @@ async function main() {
     const afterFailure = await controls.findOne({ _id: COMMAND_EXECUTION_RETIREMENT_CONTROL_ID });
     assert.equal(afterFailure?.cursor, null); assert.equal(afterFailure?.lease_owner, null);
 
+    // An aged pre-existing clock must fail before deleting a source row.
+    const aged = createFakeObjectStore(options).store;
+    await assert.rejects(retireProvenCommandExecutions(db, { now, store: { ...aged,
+      put: (input) => aged.put({ ...input, customTime: new Date(+now - 89 * 86_400_000) }) } }), /recovery_window_short/);
+    assert.equal(await executions.countDocuments(), rows.length);
+
+    // A source restored while GCS is being verified invalidates the earlier eligibility proof.
+    const raced = createFakeObjectStore(options).store;
+    const restoredSource = new ObjectId((retired.provenance as { source_receipt_id: string }).source_receipt_id);
+    const racedRun = await retireProvenCommandExecutions(db, { now, store: { ...raced, readVerified: async (ref) => {
+      const bytes = await raced.readVerified(ref);
+      await db.collection("granot_webhook_receipts").updateOne({ _id: restoredSource }, { $set: { restored: true } }, { upsert: true });
+      return bytes;
+    } } });
+    assert.equal(racedRun.deleted, 0);
+    assert.equal(await executions.countDocuments(), rows.length);
+    await db.collection("granot_webhook_receipts").deleteOne({ _id: restoredSource });
+    await db.collection(COMMAND_EXECUTION_ARCHIVE_PACKS_COLLECTION).deleteMany({});
+    await controls.updateOne({ _id: COMMAND_EXECUTION_RETIREMENT_CONTROL_ID }, { $set: { cursor: null, pass_completed_at: null } });
+
     // 2. A run deletes exactly the one proven receipt (the Admin receipt is never read).
     const { store, bucket } = createFakeObjectStore(options);
-    const run = await retireProvenCommandExecutions(db, { now, store });
+    const run = await retireProvenCommandExecutions(db, { now, store: { ...store, put: async (input) => {
+      const written = await store.put(input);
+      await db.collection(COMMAND_EXECUTION_ARCHIVE_PACKS_COLLECTION).insertOne({ name: written.name, generation: "old-generation",
+        expires_at: new Date(+now + 1000), created_at: now });
+      return written;
+    } } });
     assert.deepEqual([run.rows, run.retire, run.deleted, run.packs, run.pass_completed], [5, 1, 1, 1, true]);
     assert.deepEqual(run.held_reasons, { billing_evidence_best_relocation: 1, source_receipt_hot: 1, key_not_receipt_bound: 1, entity_ref_missing: 1 });
     const left = new Set((await executions.find({}, { projection: { _id: 1 } }).toArray()).map((d) => String(d._id)));

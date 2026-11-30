@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Db, Document } from "mongodb";
+import type { ClientSession, Db, Document } from "mongodb";
 import { logger } from "../../../logger";
 import { toObjectId } from "../../../utils/objectId";
 import { ENTITY_CHANGE_COLLECTION } from "../../../models/EntityChange";
@@ -84,9 +84,9 @@ const changesOf = (db: Db) => db.collection(ENTITY_CHANGE_COLLECTION);
  * The newest `applied_at` a row may have: both tails' cursors less their 120 s overlap, and the settle. `null` when a tail
  * has never written its cursor (its first pass reads from "now", but a reset could read anything).
  */
-export async function reviewUntil(db: Db, now: Date): Promise<Date | null> {
+export async function reviewUntil(db: Db, now: Date, session?: ClientSession): Promise<Date | null> {
   const states = await db.collection("sales_intelligence_sync_state").find({ scope: { $in: [OUTREACH_LEAD_CHANGE_SCOPE, LEAD_LINK_CHANGE_SCOPE] } },
-    { projection: { scope: 1, "cursor.entity_change_applied_at": 1 } }).toArray();
+    { projection: { scope: 1, "cursor.entity_change_applied_at": 1 }, session }).toArray();
   const cursors = states.map((s) => s.cursor?.entity_change_applied_at).filter((d): d is Date => d instanceof Date);
   if (cursors.length !== 2) return null;
   const overlap = Math.max(LEAD_LINK_RESCAN_MS, OUTREACH_LEAD_CHANGE_OVERLAP_MS);
@@ -94,14 +94,14 @@ export async function reviewUntil(db: Db, now: Date): Promise<Date | null> {
 }
 
 /** Everything a batch's verdicts read: per Lead its newest revision and 50th newest instant, and the hot Granot records. */
-export async function loadIncidentFacts(db: Db, rows: readonly Document[], until: Date): Promise<IncidentFacts> {
+export async function loadIncidentFacts(db: Db, rows: readonly Document[], until: Date, session?: ClientSession): Promise<IncidentFacts> {
   const leads = [...new Set(rows.map((r) => String(r.entity?.id)))];
   const floors = new Map<string, Date | null>(), latest = new Map<string, number>();
   for (const lead of leads) {
     const scope = { "entity.model": "CallLead", "entity.id": lead };
-    const [newest] = await changesOf(db).find(scope, { sort: { revision_after: -1 }, limit: 1, projection: { revision_after: 1 } }).toArray();
+    const [newest] = await changesOf(db).find(scope, { sort: { revision_after: -1 }, limit: 1, projection: { revision_after: 1 }, session }).toArray();
     const [floor] = await changesOf(db).find(scope, { sort: { applied_at: -1 }, skip: NEWEST_KEPT - 1, limit: 1, projection: { applied_at: 1 },
-      hint: "entity_change_entity_applied" }).toArray();
+      hint: "entity_change_entity_applied", session }).toArray();
     latest.set(lead, Number(newest?.revision_after ?? -1));
     // Only rows strictly older than the 50th newest leave, so a tie at that instant stays whichever way the reader sorts it.
     floors.set(lead, floor?.applied_at instanceof Date ? floor.applied_at : null);
@@ -111,7 +111,7 @@ export async function loadIncidentFacts(db: Db, rows: readonly Document[], until
   const hot = new Set<string>();
   if (oids.length) {
     for (const name of ["granot_webhook_receipts", "granot_observations", "synchronization_decisions"]) {
-      for (const d of await db.collection(name).find({ _id: { $in: oids } }, { projection: { _id: 1 } }).toArray()) hot.add(String(d._id));
+      for (const d of await db.collection(name).find({ _id: { $in: oids } }, { projection: { _id: 1 }, session }).toArray()) hot.add(String(d._id));
     }
   }
   return { until, floors, latest, hot };
@@ -163,11 +163,16 @@ export async function retireIncidentEntityChanges(db: Db, options: {
         const entityRows: Record<string, number> = {};
         for (const d of provenDocs) entityRows[String(d.entity.id)] = (entityRows[String(d.entity.id)] ?? 0) + 1;
         const packed = await packAndCatalog(db, { store, recoveryDays, catalog: ENTITY_CHANGE_ARCHIVE_PACKS_COLLECTION, rows: proven,
-          day: new Date(Math.min(...times)), now, fields: {
+          now, fields: {
             entity_model: "CallLead", entity_ids: Object.keys(entityRows), entity_rows: entityRows,
             first_applied_at: new Date(Math.min(...times)), last_applied_at: new Date(Math.max(...times)), reviewed: rows.length, held_reasons: held,
           } });
-        run.deleted += await deleteExact(db, ENTITY_CHANGE_COLLECTION, proven);
+        run.deleted += await deleteExact(db, ENTITY_CHANGE_COLLECTION, proven, async (fresh, session) => {
+          const freshUntil = await reviewUntil(db, now, session);
+          if (!freshUntil) return new Set<string>();
+          const facts = await loadIncidentFacts(db, fresh, freshUntil, session);
+          return new Set(fresh.filter((doc) => entityChangeVerdict(doc, facts).verdict === "retire").map((doc) => String(doc._id)));
+        });
         run.packs++; run.packed_bytes += packed.packed_bytes; run.raw_bytes += proven.reduce((s, r) => s + r.raw.length, 0);
       }
       const last = rows.at(-1)!.doc;

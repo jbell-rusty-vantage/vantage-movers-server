@@ -73,9 +73,20 @@ async function main() {
     const afterFailure = await db.collection(EVENT_RETIREMENT_CONTROL_COLLECTION).findOne({ _id: EVENT_RETIREMENT_CONTROL_ID as never });
     assert.equal(afterFailure?.cursor, null); assert.equal(afterFailure?.lease_owner, null);
 
+    // A resumed pack cannot fence events when its provider recovery clock is nearly exhausted.
+    const aged = createFakeObjectStore(options).store;
+    await assert.rejects(retireClosedDayEvents(db, { now, store: { ...aged,
+      put: (input) => aged.put({ ...input, customTime: new Date(+now - 89 * 86_400_000) }) } }), /recovery_window_short/);
+    await unchanged([a._id, b._id, legacy._id, orphan._id, recent._id]);
+
     // 2. A run reviews the four events created before yesterday, archives all four and fences the three on closed days (one unversioned).
     const { store, bucket } = createFakeObjectStore(options);
-    const run = await retireClosedDayEvents(db, { now, store });
+    const run = await retireClosedDayEvents(db, { now, store: { ...store, put: async (input) => {
+      const written = await store.put(input);
+      await db.collection(EVENT_ARCHIVE_PACKS_COLLECTION).insertOne({ name: written.name, generation: "old-generation",
+        expires_at: new Date(+now + 1000), created_at: now });
+      return written;
+    } } });
     assert.deepEqual([run.rows, run.retire, run.hold, run.fenced, run.packs], [4, 3, 1, 3, 1]);
     assert.deepEqual(run.held_reasons, { day_missing: 1 });
     for (const e of [a, b, legacy]) {

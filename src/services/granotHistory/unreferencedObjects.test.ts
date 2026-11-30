@@ -37,12 +37,15 @@ test("apply re-verifies generation and references, drains the review, and protec
   let clock = new Date("2026-11-23T00:00:00Z");
   const { store, storage } = fakeGranotArchive(() => clock);
   const stored = await storage.store("testvantagemovers", bytes);
+  const createdAt = clock;
+  clock = new Date(+clock + 25 * 3600_000);
   const entry: ManifestEntry = { hash: stored.hash, generation: stored.generation, size: bytes.length, class: "confirmed_superseded", covering: ["c".repeat(64)] };
   const name = `history/granot/v1/testvantagemovers/${stored.hash.slice(0, 2)}/${stored.hash}.bson.gz`;
   let referenced = false, covered = true;
-  const guards = { referenced: async () => referenced, covered: async () => covered };
+  const guards = { referenced: async () => referenced, covered: async () => covered, cleared: async () => {} };
   const step = (e = entry) => applyEntry(store, "testvantagemovers", e, guards, clock);
 
+  assert.equal(await applyEntry(store, "testvantagemovers", entry, guards, createdAt), "recent");
   assert.equal(await step({ ...entry, generation: "1" }), "generation_changed");
   covered = false;
   assert.equal(await step(), "covering_gone");
@@ -51,14 +54,42 @@ test("apply re-verifies generation and references, drains the review, and protec
   assert.equal(await step(), "draining");
   clock = new Date(+clock + 861_000);
   referenced = true; // a locator appeared during the drain: the review is abandoned and the publisher hold restored
-  assert.equal(await step(), "now_referenced");
+  assert.equal(await step(), "now_referenced_reheld");
   assert.deepEqual((await store.stat(name))!.holds, { publisher: "1" });
   assert.equal((await store.stat(name))!.recoveryClockStartedAt, undefined);
 
   referenced = false;
+  clock = new Date(+clock + 25 * 3600_000);
   assert.equal(await step(), "review_started");
   clock = new Date(+clock + 861_000);
   assert.equal(await step(), "released");
   assert.ok((await store.stat(name))!.recoveryClockStartedAt);
   assert.equal(await step(), "already_released");
+});
+
+
+test("the final clock guard repeats coverage and clearance, and failed proofs re-hold rather than release", async () => {
+  for (const failure of ["coverage", "reference", "clearance", "read_error"] as const) {
+    let clock = new Date("2026-11-23T00:00:00Z");
+    const { store, storage } = fakeGranotArchive(() => clock);
+    const saved = await storage.store("testvantagemovers", bytes);
+    clock = new Date(+clock + 25 * 3600_000);
+    const entry: ManifestEntry = { hash: saved.hash, generation: saved.generation, size: bytes.length, class: "confirmed_superseded", job: "P1", covering: ["c".repeat(64)] };
+    let final = false;
+    const guards = {
+      referenced: async () => final && failure === "reference",
+      covered: async () => { if (final && failure === "read_error") throw new Error("read failed"); return !(final && failure === "coverage"); },
+      cleared: async () => { if (final && failure === "clearance") throw new Error("clearance expired"); },
+    };
+    assert.equal(await applyEntry(store, "testvantagemovers", entry, guards, clock), "review_started");
+    clock = new Date(+clock + 861_000);
+    const wrapped = Object.create(store) as typeof store;
+    wrapped.startRecoveryClock = async (ref, guard) => { final = true; return store.startRecoveryClock(ref, guard); };
+    const attempt = applyEntry(wrapped, "testvantagemovers", entry, guards, clock);
+    if (failure === "clearance" || failure === "read_error") await assert.rejects(attempt);
+    else assert.equal(await attempt, failure === "coverage" ? "covering_gone_reheld" : "now_referenced_reheld");
+    const state = await store.stat(`history/granot/v1/testvantagemovers/${saved.hash.slice(0, 2)}/${saved.hash}.bson.gz`);
+    assert.deepEqual(state!.holds, { publisher: "1" }, failure);
+    assert.equal(state!.recoveryClockStartedAt, undefined, failure);
+  }
 });

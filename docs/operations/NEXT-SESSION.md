@@ -1,5 +1,11 @@
 # Resume the server optimization sprint from main
 
+## November 30 retirement safety handoff
+
+- **Granot old GCS generations:** no bulk apply was verified. Use read-only inventory until a fresh candidate manifest, the live provider contract and a supervised one-object proof are ready. Before an authorized apply, verify the actual bucket rule, required recovery and rollback holdings, and the writer/reader clearance in the [runbook](../knowledge/granot-lifecycle/storage-retention-operations.md#unreferenced-older-objects). Do not adopt the original count as today's eligibility count.
+- **Post-use retirement:** qualify the gated Domain Command and Daily Operations paths independently. Require an actual archived original-ID read and an unchanged-source guard. Verify readers' historical-card needs before a Daily Operations change. Do not remove protected Best Relocation billing receipts, open Granot case evidence, or replay/dedupe fences. The older HTTP backlog still needs its own dry-run and supervised verification; it is not the GCS bulk inventory.
+- **Manual compaction:** use the [go/no-go record](ATLAS-MANUAL-COMPACTION.md). No automated compaction or primary force. The scoped code release is not an operational authorization.
+
 ## Start here — next session (November 23 evening close)
 
 **State at 18:53 New York, Nov 23.** `main` is `8e6c107d`; this session changed only docs. [Release record, evening follow-up](VALIDATED-RETIREMENT-RELEASE-2026-11-23.md#evening-follow-up-nov-23-18371846-new-york).

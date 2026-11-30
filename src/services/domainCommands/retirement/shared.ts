@@ -1,7 +1,8 @@
-import type { Db, Document, ObjectId } from "mongodb";
+import type { ClientSession, Db, Document, ObjectId } from "mongodb";
+import { writeRetirementPack } from "../../validatedRetirement/pack";
 import { toObjectId } from "../../../utils/objectId";
-import { CONTENT_TYPES, isCloudStorageError, openObjectStore, retirementPackObjectName, sha256Hex, type ObjectStore } from "../../cloudStorage";
-import { bson, decodePack, encodePack, packHoldsExactly, type RawRow } from "../../salesIntelligence/retirement/pack";
+import { isCloudStorageError, openObjectStore, type ObjectStore } from "../../cloudStorage";
+import { bson, decodePack, type RawRow } from "../../salesIntelligence/retirement/pack";
 
 /**
  * Validated retirement of Domain Command history (`entity_changes`, `domain_command_executions`; Owner decision 5,
@@ -21,7 +22,7 @@ export const RETIREMENT_PASS_INTERVAL_MS = 86_400_000;
 export const RETIREMENT_BATCH = 500;
 export const RETIREMENT_BATCH_BYTES = 8 * 1024 * 1024;
 const LEASE_MS = 3 * 60_000;
-const DAY_MS = 86_400_000;
+
 
 export type RetirementControl<C> = {
   _id: string; enabled_at?: Date; cursor?: C | null; pass_completed_at?: Date | null;
@@ -87,43 +88,27 @@ export async function openRetirementStore(db: Db, store?: ObjectStore) {
 
 /**
  * Packs the proven rows' exact BSON (90-day clock started), reads them back byte for byte, then writes one catalog row.
- * Throws before anything in MongoDB changes when the write or the read-back fails.
+ * Throws before any source row is deleted when the write, clock, catalog or read-back fails.
  */
 export async function packAndCatalog(db: Db, input: {
-  store: ObjectStore; recoveryDays: number; catalog: string; rows: readonly RawRow[]; day: Date; now: Date; fields: Document;
+  store: ObjectStore; recoveryDays: number; catalog: string; rows: readonly RawRow[]; now: Date; fields: Document;
 }) {
-  const bytes = encodePack(input.rows);
-  const sha = sha256Hex(bytes);
-  const name = retirementPackObjectName(input.store.prefix, db.databaseName, input.day.toISOString().slice(0, 10), sha);
-  const stored = await input.store.put({ name, bytes, contentType: CONTENT_TYPES.pack, customTime: input.now, metadata: { rows: String(input.rows.length) } });
-  if (stored.sha256 !== sha || !packHoldsExactly(stored.persisted, input.rows)) throw new Error("retirement_pack_verification_failed");
-  const ids = input.rows.map((r) => r.id).sort();
-  // A retry can reuse an object written earlier: its recovery clock started then, so the catalog row expires from it.
-  let clock = input.now;
-  if (!stored.created) {
-    const started = (await input.store.stat(name, stored.generation))?.recoveryClockStartedAt;
-    if (!started || Number.isNaN(Date.parse(started))) throw new Error("retirement_pack_clock_missing");
-    clock = new Date(started);
-  }
-  await db.collection(input.catalog).updateOne({ name }, { $setOnInsert: {
-    name, generation: stored.generation, sha256: stored.sha256, size: stored.size, rows: input.rows.length,
-    first_id: toObjectId(ids[0]!), last_id: toObjectId(ids.at(-1)!), ...input.fields,
-    // One day before GCS can delete the object (the bucket counts whole days since its custom time).
-    created_at: input.now, expires_at: new Date(+clock + (input.recoveryDays - 1) * DAY_MS),
-  } }, { upsert: true });
-  return { name, packed_bytes: bytes.length };
+  return writeRetirementPack(db, input);
 }
 
 /** Deletes the proven rows whose stored bytes are still exactly the archived ones, in one snapshot transaction. */
-export async function deleteExact(db: Db, collection: string, proven: readonly RawRow[]) {
+export async function deleteExact(db: Db, collection: string, proven: readonly RawRow[],
+  recheck: (rows: readonly Document[], session: ClientSession) => Promise<Set<string>>) {
   if (!proven.length) return 0;
   const session = db.client.startSession();
   try {
     return await session.withTransaction(async () => {
       const fresh = await db.collection(collection).find({ _id: { $in: proven.map((r) => toObjectId(r.id)) } }, { raw: true, session }).toArray() as unknown as Buffer[];
       const archived = new Map(proven.map((r) => [r.id, r.raw]));
-      const same = fresh.map((raw) => Buffer.from(raw)).filter((raw) => archived.get(String(bson.deserialize(raw)._id))?.equals(raw))
-        .map((raw) => bson.deserialize(raw)._id as ObjectId);
+      const unchanged = fresh.map((raw) => Buffer.from(raw)).filter((raw) => archived.get(String(bson.deserialize(raw)._id))?.equals(raw))
+        .map((raw) => bson.deserialize(raw));
+      const eligible = await recheck(unchanged, session);
+      const same = unchanged.filter((doc) => eligible.has(String(doc._id))).map((doc) => doc._id as ObjectId);
       if (!same.length) return 0;
       return (await db.collection(collection).deleteMany({ _id: { $in: same } }, { session })).deletedCount;
     }, { readConcern: { level: "snapshot" }, writeConcern: { w: "majority" } });

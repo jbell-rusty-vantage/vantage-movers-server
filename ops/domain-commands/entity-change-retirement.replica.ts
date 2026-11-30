@@ -66,9 +66,33 @@ async function main() {
     const afterFailure = await controls.findOne({ _id: ENTITY_CHANGE_RETIREMENT_CONTROL_ID });
     assert.equal(afterFailure?.cursor, null); assert.equal(afterFailure?.lease_owner, null);
 
+    // An aged pre-existing clock must fail before deleting a source row.
+    const aged = createFakeObjectStore(options).store;
+    await assert.rejects(retireIncidentEntityChanges(db, { now, store: { ...aged,
+      put: (input) => aged.put({ ...input, customTime: new Date(+now - 89 * 86_400_000) }) } }), /recovery_window_short/);
+    assert.equal(await db.collection("entity_changes").countDocuments(), rows.length);
+
+    // A tail reset while GCS is being verified invalidates the earlier eligibility proof.
+    const raced = createFakeObjectStore(options).store;
+    const racedRun = await retireIncidentEntityChanges(db, { now, store: { ...raced, readVerified: async (ref) => {
+      const bytes = await raced.readVerified(ref);
+      await db.collection("sales_intelligence_sync_state").updateMany({}, { $set: { "cursor.entity_change_applied_at": at(1000) } });
+      return bytes;
+    } } });
+    assert.equal(racedRun.deleted, 0);
+    assert.equal(await db.collection("entity_changes").countDocuments(), rows.length);
+    await db.collection("sales_intelligence_sync_state").updateMany({}, { $set: { "cursor.entity_change_applied_at": at(1) } });
+    await db.collection(ENTITY_CHANGE_ARCHIVE_PACKS_COLLECTION).deleteMany({});
+    await controls.updateOne({ _id: ENTITY_CHANGE_RETIREMENT_CONTROL_ID }, { $set: { cursor: null, pass_completed_at: null } });
+
     // 2. A run deletes exactly the ten proven rows and keeps everything else.
     const { store, bucket } = createFakeObjectStore(options);
-    const run = await retireIncidentEntityChanges(db, { now, store });
+    const run = await retireIncidentEntityChanges(db, { now, store: { ...store, put: async (input) => {
+      const written = await store.put(input);
+      await db.collection(ENTITY_CHANGE_ARCHIVE_PACKS_COLLECTION).insertOne({ name: written.name, generation: "old-generation",
+        expires_at: new Date(+now + 1000), created_at: now });
+      return written;
+    } } });
     assert.deepEqual([run.rows, run.retire, run.deleted, run.packs], [66, 10, 10, 1]);
     // Holds: big r13..r61 and small r2..r4 (newest 50), both latest rows, small r1 (creation shape), big r5 (hot Observation).
     assert.deepEqual(run.held_reasons, { newest_50: 52, latest_revision: 2, not_incident_revision: 1, granot_record_hot: 1 });

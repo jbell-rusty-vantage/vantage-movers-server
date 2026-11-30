@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Db, Document } from "mongodb";
+import type { ClientSession, Db, Document } from "mongodb";
 import { logger } from "../../../logger";
 import { DOMAIN_COMMAND_EXECUTION_COLLECTION } from "../../../models/DomainCommandExecution";
 import { toObjectId } from "../../../utils/objectId";
@@ -79,18 +79,18 @@ export function commandExecutionVerdict(row: Document, facts: CommandFacts): Ver
 const executionsOf = (db: Db) => db.collection(DOMAIN_COMMAND_EXECUTION_COLLECTION);
 
 /** Everything a batch's verdicts read: hot Granot sources and the referenced records that exist. */
-export async function loadCommandFacts(db: Db, rows: readonly Document[], until: Date): Promise<CommandFacts> {
+export async function loadCommandFacts(db: Db, rows: readonly Document[], until: Date, session?: ClientSession): Promise<CommandFacts> {
   const sources = rows.flatMap((r) => { const s = r.origin === "granot_lifecycle" ? processorSource(r) : null; return s ? [s] : []; });
   const hot = new Set<string>();
   for (const [name, ids] of [["granot_webhook_receipts", sources.map((s) => s.receipt)], ["granot_observations", sources.map((s) => s.observation)]] as const) {
     if (!ids.length) continue;
-    for (const d of await db.collection(name).find({ _id: { $in: ids.map(toObjectId) } }, { projection: { _id: 1 } }).toArray()) hot.add(String(d._id));
+    for (const d of await db.collection(name).find({ _id: { $in: ids.map(toObjectId) } }, { projection: { _id: 1 }, session }).toArray()) hot.add(String(d._id));
   }
   const live = new Set<string>();
   const byModel = new Map<string, Set<string>>();
   for (const ref of rows.flatMap(refsOf)) if (LIVE_COLLECTIONS[ref.model] && OBJECT_ID.test(ref.id)) (byModel.get(ref.model) ?? byModel.set(ref.model, new Set()).get(ref.model)!).add(ref.id);
   for (const [model, ids] of byModel) {
-    for (const d of await db.collection(LIVE_COLLECTIONS[model]!).find({ _id: { $in: [...ids].map(toObjectId) } }, { projection: { _id: 1 } }).toArray()) live.add(`${model}:${String(d._id)}`);
+    for (const d of await db.collection(LIVE_COLLECTIONS[model]!).find({ _id: { $in: [...ids].map(toObjectId) } }, { projection: { _id: 1 }, session }).toArray()) live.add(`${model}:${String(d._id)}`);
   }
   return { until, hot, live };
 }
@@ -134,10 +134,13 @@ export async function retireProvenCommandExecutions(db: Db, options: {
         for (const d of provenDocs) origins[d.origin] = (origins[d.origin] ?? 0) + 1;
         const times = provenDocs.map((d) => +d.applied_at);
         const packed = await packAndCatalog(db, { store, recoveryDays, catalog: COMMAND_EXECUTION_ARCHIVE_PACKS_COLLECTION, rows: proven,
-          day: new Date(Math.min(...times)), now, fields: {
+          now, fields: {
             origins, first_applied_at: new Date(Math.min(...times)), last_applied_at: new Date(Math.max(...times)), reviewed: rows.length, held_reasons: held,
           } });
-        run.deleted += await deleteExact(db, DOMAIN_COMMAND_EXECUTION_COLLECTION, proven);
+        run.deleted += await deleteExact(db, DOMAIN_COMMAND_EXECUTION_COLLECTION, proven, async (fresh, session) => {
+          const facts = await loadCommandFacts(db, fresh, new Date(+now - RETIREMENT_SETTLE_MS), session);
+          return new Set(fresh.filter((doc) => commandExecutionVerdict(doc, facts).verdict === "retire").map((doc) => String(doc._id)));
+        });
         run.packs++; run.packed_bytes += packed.packed_bytes; run.raw_bytes += proven.reduce((s, r) => s + r.raw.length, 0);
       }
       cursor = String(rows.at(-1)!.doc._id);
