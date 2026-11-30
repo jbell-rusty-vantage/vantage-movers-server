@@ -1,10 +1,12 @@
 import { BSON, type Db, type Document } from "mongodb";
+import { isObjectIdString, toObjectId } from "../../utils/objectId";
 import { gunzipSync } from "node:zlib";
 import { CLOUD_STORAGE_NAMESPACES, CloudStorageError, granotHistoryObjectName, isCloudStorageError, type ObjectState, type ObjectStore } from "../cloudStorage";
 import { archiveObjectReferenced } from "./archiveReferences";
-import { decodeChains, digest } from "./archiveCodec";
+import { archiveJobKey, decodeChains, digest } from "./archiveCodec";
 import { END_OF_LIFE_STATE } from "./endOfLife";
-import { evidenceFormat, unpackEvidence } from "./evidencePage";
+import { evidenceFormat, liveRow, unpackEvidence } from "./evidencePage";
+import { RETIRED_RECEIPT_FORMATS, restoreRetiredReceipt } from "./retiredRecords";
 
 /**
  * Unreferenced older Granot objects (Owner decision 6, 2026-11-23; proposal §6 of
@@ -143,44 +145,55 @@ const drainMs = CLOUD_STORAGE_NAMESPACES["granot-history"].review!.drainMs;
 export type ApplyGuards = {
   /** True while any MongoDB row names the object (`archiveObjectReferenced` plus end-of-life state). */
   referenced: (hash: string) => Promise<boolean>;
-  /** True while a MongoDB row still names a covering object, so the newer copy is still served. */
-  covered: (hash: string) => Promise<boolean>;
+  /** Fresh, primary-read proof of every document in the candidate, through live serving locators and pinned bytes. Never cache this answer. */
+  covered: (entry: ManifestEntry) => Promise<boolean>;
+  /** Operator clearance must remain valid before review and inside the final release guard. */
+  cleared: () => Promise<void>;
 };
 
 export type ApplyOutcome =
   | "review_started" | "draining" | "released" | "already_released"
-  | "object_missing" | "generation_changed" | "hold_present" | "review_in_progress"
-  | "now_referenced" | "covering_gone" | "clock_refused";
+  | "object_missing" | "recent" | "generation_changed" | "hold_present" | "review_in_progress"
+  | "now_referenced" | "covering_gone" | "clock_refused"
+  | "now_referenced_reheld" | "covering_gone_reheld" | "clock_refused_reheld";
 
 /**
  * One manifest entry. Step 1 places the namespace review hold (replacing a publisher hold); step 2,
  * once the 800 s drain has passed since the hold, starts the recovery clock under the reference guard.
- * Both steps re-verify the generation and that no row names the object and that its covering objects
- * are still named. Re-running is safe: state lives on the object (hold token, `customTime`).
+ * Both steps re-verify the generation, absence of references, manual clearance and byte-identical
+ * coverage through live serving locators. The clock callback repeats all guards without cached answers. Re-running is safe: state lives on the object (hold token, `customTime`).
  */
 export async function applyEntry(store: ObjectStore, database: string, entry: ManifestEntry, guards: ApplyGuards, now: Date): Promise<ApplyOutcome> {
   const name = granotHistoryObjectName(store.prefix, database, entry.hash);
   const object = await store.stat(name);
   if (!object) return "object_missing";
   if (object.generation !== entry.generation) return "generation_changed";
-  if (object.recoveryClockStartedAt && !Object.keys(object.holds).length && !object.independentHold) return "already_released";
   if (object.independentHold || object.retentionLocked) return "hold_present";
   const review = object.holds.review;
+  if (!review && !object.recoveryClockStartedAt &&
+      (!Number.isFinite(Date.parse(object.updated)) || +now - Date.parse(object.updated) < RECENT_MS)) return "recent";
   if (review && review !== UNREFERENCED_REVIEW_TOKEN) return "review_in_progress";
   if (Object.keys(object.holds).some((h) => h !== "review" && h !== "publisher")) return "hold_present";
   const ref = { name, generation: object.generation, sha256: entry.hash };
   // Abandoning a review puts the publisher hold back, never no hold (as end of life does).
   const protect = () => store.hold(ref, { holder: "publisher", replaces: ["review"] });
   const blocked = async (): Promise<ApplyOutcome | null> => {
+    await guards.cleared();
     if (await guards.referenced(entry.hash)) return "now_referenced";
-    for (const h of entry.covering ?? []) if (!(await guards.covered(h))) return "covering_gone";
-    return entry.covering?.length ? null : "covering_gone";
+    const covered = entry.covering?.length && await guards.covered(entry);
+    await guards.cleared(); // Coverage may have downloaded many objects; do not use an expired quiet window.
+    return covered ? null : "covering_gone";
   };
-  const reason = await blocked();
+  let reason: ApplyOutcome | null;
+  try { reason = await blocked(); } catch (error) {
+    if (review || object.recoveryClockStartedAt) await protect();
+    throw error;
+  }
   if (reason) {
-    if (review) await protect();
+    if (review || object.recoveryClockStartedAt) { await protect(); return `${reason}_reheld` as ApplyOutcome; }
     return reason;
   }
+  if (object.recoveryClockStartedAt && !Object.keys(object.holds).length) return "already_released";
   if (!review) {
     await store.hold(ref, { holder: "review", token: UNREFERENCED_REVIEW_TOKEN, replaces: ["publisher"] });
     return "review_started";
@@ -188,15 +201,17 @@ export async function applyEntry(store: ObjectStore, database: string, entry: Ma
   // The module enforces the namespace drain (800 s from the hold's provider `updated`); add skew margin.
   if (+now - Date.parse(object.updated) < drainMs + DRAIN_SKEW_MS) return "draining";
   try {
-    await store.startRecoveryClock(ref, { reviewToken: UNREFERENCED_REVIEW_TOKEN, references: () => guards.referenced(entry.hash) });
+    await store.startRecoveryClock(ref, { reviewToken: UNREFERENCED_REVIEW_TOKEN, references: async () => { reason = await blocked(); return reason !== null; } });
     return "released";
   } catch (error) {
     if (isCloudStorageError(error, "hold_not_drained")) return "draining";
     if (isCloudStorageError(error, "generation_mismatch")) return "generation_changed";
     if (isCloudStorageError(error, "referenced") || isCloudStorageError(error, "held")) {
-      await protect().catch(() => undefined);
-      return error instanceof CloudStorageError && error.code === "referenced" ? "now_referenced" : "clock_refused";
+      await protect();
+      return error instanceof CloudStorageError && error.code === "referenced"
+        ? `${reason ?? "now_referenced"}_reheld` as ApplyOutcome : "clock_refused_reheld";
     }
+    await protect(); // Provider/read/clearance failures never leave a review eligible for a later clock.
     throw error;
   }
 }
@@ -205,4 +220,66 @@ export async function applyEntry(store: ObjectStore, database: string, entry: Ma
 export async function objectReferenced(db: Db, hash: string) {
   if (await db.collection(END_OF_LIFE_STATE).findOne({ _id: hash as never }, { projection: { _id: 1 } })) return true;
   return archiveObjectReferenced(db, hash);
+}
+
+
+/** Rebuild coverage from serving rows and pinned bytes, never from end-of-life state or an inventory cache.
+ * The manual writer/reader drain remains necessary: Mongo and GCS cannot share one transaction.
+ * Legacy unpinned locators are conservatively held until repaired; no fallback to a different generation.
+ * Existing replacement expiry must cover the full 89-day serving / 90-day object recovery window.
+ */
+export async function verifyLiveCoverage(db: Db, store: ObjectStore, entry: ManifestEntry, now = () => new Date()): Promise<boolean> {
+  if (!entry.job || !entry.covering?.length || entry.covering.includes(entry.hash)) return false;
+  const nameOf = (hash: string) => granotHistoryObjectName(store.prefix, db.databaseName, hash);
+  const readerHorizon = +now() + 89 * 86400_000;
+  const objectHorizon = +now() + 90 * 86400_000;
+  const original = decodeObject(await store.readVerified({ name: nameOf(entry.hash), generation: entry.generation, sha256: entry.hash }), entry.hash);
+  if (original.kind !== "job_chunk" || original.job !== entry.job || !original.docs.size) return false;
+  const coverage: Coverage = new Map();
+  const add = (hash: string, docs: DocDigests) => {
+    for (const [key, value] of docs) coverage.set(key, [...(coverage.get(key) ?? []), { hash, digest: value }]);
+  };
+  for (const hash of new Set(entry.covering)) {
+    if (!HASH.test(hash)) return false;
+    const catalogs = await db.collection("granot_history_archive_chunks").find({
+      $and: [{ $or: [{ hash }, { _id: hash }] }, liveRow(now())], job_key: archiveJobKey(entry.job), job: entry.job,
+    } as Document, { readPreference: "primary", maxTimeMS: 5000 }).toArray();
+    const receipts = await db.collection("granot_archived_receipts").find({
+      hash, format: { $in: [...RETIRED_RECEIPT_FORMATS] }, ...liveRow(now()),
+    } as Document, { readPreference: "primary", maxTimeMS: 5000 }).toArray();
+    for (const [collection, rows] of [["granot_history_archive_chunks", catalogs], ["granot_archived_receipts", receipts]] as const) {
+      for (const row of rows) {
+        if (typeof row.generation !== "string" || !row.generation) continue;
+        if (row.expires_at !== undefined && (!(row.expires_at instanceof Date) || +row.expires_at < readerHorizon)) continue;
+        const object = await store.stat(nameOf(hash));
+        if (!object || object.generation !== row.generation) continue;
+        // A replacement already eligible for lifecycle deletion is not durable coverage, even while a stale row remains.
+        if (object.recoveryClockStartedAt &&
+            (!Number.isFinite(Date.parse(object.recoveryClockStartedAt)) || Date.parse(object.recoveryClockStartedAt) + 90 * 86400_000 < objectHorizon)) continue;
+        const bytes = await store.readVerified({ name: nameOf(hash), generation: row.generation, sha256: hash });
+        let docs: DocDigests;
+        if (collection === "granot_archived_receipts") {
+          if (!isObjectIdString(String(row._id))) continue;
+          const { raw } = restoreRetiredReceipt(bytes, hash, toObjectId(String(row._id)), row.format);
+          docs = new Map<DocKey, string>([[`r:${row._id}`, digest(BSON.serialize(BSON.deserialize(raw, PRESERVE)))]]);
+        } else if (row.format === evidenceFormat) {
+          const committed = new Set<string>((row.evidence_ids ?? []).map(String));
+          const served = unpackEvidence(bytes, hash).filter(c => c.observation.identity?.normalized_job_no === entry.job && committed.has(String(c.observation._id)));
+          if (served.length !== row.count) continue; // The supported job reader refuses a count mismatch.
+          docs = evidenceDigests(bytes, hash, entry.job, committed);
+        } else {
+          const decoded = decodeObject(bytes, hash);
+          if (decoded.kind !== "job_chunk" || decoded.job !== entry.job || decoded.chains !== row.count) continue;
+          docs = decoded.docs;
+        }
+        // The row may expire, be repointed or lose committed IDs while the object is downloaded.
+        const fresh = await db.collection(collection).findOne({ _id: row._id, ...liveRow(now()) }, { readPreference: "primary", maxTimeMS: 5000 });
+        if (!fresh || digest(BSON.serialize(fresh)) !== digest(BSON.serialize(row))) continue;
+        const after = await store.stat(nameOf(hash));
+        if (!after || after.generation !== row.generation || after.metageneration !== object.metageneration) continue;
+        add(hash, docs);
+      }
+    }
+  }
+  return [...original.docs].every(([key, want]) => coverage.get(key)?.some(copy => copy.digest === want));
 }
