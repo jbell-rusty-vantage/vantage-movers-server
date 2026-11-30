@@ -649,7 +649,7 @@ test("[AC-05] replica Bad Form stores Priority only and Duplicate never becomes 
     },
   });
   try {
-    await seedFormLead({ id: badId, job, extra: { bad_lead: "disconnected_number" } });
+    await seedFormLead({ id: badId, job, extra: { bad_lead: "disconnected_number", cubic_feet: 750 } });
     // Legacy Bad Form targets may predate Job linking; priority-only must not plan a Job fill.
     await FormLead.collection.updateOne({ _id: badId }, { $unset: { job_no: "", normalized_job_no: "" } });
     const bad = await processLive({
@@ -666,10 +666,10 @@ test("[AC-05] replica Bad Form stores Priority only and Duplicate never becomes 
     assert.equal(lead?.normalized_job_no, undefined);
     assert.equal(lead?.receiver_agent, undefined);
 
-    assert.equal(await SheetSyncJob.countDocuments({ entity_id: String(badId) }), 0,
-      "Priority-only changes update Desk facts without writing an unchanged sheet projection");
+    assert.equal(await SheetSyncJob.countDocuments({ entity_id: String(badId) }), 1,
+      "Entering priority 1 reveals the stored volume on Bad Form Leads");
     const priorityDecision = await getSynchronizationDecisionModel().findById(bad.decision_id).lean();
-    assert.equal(priorityDecision?.effects.some(effect => effect.kind === "sheet_sync_requested"), false);
+    assert.equal(priorityDecision?.effects.some(effect => effect.kind === "sheet_sync_requested"), true);
 
     const duplicateObs = observation({ job: jobPair(`dup-${String(objectId())}`), priority: "1" });
     const duplicate = await processLive({

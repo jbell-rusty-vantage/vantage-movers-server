@@ -1,3 +1,4 @@
+import { showsMasterFormCubicFeet } from "../../config/domain/sheets";
 import { pointReceiptToDecision } from "./receiptDecisionPointer";
 import mongoose, { type ClientSession } from "mongoose";
 import { Agent } from "../../models/Agent";
@@ -187,9 +188,12 @@ export async function applySynchronizeLeadOperation(
 
   const leadSet = buildLeadUpdate(input, lead, now);
   const leadChanged = Object.keys(leadSet.reportable).length > 0;
-  // Priority drives Desk policy but is not a column or routing input on either Lead sheet.
-  // Keep its business revision/feed event; only exported companion changes need Sheet Sync.
-  const sheetChanged = Object.keys(leadSet.reportable).some(path => path !== "granot_priority");
+  const sheetChanged = Object.keys(leadSet.reportable).some(path =>
+    path !== "granot_priority" || (
+      lead.model === "FormLead" && lead.cubic_feet != null &&
+      showsMasterFormCubicFeet(lead.granot_priority) !== showsMasterFormCubicFeet(leadSet.reportable.granot_priority)
+    )
+  );
   const association =
     linkAction.kind === "establish" || linkAction.kind === "attach";
   // Only an exact existing association can turn equal-date-only work (or its

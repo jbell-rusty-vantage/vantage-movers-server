@@ -55,7 +55,7 @@ test("imported bad Form notes route duplicate booked Forms exclusively to Bad Fo
   assert.equal(hasFormBadProjection(lead), true);
   assert.deepEqual(planExpectedSheetTabs("FormLead", lead).expected.map((tab) => tab.tabName), [SHEET_TAB_NAMES.badLeads]);
   assert.equal(lead.duplicate, true);
-  const row = formLeadToRow(lead);
+  const row = formLeadToRow(lead, "master_bad_leads");
   assert.equal(row.length, 22);
   assert.equal(row[20], '\'=IMPORTXML("https://example.invalid")');
   assert.equal(row[12], "booked");

@@ -43,7 +43,7 @@ export async function syncFormLeadToSheets(
     const deleted = await delivery.deleteRowsFromTargets(lead, allFormLeadTargets(lead.source_company), FORM_REPORTING_TARGET_KEYS);
     return deleted.map((target) => ({ target, status: "deleted" as const }));
   }
-  const results: SheetSyncUpdateEntry[] = await delivery.syncRowToTargets(lead, formLeadTargets(lead), formLeadToRow(lead));
+  const results: SheetSyncUpdateEntry[] = await delivery.syncRowToTargets(lead, formLeadTargets(lead), target => formLeadToRow(lead, target.target));
   // Destination must exist before removing primary membership. A replay
   // repairs a destination-written/stale-not-deleted interruption by Mongo ID.
   if (results.some(result => result.status !== "synced")) return results;

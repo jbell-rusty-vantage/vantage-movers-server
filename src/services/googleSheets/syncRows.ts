@@ -14,7 +14,7 @@ import type { SyncableDocument, SyncTarget } from "./types";
 export async function syncRowToTargets(
   document: SyncableDocument,
   targets: SyncTarget[],
-  row: string[],
+  row: string[] | ((target: SyncTarget) => string[]),
 ): Promise<SheetSyncEntry[]> {
   await assertLeadTargetWritesAllowed(targets);
   const sheets = getSheetsClient();
@@ -52,7 +52,7 @@ export async function syncRowToTargets(
         target.spreadsheetId,
         target.tabName,
         target.headers,
-        row,
+        typeof row === "function" ? row(target) : row,
         documentId,
         existingSync?.row_number,
       );

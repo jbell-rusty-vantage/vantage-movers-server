@@ -37,6 +37,7 @@ test("formLeadToRow projects fields in the documented header order", () => {
     cancelled: null,
     local: "local",
     cubic_feet: 750,
+    granot_priority: "1",
     lid: "lead-id-1",
     source_company: "main_site",
     source_company_site: "vantagemovers.com",
@@ -45,7 +46,7 @@ test("formLeadToRow projects fields in the documented header order", () => {
     receiver_agent_name_snapshot: "  Nick Smith  ",
   };
 
-  const row = formLeadToRow(lead);
+  const row = formLeadToRow(lead, "master_forms");
 
   assert.equal(row.length, 22);
   assert.equal(row.includes("New York"), false);
@@ -74,6 +75,21 @@ test("formLeadToRow projects fields in the documented header order", () => {
   assert.equal(row[21], "Nick Smith");
 });
 
+test("Master form tabs show cubic feet only at current Granot priority 1 or 5", () => {
+  const lead: FormLeadSheetSource = {
+    _id: new mongoose.Types.ObjectId(), timestamp: fixedDate, name: "Test", pickup_zip: "10001",
+    destination_zip: "90210", move_size: "Studio", move_date: fixedDate, phone_number: "5555550100",
+    local: "local", source_company: "main_site", cubic_feet: 750, quoted: true, booked: "booking",
+  };
+  for (const [priority, expected] of [["1", "750"], ["5", "750"], ["0", ""], ["9", ""], [undefined, ""]] as const) {
+    for (const family of ["forms", "duplicates", "bad_leads"]) {
+      const form = { ...lead, granot_priority: priority };
+      assert.equal(formLeadToRow(form, "master_" + family)[11], expected);
+      assert.equal(formLeadToRow(form, "source_" + family)[11], "750");
+    }
+  }
+});
+
 test("formLeadToRow clears booking reporting columns after booking deletion", () => {
   const lead: FormLeadSheetSource = {
     _id: new mongoose.Types.ObjectId(),
@@ -92,7 +108,7 @@ test("formLeadToRow clears booking reporting columns after booking deletion", ()
     cancelled: undefined,
   };
 
-  const row = formLeadToRow(lead);
+  const row = formLeadToRow(lead, "master_forms");
 
   assert.equal(row[12], "");
   assert.equal(row[13], "");

@@ -1,5 +1,7 @@
 # Server optimization: sequence and progress
 
+**November 30 Master Leads reporting.** All three form tabs now gate cubic feet on current Granot priority 1 or 5. [Sheet projection rules](../knowledge/services/google-sheets.md#lead-classifications-and-stable-targets)
+
 **November 30 Granot and validated retirement hardening.** The bulk GCS operator treats the inventory as a candidate list, not proof to release: it re-verifies live serving generations, reader eligibility and exact byte coverage before each state change. The gated Daily Operations and Domain Command workers require usable recovery and a verified current catalog generation before source mutation; Domain Command predicates are rechecked in the delete transaction. Compaction is a [manual decision](ATLAS-MANUAL-COMPACTION.md). These code changes do not themselves authorize starting GCS clocks, enabling a worker or compacting Atlas. [Next verification](NEXT-SESSION.md#november-30-retirement-safety-handoff)
 
 **Next program (Owner, November 20).** After the open handoff items close, round out the upgrade in five workstreams: a Google Cloud Storage service, further reviews, a clean-code cleanup, git-triggered quality checkpoints, and agent profiles with CLI runners per stack and service. [Program](NEXT-PROGRAM-2026-11-20.md)

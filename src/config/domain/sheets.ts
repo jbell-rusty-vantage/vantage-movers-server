@@ -145,3 +145,7 @@ export const CANCELLED_SHEET_HEADERS = [
   "Mongo ID",
   "Lead Mongo ID",
 ] as const;
+
+export function showsMasterFormCubicFeet(priority: unknown): boolean {
+  return priority === "1" || priority === "5";
+}
