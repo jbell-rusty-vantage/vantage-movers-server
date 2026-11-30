@@ -65,6 +65,7 @@ export type FormLeadSheetSource = SyncableDocument & {
   over_4000?: boolean | null;
   cancelled?: unknown;
   local: string;
+  granot_priority?: string | null;
   cubic_feet?: number | null;
   lid?: string | null;
   source_company: SourceCompany | string;

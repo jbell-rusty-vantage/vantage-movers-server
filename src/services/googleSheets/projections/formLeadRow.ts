@@ -2,6 +2,7 @@ import {
   formatFormLeadBadLeadReason,
   getFormLeadSourceCompanyLabel,
   LocalType,
+  showsMasterFormCubicFeet,
 } from "../../../config/domain";
 import { FORM_LEAD_UNKNOWN_STATE } from "../../../models/FormLead";
 import { hasTrustedExternalSheetReview } from "../../leads/callLeadReportingDisposition";
@@ -19,7 +20,7 @@ import {
   textCell,
 } from "./cells";
 
-export function formLeadToRow(lead: FormLeadSheetSource): string[] {
+export function formLeadToRow(lead: FormLeadSheetSource, target: string): string[] {
   return [
     formatTimestamp(lead.timestamp),
     lead.name,
@@ -32,7 +33,9 @@ export function formLeadToRow(lead: FormLeadSheetSource): string[] {
     textCell(lead.phone_number),
     lead.email?.trim() ?? "",
     quotedCell(Boolean(lead.quoted)),
-    formatNumber(lead.cubic_feet),
+    target.startsWith("source_") || showsMasterFormCubicFeet(lead.granot_priority)
+      ? formatNumber(lead.cubic_feet)
+      : "",
     bookedCell(Boolean(lead.booked)),
     overThresholdCell(Boolean(lead.over_2000), ">2k"),
     overThresholdCell(Boolean(lead.over_4000), ">4k"),

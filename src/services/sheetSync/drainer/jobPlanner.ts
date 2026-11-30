@@ -68,7 +68,7 @@ function targetsToWrites(
   mongoId: string,
   doc: { sheet_sync?: unknown },
   targets: SyncTarget[],
-  row: string[],
+  row: string[] | ((target: SyncTarget) => string[]),
 ): PlannedWrite[] {
   return targets.map((target) => ({
     jobId,
@@ -78,7 +78,7 @@ function targetsToWrites(
     spreadsheetId: target.spreadsheetId,
     tabName: target.tabName,
     headers: target.headers,
-    row,
+    row: typeof row === "function" ? row(target) : row,
     knownRowNumber: knownRowFor(doc, target.target),
     op: "upsert" as const,
   }));
@@ -175,7 +175,7 @@ async function planSourceLead(
     const form = lead as unknown as FormLeadSheetSource;
     // A stale retry hint must not omit the current destination or primary
     // cleanup. The batch writer fences deletes until all upserts succeed.
-    const writes = targetsToWrites(jobId, docKey, leadId, looseDoc, formLeadTargets(form), formLeadToRow(form));
+    const writes = targetsToWrites(jobId, docKey, leadId, looseDoc, formLeadTargets(form), target => formLeadToRow(form, target.target));
     const stale = getDeleteTargets(form, staleFormTargets(form), staleFormTargetKeys(form));
     writes.push(...stale.map(target => targetToDeleteWrite(jobId, docKey, leadId, looseDoc, target)));
     return [{ docKey, doc: looseDoc, writes }];

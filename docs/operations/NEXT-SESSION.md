@@ -1,5 +1,7 @@
 # Resume the server optimization sprint from main
 
+The Master Leads cubic-feet rule applies during ordinary form sync. Historical rows require no backfill.
+
 ## November 30 retirement safety handoff
 
 - **Granot old GCS generations:** no bulk apply was verified. Use read-only inventory until a fresh candidate manifest, the live provider contract and a supervised one-object proof are ready. Before an authorized apply, verify the actual bucket rule, required recovery and rollback holdings, and the writer/reader clearance in the [runbook](../knowledge/granot-lifecycle/storage-retention-operations.md#unreferenced-older-objects). Do not adopt the original count as today's eligibility count.
