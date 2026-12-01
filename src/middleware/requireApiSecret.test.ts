@@ -11,8 +11,10 @@ const originalLookup = vantageAuthLookups.getExtensionUserFromAccessToken;
 
 afterEach(() => {
   vantageAuthLookups.getExtensionUserFromAccessToken = originalLookup;
-  process.env.VANTAGE_API_SECRET = originalApiSecret;
-  process.env.VANTAGE_SCOPED_API_KEYS = originalScopedApiKeys;
+  if (originalApiSecret === undefined) delete process.env.VANTAGE_API_SECRET;
+  else process.env.VANTAGE_API_SECRET = originalApiSecret;
+  if (originalScopedApiKeys === undefined) delete process.env.VANTAGE_SCOPED_API_KEYS;
+  else process.env.VANTAGE_SCOPED_API_KEYS = originalScopedApiKeys;
 });
 
 test("requireApiSecret accepts the global API secret on any v1 route", async () => {
@@ -357,3 +359,20 @@ async function invokeMiddleware(input: {
   await requireApiSecret(req, res, next);
   return ctx;
 }
+
+test("both configured slots admit allowlisted website v1 reads", async () => {
+  const prior = process.env.VANTAGE_API_SECRET_NEXT;
+  process.env.VANTAGE_API_SECRET = "preview-primary";
+  process.env.VANTAGE_API_SECRET_NEXT = "preview-candidate";
+  try {
+    for (const path of ["/api/v1/testimonials", "/api/v1/moving-carriers"]) {
+      for (const secret of ["preview-primary", "preview-candidate", "invalid"]) {
+        const result = await invokeMiddleware({ method: "GET", path, secret });
+        assert.equal(result.nextCalled, secret !== "invalid");
+        assert.equal(result.statusCode, secret === "invalid" ? 401 : undefined);
+      }
+    }
+  } finally {
+    if (prior === undefined) delete process.env.VANTAGE_API_SECRET_NEXT; else process.env.VANTAGE_API_SECRET_NEXT = prior;
+  }
+});

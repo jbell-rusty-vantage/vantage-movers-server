@@ -54,3 +54,21 @@ test("save validates content and propagates stale revision conflict", async () =
   assert.equal((await request({ expectedRevision: 1, values: {} })).status, 409);
   assert.equal((await request({ expectedRevision: 2, testimonialPolicy: { minimumRating: 8, excludedIds: [] } })).status, 400);
 });
+
+test("rotating the internal key preserves the CMS read and signed Owner boundary", async () => {
+  const prior = process.env.VANTAGE_API_SECRET_NEXT;
+  process.env.VANTAGE_API_SECRET_NEXT = "cms-test-next";
+  try {
+    for (const key of ["cms-test-secret", "cms-test-next", "invalid"]) {
+      const authorized = key !== "invalid";
+      const publicRead = await fetch(origin + base, { headers: { "x-api-secret": key } });
+      assert.equal(publicRead.status, authorized ? 200 : 401);
+      if (authorized) assert.deepEqual((await publicRead.json()).data, fixture);
+      const admin = base + "/admin";
+      assert.equal((await fetch(origin + admin, { headers: { "x-api-secret": key } })).status, authorized ? 403 : 401);
+      assert.equal((await fetch(origin + admin, { headers: { ...headers("GET", admin), "x-api-secret": key } })).status, authorized ? 200 : 401);
+    }
+  } finally {
+    if (prior === undefined) delete process.env.VANTAGE_API_SECRET_NEXT; else process.env.VANTAGE_API_SECRET_NEXT = prior;
+  }
+});
