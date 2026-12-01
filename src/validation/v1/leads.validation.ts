@@ -130,7 +130,7 @@ export const createFormLeadSchema = z
   .object({
     ...formLeadFields,
     source_company: sourceCompanySchema.default("not_provided"),
-    ref_no: optionalFormLeadRefNo,
+    ref_no: z.string().trim().optional(),
     crm_company_label: nonEmptyString.default("Main Site Forms"),
     post_to_granot: booleanInput.default(false),
     local: localSchema.optional(),
@@ -150,7 +150,15 @@ export const createFormLeadSchema = z
     (value) => value.local === undefined || value.ingestion_source === "best_relocation_sheet",
     "local override is restricted to Best Relocation sheet ingestion",
   )
-  .refine(hasLeadName, "Form lead requires name, first_name, or last_name");
+  .refine(hasLeadName, "Form lead requires name, first_name, or last_name")
+  .transform((form) => ({
+    ...form,
+    ref_no: form.ref_no || (
+      form.source_company === "top10_leads" && form.source_company_site === "vantagemoves.com/top10"
+        ? ""
+        : "not provided"
+    ),
+  }));
 
 export const updateFormLeadSchema = z
   .object({

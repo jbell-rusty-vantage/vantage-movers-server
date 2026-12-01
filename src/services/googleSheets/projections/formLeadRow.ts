@@ -42,7 +42,7 @@ export function formLeadToRow(lead: FormLeadSheetSource, target: string): string
     bookedDateCell(lead.booked),
     cancelledCell(Boolean(lead.cancelled)),
     lead._id.toString(),
-    lead.ref_no?.trim() || "not provided",
+    textCell(lead.ref_no?.trim() ?? "not provided"),
     lead.crm_source_label_snapshot?.trim() ||
       lead.source_granularity_label_snapshot?.trim() ||
       getFormLeadSourceCompanyLabel(lead.source_company, lead.local as LocalType),

@@ -111,7 +111,7 @@ Fields written at insert (`writeTheFormLead` L428–L463):
 | contact, move, ZIP, state fields | normalized input and step 4 |
 | `local` | step 5 |
 | source fields and snapshots | step 6 |
-| `ref_no` | trimmed client `ref_no`, else `"not provided"` ([Tracking Reference](../../../../CONTEXT.md)) |
+| `ref_no` | Trimmed partner reference. Missing references stay empty for the proprietary Top 10 form at `vantagemoves.com/top10`. Other sources default to `"not provided"`. [Tracking Reference](../../../../CONTEXT.md) |
 | `timestamp` | step 7 |
 | `move_date` | client `move_date`, else the transaction `now` |
 | `cpl`, `cpl_rate_period`, `cpl_resolution_status`, `cpl_resolved_at`, `cpl_resolution_version` | step 10 |

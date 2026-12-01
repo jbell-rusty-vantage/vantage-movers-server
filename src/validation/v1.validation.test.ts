@@ -207,6 +207,14 @@ const FORM_CREATE_BASE = {
   phone_number: "5550100100",
 };
 
+test("proprietary Top 10 forms keep the partner reference or leave it empty", () => {
+  const form = { ...FORM_CREATE_BASE, source_company: "top10_leads", source_company_site: "vantagemoves.com/top10" };
+  for (const [ref_no, expected] of [[undefined, ""], ["  ", ""], [" 00123 ", "00123"]] as const) {
+    assert.equal(createFormLeadSchema.parse({ ...form, ref_no }).ref_no, expected);
+  }
+  assert.equal(createFormLeadSchema.parse(FORM_CREATE_BASE).ref_no, "not provided");
+});
+
 const INTERNAL_LEAD_FIELDS = [
   "ingestion_origin",
   "normalized_job_no",
