@@ -17,11 +17,7 @@ import type {
   CreateFormLeadInput,
   UpdateFormLeadInput,
 } from "../../validation/v1.validation";
-import {
-  buildCrmFormLeadPayload,
-  submitFormLeadToCrm,
-  type CrmSubmitResult,
-} from "../crm";
+import { deliverFormLead, recordGranotIntent } from "../crm/formLeadDelivery";
 import {
   collectDocumentFieldChanges,
   FORM_LEAD_CHANGE_PATHS,
@@ -76,7 +72,7 @@ import {
 import { scheduleFormFillWork } from "./formFillWork";
 
 type FormLeadDocument = InstanceType<ReturnType<typeof getFormLeadModel>>;
-type FormLeadSession = { session?: ClientSession; now: Date };
+type FormLeadSession = { session?: ClientSession; now: Date; intakeLeadId?: mongoose.Types.ObjectId };
 type SourceAssignment = Awaited<
   ReturnType<typeof resolveLeadSourceAssignment>
 >["assignment"];
@@ -234,6 +230,7 @@ export async function beginFormLeadIngestion(
 
 export async function completeFormLeadIngestion(
   pending: FormLeadIngestionInProgress,
+  deliver = deliverFormLead,
 ) {
   if (pending.reusedExistingLead) {
     return {
@@ -255,13 +252,30 @@ export async function completeFormLeadIngestion(
     source_company,
     sourceAssignment,
     duplicate,
-    duplicateMatch,
     crm_company_label,
     sms_consent,
   } = pending;
   const leadId = lead._id.toString();
 
-  await reportAMissingCplRate(lead, source_company, sourceAssignment);
+  // The lead and its delivery intent have committed. Secondary integrations must
+  // neither suppress Granot nor turn an accepted submission into a retry.
+  async function afterCommit<T>(step: string, operation: () => Promise<T>, fallback: T): Promise<T> {
+    try {
+      return await operation();
+    } catch (error) {
+      logger.error({ err: error, msg: "form_lead.post_commit_failed", leadId, step });
+      return fallback;
+    }
+  }
+  const crm = shouldPostToGranot
+    ? await afterCommit("granot", () => deliver(lead, crmLabel),
+      { status: "unconfirmed", response: "" })
+    : { status: "skipped", response: "" };
+  if (!shouldPostToGranot) {
+    logger.info({ msg: "crm.form_lead.submit.skipped", leadId, companyLabel: crmLabel,
+      requestedCompanyLabel: crm_company_label, duplicate });
+  }
+  await afterCommit("cpl", () => reportAMissingCplRate(lead, source_company, sourceAssignment), undefined);
 
   if (sms_consent !== undefined) {
     logger.info({
@@ -273,32 +287,20 @@ export async function completeFormLeadIngestion(
     });
   }
 
-  const messagingResult = await dispatchOrQueuePersistedLeadMessage(leadMessage);
-
-  // Visible order: sheets then CRM. ADR-0002 wants CRM first — do not
-  // silently swap here. Reorder only as a separate, tested change.
+  const messagingResult = await afterCommit("messaging", () => dispatchOrQueuePersistedLeadMessage(leadMessage),
+    { status: "failed", message_id: leadMessage?._id.toString() ?? null });
+  let sheetStatus = "pending";
   for (const job of jobs) {
-    await finalizeSheetSync(job);
+    const finalized = await afterCommit("sheet_sync", async () => { await finalizeSheetSync(job); return true; }, false);
+    if (!finalized) sheetStatus = "failed";
   }
-
-  const crmResult = await postTheLeadToGranotWhenDue(
-    lead,
-    shouldPostToGranot,
-    crmLabel,
-    {
-      leadId,
-      crm_company_label,
-      duplicate,
-    },
-  );
 
   logger.info({
     msg: "form_lead.sheet_sync.pending_response",
     leadId,
     email: lead.email,
     phone_number: lead.phone_number,
-    crmSyncOk: crmResult.ok,
-    crmStatus: crmResult.status,
+    crmStatus: crm.status,
     crmSkipped: !shouldPostToGranot,
     messagingStatus: messagingResult.status,
     leadMessageId: messagingResult.message_id,
@@ -306,18 +308,14 @@ export async function completeFormLeadIngestion(
   });
 
   logWhatTheOwnerNeedsToKnow(pending);
-  await recordFormLeadDailyOperationsFact(pending);
+  await afterCommit("daily_operations", () => recordFormLeadDailyOperationsFact(pending), undefined);
 
   return {
     lead,
-    sheet_sync_status: "pending",
-    crm_sync_status: shouldPostToGranot
-      ? crmResult.ok
-        ? "synced"
-        : "failed"
-      : "skipped",
-    crm_company_label: crmResult.payload.label,
-    crm_response: crmResult.responseText || crmResult.error || "",
+    sheet_sync_status: sheetStatus,
+    crm_sync_status: crm.status,
+    crm_company_label: crmLabel,
+    crm_response: crm.response,
     messaging_status: messagingResult.status,
     lead_message_id: messagingResult.message_id,
   };
@@ -426,6 +424,7 @@ async function writeTheFormLead(
 ): Promise<FormLeadIngestionInProgress> {
   const FormLead = getFormLeadModel();
   const created = new FormLead({
+    ...(tx.intakeLeadId && { _id: tx.intakeLeadId }),
     ...prepared.normalized,
     ...prepared.location,
     ...prepared.sourceAssignment,
@@ -462,6 +461,7 @@ async function writeTheFormLead(
     no_sync: noSyncOnCreate(tx.ingestion_origin, prepared.input.no_sync),
   });
   await created.save({ session: tx.session });
+  if (prepared.shouldPostToGranot) await recordGranotIntent(created, tx.session);
   await scheduleFormFillWork("FormLead", String(created._id), tx.session);
 
   const leadId = created._id.toString();
@@ -528,34 +528,6 @@ async function reportAMissingCplRate(
       : null,
     sourceGranularityKey: sourceAssignment.source_granularity_key,
   });
-}
-
-async function postTheLeadToGranotWhenDue(
-  lead: FormLeadDocument,
-  shouldPostToGranot: boolean,
-  crmLabel: string,
-  log: {
-    leadId: string;
-    crm_company_label: string | undefined;
-    duplicate: boolean;
-  },
-): Promise<CrmSubmitResult> {
-  if (!shouldPostToGranot) {
-    logger.info({
-      msg: "crm.form_lead.submit.skipped",
-      leadId: log.leadId,
-      companyLabel: crmLabel,
-      requestedCompanyLabel: log.crm_company_label,
-      duplicate: log.duplicate,
-    });
-    return {
-      ok: true,
-      status: 0,
-      responseText: "",
-      payload: buildCrmFormLeadPayload(lead, crmLabel),
-    };
-  }
-  return submitFormLeadToCrm(lead, { companyLabel: crmLabel });
 }
 
 function logWhatTheOwnerNeedsToKnow(pending: FormLeadIngestionInProgress) {

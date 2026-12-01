@@ -31,7 +31,7 @@ import type { CrmFormLeadPayload, CrmSubmitResult } from "./types";
  */
 export async function submitFormLeadToCrm(
   lead: FormLeadDocument,
-  options: { companyLabel?: string } = {},
+  options: { companyLabel?: string; offline?: boolean } = {},
 ): Promise<CrmSubmitResult> {
   const payload: CrmFormLeadPayload = buildCrmFormLeadPayload(
     lead,
@@ -60,10 +60,16 @@ export async function submitFormLeadToCrm(
         "Content-Type": "application/x-www-form-urlencoded",
       },
       body: encodeCrmFormBody(payload),
+      signal: AbortSignal.timeout(12_000),
+      redirect: "error",
     });
 
     const responseText = await response.text();
-    const ok = response.ok;
+    // The gateway can return HTTP 200 with an application-level refusal.
+    const receipt = responseText.trim().split(",");
+    const ok = response.ok && (receipt.length >= 3
+      ? receipt[1]?.trim() === "0" && receipt[2]?.trim().toUpperCase() === "OK"
+      : responseText.trim().toUpperCase() === "OK");
 
     logger[ok ? "info" : "error"]({
       msg: ok
@@ -79,7 +85,7 @@ export async function submitFormLeadToCrm(
       responseText,
     });
 
-    if (!ok) {
+    if (!ok && !options.offline) {
       await recordCrmFailedDailyOperationsFact({
         leadId,
         leadModel: "FormLead",
@@ -95,6 +101,7 @@ export async function submitFormLeadToCrm(
       status: response.status,
       responseText,
       payload,
+      safeToRetry: response.status === 429,
     };
   } catch (error) {
     const message =
@@ -112,7 +119,7 @@ export async function submitFormLeadToCrm(
       "CRM form lead submission failed",
     );
 
-    await recordCrmFailedDailyOperationsFact({
+    if (!options.offline) await recordCrmFailedDailyOperationsFact({
       leadId,
       leadModel: "FormLead",
       customer_name: lead.name,
@@ -127,6 +134,13 @@ export async function submitFormLeadToCrm(
       responseText: "",
       payload,
       error: message,
+      safeToRetry: connectionNeverOpened(error),
     };
   }
+}
+
+function connectionNeverOpened(error: unknown): boolean {
+  const cause = error instanceof Error ? error.cause : undefined;
+  return typeof cause === "object" && cause !== null && "code" in cause &&
+    ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "UND_ERR_CONNECT_TIMEOUT"].includes(String(cause.code));
 }
