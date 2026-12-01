@@ -117,6 +117,28 @@ test("[AC-01] missing, wrong, nonscalar, and mismatched dual secrets return exac
   assert.equal(published.length, 0);
 });
 
+test("all three Granot routes reject both internal slots and the provider credential", async () => {
+  const bindings = ["VANTAGE_API_SECRET", "VANTAGE_API_SECRET_NEXT", "VANTAGE_SCOPED_API_KEYS"];
+  const prior = bindings.map(name => [name, process.env[name]] as const);
+  try {
+    process.env.GRANOT_WEBHOOK_SECRET = SYNTHETIC_SECRET;
+    process.env.VANTAGE_API_SECRET = "fixture-current";
+    process.env.VANTAGE_API_SECRET_NEXT = "fixture-candidate";
+    process.env.VANTAGE_SCOPED_API_KEYS = JSON.stringify([{ name: "provider", secret: "fixture-provider", method: "POST", path: "/api/v1/form-leads" }]);
+    for (const path of ["lead-created", "priority-updated", "booking-status-changed"]) {
+      for (const key of ["fixture-current", "fixture-candidate", "fixture-provider"]) {
+        assert.equal((await post(path, {}, key)).status, 401);
+      }
+    }
+    assert.equal(captures.length, 0);
+    assert.equal(published.length, 0);
+  } finally {
+    for (const [name, value] of prior) {
+      if (value === undefined) delete process.env[name]; else process.env[name] = value;
+    }
+  }
+});
+
 test("[AC-01][AC-35] JSON body, form body, and header secrets authenticate and strip the credential before capture", async () => {
   process.env.GRANOT_WEBHOOK_SECRET = SYNTHETIC_SECRET;
 
