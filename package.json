@@ -24,6 +24,7 @@
     "prototype:lifecycle-assurance": "node --env-file=.env ./node_modules/tsx/dist/cli.mjs scripts/prototypes/lifecycle-assurance/src/cli.ts",
     "test:prototype:job-number-timeline": "node --import tsx --import ./ops/test-setup.ts --test \"scripts/prototypes/job-number-timeline/**/*.test.ts\"",
     "api:hit": "node --env-file=.env ./node_modules/tsx/dist/cli.mjs scripts/api/starter.ts",
+    "api:read": "node --import tsx ops/api/read.ts",
     "test:granot": "node --import tsx --import ./ops/test-setup.ts --test \"src/services/granotHttpCollector/*.test.ts\" \"src/routes/granot-automation.routes.test.ts\"",
     "db:ping": "node --env-file=.env ./node_modules/tsx/dist/cli.mjs scripts/dev_ops/ping-db.ts",
     "ops:time-dates": "node --harmony-temporal --env-file=.env --import tsx scripts/dev_ops/time_and_dates/playground.ts",

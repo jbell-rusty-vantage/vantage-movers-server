@@ -5,16 +5,36 @@ import type { PublicExtensionUser } from "../auth/extension";
 import { requireApiSecret, vantageAuthLookups } from "./requireApiSecret";
 
 const originalApiSecret = process.env.VANTAGE_API_SECRET;
+const originalCandidate = process.env.VANTAGE_API_SECRET_NEXT;
 const originalScopedApiKeys = process.env.VANTAGE_SCOPED_API_KEYS;
 
 const originalLookup = vantageAuthLookups.getExtensionUserFromAccessToken;
 
 afterEach(() => {
   vantageAuthLookups.getExtensionUserFromAccessToken = originalLookup;
+  if (originalCandidate === undefined) delete process.env.VANTAGE_API_SECRET_NEXT;
+  else process.env.VANTAGE_API_SECRET_NEXT = originalCandidate;
   if (originalApiSecret === undefined) delete process.env.VANTAGE_API_SECRET;
   else process.env.VANTAGE_API_SECRET = originalApiSecret;
   if (originalScopedApiKeys === undefined) delete process.env.VANTAGE_SCOPED_API_KEYS;
   else process.env.VANTAGE_SCOPED_API_KEYS = originalScopedApiKeys;
+});
+
+test("global credential rotation preserves the actor and requires a primary", async () => {
+  delete process.env.VANTAGE_SCOPED_API_KEYS;
+  const route = { method: "GET", path: "/api/v1/testimonials" };
+  for (const [current, candidate, supplied, status] of [
+    ["old", "new", "old", undefined], ["old", "new", "new", undefined],
+    ["old", "new", "wrong", 401], ["old", "new", undefined, 401],
+    ["old", undefined, "new", 401], [undefined, "new", "new", 500],
+  ] as const) {
+    if (current) process.env.VANTAGE_API_SECRET = current; else delete process.env.VANTAGE_API_SECRET;
+    if (candidate) process.env.VANTAGE_API_SECRET_NEXT = candidate; else delete process.env.VANTAGE_API_SECRET_NEXT;
+    const result = await invokeMiddleware({ ...route, secret: supplied });
+    assert.equal(result.statusCode, status);
+    assert.equal(result.nextCalled, status === undefined);
+    assert.deepEqual(result.actor, status === undefined ? { kind: "secret" } : undefined);
+  }
 });
 
 test("requireApiSecret accepts the global API secret on any v1 route", async () => {
@@ -33,6 +53,7 @@ test("requireApiSecret accepts the global API secret on any v1 route", async () 
 });
 
 test("a source key admits Forms only for its configured company and route", async () => {
+  process.env.VANTAGE_API_SECRET_NEXT = "candidate";
   delete process.env.VANTAGE_API_SECRET;
   process.env.VANTAGE_SCOPED_API_KEYS = JSON.stringify([{
     name: "forms",
@@ -56,6 +77,7 @@ test("a source key admits Forms only for its configured company and route", asyn
 });
 
 test("Customer Service can submit a Tariff Adjustment while Lead intake stays restricted", async () => {
+  process.env.VANTAGE_API_SECRET_NEXT = "candidate";
   process.env.VANTAGE_API_SECRET = "global-test-key";
   const rolesToCheck: PublicExtensionUser["roles"][] = [
     ["customer_service"], ["sales", "customer_service"], ["sales"],
@@ -213,5 +235,5 @@ async function invokeMiddleware(input: {
   };
 
   await requireApiSecret(req, res, next);
-  return ctx;
+  return { ...ctx, actor: (req as Request & { vantageAuth?: unknown }).vantageAuth };
 }
