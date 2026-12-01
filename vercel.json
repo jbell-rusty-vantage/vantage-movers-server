@@ -11,6 +11,11 @@
     }
   ],
   "functions": {
+    "api/queues/form-intake-recovery.ts": {
+      "experimentalTriggers": [
+        { "type": "queue/v2beta", "topic": "form-intake-recovery", "retryAfterSeconds": 120 }
+      ]
+    },
     "api/index.ts": {
       "maxDuration": 800
     },
@@ -62,6 +67,7 @@
     }
   },
   "crons": [
+    { "path": "/api/cron/form-intake-recovery", "schedule": "*/5 * * * *" },
     {
       "path": "/api/cron/granot-storage-retention",
       "schedule": "*/2 * * * *"

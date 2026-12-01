@@ -37,4 +37,6 @@ export type CrmSubmitResult = {
   responseText: string;
   payload: CrmFormLeadPayload;
   error?: string;
+  /** Granot explicitly throttled this request, or the connection never opened. */
+  safeToRetry?: boolean;
 };

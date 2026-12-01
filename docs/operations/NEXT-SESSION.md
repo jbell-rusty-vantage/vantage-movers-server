@@ -1,5 +1,7 @@
 # Resume the server optimization sprint from main
 
+For a Top 10 intake incident, trace the submission receipt through Mongo recovery and Granot delivery before manually replaying it. [Recovery states and limits](../knowledge/services/form-lead.md#delivery-and-recovery)
+
 The Master Leads cubic-feet rule applies during ordinary form sync. Historical rows require no backfill.
 
 ## November 30 retirement safety handoff

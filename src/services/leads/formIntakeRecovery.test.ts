@@ -1,0 +1,96 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import mongoose from "mongoose";
+import { withRuntimeDomainOverrides } from "../../config/domain";
+import { createFormLeadSchema } from "../../validation/v1.validation";
+import { createVantageApiSecretActor } from "../domainCommands/existingWriteContext";
+import { ServiceUnavailableError, ValidationError } from "../errors";
+import { consumeFormRecovery, createWebsiteFormWithRecovery, type FormIntake, type FormRecoveryMessage } from "./formIntakeRecovery";
+import { postTop10WhileMongoOffline } from "./top10GranotRecovery";
+
+function quote(): FormIntake {
+  const id = new mongoose.Types.ObjectId().toHexString();
+  const actor = createVantageApiSecretActor(id);
+  return {
+    data: createFormLeadSchema.parse({ source_company: "top10_leads", source_company_site: "vantagemoves.com/top10",
+      name: "Synthetic Recovery", phone_number: "2025550191", email: "test@example.com",
+      pickup_zip: "10001", destination_zip: "94105", move_size: "Studio", post_to_granot: true }),
+    context: { command_id: id, idempotency_key: id, payload_checksum: "1".repeat(64), actor, initiator: actor,
+      provenance: { origin: "vantage_admin", run_id: null, source_receipt_id: null, source_connection_key: null } },
+  };
+}
+
+test("a validated website form survives independent intake, Mongo, queue and Granot failures", async () => {
+  for (const scenario of [
+    { name: "secondary failure", mongo: true, queue: false, crm: true, result: "queued", order: "create,retain,sendRetained" },
+    { name: "database outage", mongo: false, queue: true, crm: true, result: "queued", order: "create,retain,deliver" },
+    { name: "only Granot available", mongo: false, queue: false, crm: true, result: "granot_only", order: "create,retain,deliver,sendOffline,backfill,retain" },
+    { name: "all unavailable", mongo: false, queue: false, crm: false, result: "unavailable", order: "create,retain,deliver,sendOffline,backfill,retain" },
+  ]) {
+    const calls: string[] = [];
+    const intake = quote();
+    const run = () => createWebsiteFormWithRecovery(intake, {
+      create: async () => { calls.push("create"); throw new Error("create failed"); },
+      retain: async () => { calls.push("retain"); if (!scenario.mongo) throw new Error("mongo offline"); },
+      enqueue: async (message) => { calls.push(message.kind); if (!scenario.queue) throw new Error("queue offline"); },
+      sendRetained: async () => { calls.push("sendRetained"); },
+      sendOffline: async () => { calls.push("sendOffline"); return { status: scenario.crm ? "synced" : "review", response: "" }; },
+    });
+    if (scenario.result === "unavailable") await assert.rejects(run, ServiceUnavailableError);
+    else assert.equal((await run()).kind, scenario.result, scenario.name);
+    assert.equal(calls.join(","), scenario.order, scenario.name);
+  }
+
+  await assert.rejects(() => createWebsiteFormWithRecovery(quote(), {
+    create: async () => { throw new ValidationError("inactive source"); },
+    retain: async () => assert.fail("invalid form retained"),
+    enqueue: async () => assert.fail("invalid form enqueued"),
+    sendOffline: async () => assert.fail("invalid form posted"),
+  }), ValidationError);
+});
+
+test("Mongo backfill redelivery preserves the Granot receipt and never reposts", async () => {
+  const intake = quote();
+  const messages: FormRecoveryMessage[] = [];
+  let posts = 0;
+  const evidence = { status: "synced" as const, response: "1234,0,OK,1,1" };
+  await consumeFormRecovery({ kind: "deliver", intake }, {
+    sendOffline: async (request) => { posts++; assert.equal(request.data.ref_no, ""); return evidence; },
+    enqueue: async (message) => { messages.push(message); },
+  });
+  const backfill = messages[0]!;
+  assert.equal(backfill.kind, "backfill");
+  await assert.rejects(() => consumeFormRecovery(backfill, { retain: async () => { throw new Error("still offline"); } }), /still offline/);
+  await consumeFormRecovery(backfill, {
+    retain: async (request, result) => { assert.equal(request.context.command_id, intake.context.command_id); assert.deepEqual(result, evidence); },
+    sendOffline: async () => assert.fail("backfill reposted"),
+  });
+  assert.equal(posts, 1);
+});
+
+test("disconnected Mongo still permits only the eligible Top 10 gateway POST with its original reference", async (t) => {
+  const old = process.env.VERCEL_ENV;
+  process.env.VERCEL_ENV = "production";
+  t.after(() => { if (old === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = old; });
+  assert.equal(mongoose.connection.readyState, 0);
+  const forms: URLSearchParams[] = [];
+  t.mock.method(globalThis, "fetch", async (_url: unknown, init: RequestInit) => {
+    forms.push(new URLSearchParams(String(init.body)));
+    return new Response("1234,0,OK,1,1");
+  });
+  await withRuntimeDomainOverrides({ testMode: false }, async () => {
+    for (const ref of ["", "partner-123"]) {
+      const intake = quote();
+      intake.data.ref_no = ref;
+      assert.equal((await postTop10WhileMongoOffline(intake))?.status, "synced");
+    }
+    const disabled = quote();
+    disabled.data.post_to_granot = false;
+    await postTop10WhileMongoOffline(disabled);
+    const other = quote();
+    other.data.source_company_site = "other";
+    await postTop10WhileMongoOffline(other);
+  });
+  assert.deepEqual(forms.map(form => [form.get("label"), form.get("leadno")]),
+    [["Top10 Forms", ""], ["Top10 Forms", "partner-123"]]);
+});

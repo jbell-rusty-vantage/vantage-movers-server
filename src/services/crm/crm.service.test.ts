@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import { FormLead, type FormLeadDocument } from "../../models/FormLead";
 import { submitFormLeadToCrm } from "./crm.service";
 import { CRM_FORM_LEAD_ENDPOINT } from "./crmConfig";
+import { deliveryEvidence } from "./formLeadDelivery";
 
 const originalFetch = globalThis.fetch;
 const originalEnv = {
@@ -59,6 +60,17 @@ function hydrateFormLead(
     ...overrides,
   }) as FormLeadDocument;
 }
+
+test("Granot receipts distinguish acceptance, retryable throttling and uncertain delivery", async () => {
+  for (const [http, body, expected] of [
+    [200, "81577411,0,OK,1,1", "synced"], [200, "0,1,Rejected,0,0", "failed"],
+    [429, "throttled", "pending"], [503, "unavailable", "review"],
+  ] as const) {
+    stubFetch(() => new Response(body, { status: http }));
+    const result = await submitFormLeadToCrm(hydrateFormLead(), { offline: true });
+    assert.equal(deliveryEvidence(result, 1).status, expected);
+  }
+});
 
 test("submitFormLeadToCrm POSTs to the Granot lead gateway with the urlencoded payload", async () => {
   const lead = hydrateFormLead();

@@ -1,0 +1,75 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import mongoose from "mongoose";
+import { connectMongo } from "../../db";
+import { getMongoDatabaseName } from "../../config/domain";
+import { getFormLeadModel } from "../../models/FormLead";
+import { getLeadSourceCompanyModel } from "../../models/LeadSourceCompany";
+import { getLeadSourceGranularityModel } from "../../models/LeadSourceGranularity";
+import { createFormLeadSchema } from "../../validation/v1.validation";
+import { createVantageApiSecretActor } from "../domainCommands/existingWriteContext";
+import { granotDeliveryStatus, deliverFormLead } from "../crm/formLeadDelivery";
+import { consumeFormRecovery, createWebsiteFormWithRecovery, drainFormIntakes, type FormIntake } from "./formIntakeRecovery";
+
+test("a retained Top 10 form and an offline Granot receipt backfill one lead each without resending", async (t) => {
+  if (process.env.FORM_RECOVERY_REPLICA_TEST !== "true") return t.skip("requires an isolated loopback replica");
+  assert.equal(process.env.MONGO_URI, "mongodb://127.0.0.1:27017/?directConnection=true");
+  assert.match(getMongoDatabaseName(), /^testvantagemovers_formrecovery\d+$/);
+  await connectMongo();
+  t.after(() => mongoose.disconnect());
+  const db = mongoose.connection.db!;
+  assert.equal(db.databaseName, getMongoDatabaseName());
+  const hello = await db.admin().command({ hello: 1 });
+  assert.equal(hello.setName, "rs0");
+  assert.equal(hello.primary, "127.0.0.1:27017");
+  assert.equal(await db.collection("form_leads").countDocuments(), 0);
+  assert.equal(await db.collection("lead_source_companies").countDocuments(), 0);
+  const company = await getLeadSourceCompanyModel().create({
+    company_slug: "top10_leads", name: "Top 10", owner_label: "Top 10", active: true, created_from: "test",
+  });
+  const granularity = await getLeadSourceGranularityModel().create({
+    source_company: company._id, channel: "form", granularity_key: "top10_forms", owner_label: "Top10 Forms",
+    crm_label: "Top10 Forms", active: true, activated_at: new Date(), created_from: "test",
+  });
+  company.default_form_granularity = granularity._id;
+  company.default_form_granularity_key = granularity.granularity_key;
+  await company.save();
+
+  let posts = 0;
+  t.mock.method(globalThis, "fetch", async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    assert.equal(new URL(String(url)).host, "lead.hellomoving.com");
+    assert.equal(new URLSearchParams(String(init?.body)).get("leadno"), "");
+    posts++;
+    return new Response("1234,0,OK,1,1");
+  });
+  for (const [i, offline] of [false, true].entries()) {
+    const id = new mongoose.Types.ObjectId();
+    const actor = createVantageApiSecretActor(String(id));
+    const intake: FormIntake = {
+      data: createFormLeadSchema.parse({
+        source_company: "top10_leads", source_company_site: "vantagemoves.com/top10", post_to_granot: true,
+        name: "Recovery Test", email: "recovery" + i + "@example.com", phone_number: "202555019" + i,
+        pickup_zip: "10001", destination_zip: "94105", move_size: "Studio", sms_consent: false,
+      }),
+      context: { command_id: String(id), idempotency_key: String(id), payload_checksum: "1".repeat(64),
+        actor, initiator: actor, provenance: { origin: "vantage_admin", source_receipt_id: null, run_id: null, source_connection_key: null } },
+    };
+    if (offline) {
+      await consumeFormRecovery({ kind: "backfill", intake, evidence: { status: "synced", response: "5678,0,OK,1,1" } });
+    } else {
+      const result = await createWebsiteFormWithRecovery(intake, { create: async () => { throw new Error("simulate transaction failure"); } });
+      assert.equal(result.kind, "queued");
+      assert.equal(posts, 1, "Granot receives the quote even before the lead can be materialized");
+    }
+    assert.equal(await getFormLeadModel().countDocuments({ _id: id }), 0);
+    await drainFormIntakes();
+    const lead = await getFormLeadModel().findById(id).orFail();
+    assert.equal(lead.ref_no, "");
+    assert.equal((await granotDeliveryStatus(id)).status, "synced");
+    assert.equal((await createWebsiteFormWithRecovery(intake)).kind, "created");
+    await Promise.all([deliverFormLead(lead, "Top10 Forms"), deliverFormLead(lead, "Top10 Forms")]);
+    assert.equal(await getFormLeadModel().countDocuments({ _id: id }), 1);
+    assert.equal(posts, 1);
+  }
+  assert.equal(await db.collection("form_intake_recovery").countDocuments(), 0);
+});

@@ -204,6 +204,23 @@ test("completeFormLeadIngestion skips CRM and Form Fill owner events for a Dupli
   assert.deepEqual(capturedFactKinds(), ["form_lead.duplicate"]);
 });
 
+test("a Sheet finalization failure preserves the committed lead and Granot acceptance", async () => {
+  process.env.SHEET_SYNC_MODE = "disabled";
+  const job = formLeadCreateJob();
+  Object.defineProperty(job, "resource", { get() { throw new Error("injected sheet failure"); } });
+  const pending = pendingIngestion({ duplicate: false, cplStatus: "resolved", jobs: [job] });
+  pending.shouldPostToGranot = true;
+  let sends = 0;
+  const result = await completeFormLeadIngestion(pending, async () => {
+    sends++;
+    return { status: "synced", response: "42,0,OK,1,1" };
+  });
+  assert.equal(result.sheet_sync_status, "failed");
+  assert.equal(result.crm_sync_status, "synced");
+  assert.equal(result.lead, pending.lead);
+  assert.equal(sends, 1);
+});
+
 test("completeFormLeadIngestion returns a reused WordPress lead without telling the company again", async () => {
   const pending = pendingIngestion({
     duplicate: false,
