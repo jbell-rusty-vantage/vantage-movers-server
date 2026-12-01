@@ -5,7 +5,7 @@ description: Call the Vantage main-server HTTP API from operator scripts using V
 
 # Hit the Vantage API
 
-Work from `vantage-main-server`. Do not read `.env`. Never print, log, or commit `VANTAGE_API_SECRET` or signing secrets.
+Work from `vantage-movers-server`. For a clean checkout use the [authenticated read workflow](../../../.agents/skills/hit-vantage-api/SKILL.md). Its loopback command is `pnpm api:read local`. The `scripts/api/` examples below require a separately installed, local-only operator toolkit. Load hosted credentials from the vault for the chosen origin. Never print, log, or commit credentials.
 
 ## When to use
 
@@ -17,7 +17,7 @@ The user wants to call **this server's HTTP API** (production or local), not Mon
 |------|--------|
 | Production host | `vantage-movers-main-server.vercel.app` |
 | Production base | `https://vantage-movers-main-server.vercel.app` |
-| Local base | `http://localhost:3000` (`pnpm dev`) |
+| Local base | `http://127.0.0.1:3000` (`pnpm dev`) |
 | Auth header | `x-api-secret: process.env.VANTAGE_API_SECRET` |
 | Env file | `vantage-main-server/.env` via `node --env-file=.env` / `pnpm` |
 | Route source | `src/routes/v1.routes.ts` plus mounted routers |

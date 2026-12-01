@@ -75,15 +75,20 @@ export async function requireVantageAuth(
     });
   }
 
-  // Fast path: the primary API secret matches. Nothing is logged here to keep
-  // the hot path quiet; auth logs focus on scoped keys and rejections.
-  if (
-    expectedSecret &&
-    providedSecret &&
-    secretsEqual(providedSecret, expectedSecret)
-  ) {
-    setVantageAuth(req, { kind: "secret" });
-    return next();
+  if (expectedSecret && providedSecret) {
+    const candidate = process.env.VANTAGE_API_SECRET_NEXT?.trim();
+    const currentMatches = secretsEqual(providedSecret, expectedSecret);
+    const candidateMatches = candidate && secretsEqual(providedSecret, candidate);
+    if (currentMatches || candidateMatches) {
+      if (candidate) {
+        const path = (req.originalUrl ?? req.url).split("?")[0]!;
+        const family = /^\/api\/v1\/(admin|site-preview|form-leads|testimonials|moving-carriers)(?:\/|$)/.exec(path)?.[1] ?? "v1";
+        logger.info({ msg: "auth.rotation.match", slot: currentMatches ? "current" : "candidate", family,
+          deployment: process.env.VERCEL_DEPLOYMENT_ID });
+      }
+      setVantageAuth(req, { kind: "secret" });
+      return next();
+    }
   }
 
   if (bearerToken) {
