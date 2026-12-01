@@ -431,7 +431,7 @@ async function writeTheFormLead(
     ...prepared.sourceAssignment,
     local: prepared.local,
     lid: prepared.lid,
-    ref_no: prepared.normalized.ref_no?.trim() || "not provided",
+    ref_no: prepared.normalized.ref_no?.trim() ?? "not provided",
     timestamp: prepared.leadTimestamp,
     move_date: prepared.normalized.move_date ?? tx.now,
     ...prepared.cplSnapshot,

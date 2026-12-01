@@ -70,6 +70,7 @@ test("formLeadToRow projects fields in the documented header order", () => {
   assert.equal(row[16], "");
   assert.equal(row[17], lead._id.toString());
   assert.equal(row[18], "ref-abc");
+  assert.equal(formLeadToRow({ ...lead, ref_no: "" }, "master_forms")[18], "");
   assert.equal(row[19], "Main Site Forms");
   assert.equal(row[20], "Bad Phone-Email-Name");
   assert.equal(row[21], "Nick Smith");
