@@ -61,17 +61,15 @@ Public `ingestFormLead` always assigns `ingestion_origin: "wordpress_form"` and 
 | 4c. Enqueue | `source_lead` / `form_lead.create` unless persisted `no_sync === true` |
 | 5. Post-commit | See **Post-save order** below |
 
-### Post-save order (current code vs ADR intent)
+### Delivery and recovery
 
-| Order | ADR-0002 intent | Current code (`completeFormLeadIngestion`) |
-|-------|-------------------|--------------|
-| 1 | Mongo persist | ✓ (in txn) |
-| 2 | (not in ADR) | `dispatchOrQueuePersistedLeadMessage` — awaited, isolated; never throws out of finalize |
-| 3 | **CRM Posting** (Tracking Reference as `leadno`) | Runs **after** Sheet Sync finalization |
-| 4 | **Sheet Sync** (`finalizeSheetSync`) | Runs **before** CRM Posting |
-| 5 | **Diagnostic logs** (structured logger) | After CRM |
+An eligible nonduplicate Form Lead and its pending Granot delivery are written in the same canonical transaction. After commit, Granot is attempted before Sheets, messaging and reporting. Failures in those secondary steps are logged independently. The API exposes each integration's status.
 
-**Known gap (deferred):** `finalizeSheetSync` runs before `submitFormLeadToCrm`. A Sheet Sync failure can block CRM Posting; order is reversed from ADR happy path. CRM Posting should still be best-effort when enabled and lead is not a Duplicate Lead ([ADR-0002](../../../../docs/adr/0002-granot-crm-post-despite-downstream-failures.md)).
+The five-minute `/api/cron/form-intake-recovery` job sends pending work. Inline delivery and the job contend for one Mongo claim per lead. HTTP 429 and connection failures known to precede transmission can retry up to five total normal attempts. A timeout, uncertain server error or interrupted send is held for review in `form_lead_granot_deliveries`. Check Granot for the lead before re-sending. Existing leads without a delivery record are never bulk-posted.
+
+For the proprietary Top 10 form, a validated, authenticated create that fails operationally first saves the submission to `form_intake_recovery` and attempts Granot independently. If Mongo is unavailable, a production Vercel Queue holds the submission for up to seven days. Its delivery worker posts to Granot without Mongo and hands a separate backfill message the original payload and gateway outcome. If queue publication also fails, the route attempts Granot directly. The outage path uses the Top10 Forms label and preserves an empty partner reference. Duplicate checks resume when Mongo is reachable. During a complete outage the Owner accepts a possible duplicate, including a worker interrupted after the POST and before the result handoff.
+
+A durable recovery returns HTTP 202 with `capture_status: queued`. `granot_only` means Granot confirmed acceptance while storage and queuing could not be confirmed. If all three fail, the route returns an error. Recovery reuses the original command and lead IDs. A confirmed gateway receipt suppresses a second post on Mongo backfill. After twelve failed Mongo processing attempts the recovery receipt is retained for manual review. Operators can locate exceptions by receipt ID and the `form_intake.*` events.
 
 ### WordPress Form Submission Receipt
 

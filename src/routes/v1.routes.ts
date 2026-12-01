@@ -10,6 +10,8 @@ import { isBookingJobNumberError } from "../services/bookings/bookingJobNumberGu
 import { withRuntimeDomainOverrides } from "../config/domain";
 import { logger as rootLogger } from "../logger";
 import { requireApiSecret } from "../middleware/requireApiSecret";
+import { isTop10WebsiteIntake } from "../services/leads/top10GranotRecovery";
+import { createWebsiteFormWithRecovery } from "../services/leads/formIntakeRecovery";
 import type { VantageAuthContext } from "../middleware/requireApiSecret";
 import extensionAuthRoutes from "./extension-auth.routes";
 import ringCentralRegistryRoutes from "./ringcentral-registry.routes";
@@ -2201,23 +2203,23 @@ async function handleCreateFormLeadRequest(
   });
 
   try {
-    await connectMongo();
     const parsed = createFormLeadSchema.parse(req.body);
     log.info({
       msg: `${logPrefix}.validation.ok`,
       requestId: rid,
       fields: Object.keys(parsed),
     });
-    const data = (
-      await runExistingCreateFormLead({
-        data: parsed,
-        context: existingWriteContextFromRequest({
-          req,
-          command_name: "createFormLead",
-          payload: parsed,
-        }),
-      })
-    ).data;
+    const intake = { data: parsed, context: existingWriteContextFromRequest({
+      req, command_name: "createFormLead", payload: parsed,
+    }) };
+    const recoverable = logPrefix === "form_lead" && isTop10WebsiteIntake(intake);
+    const outcome = recoverable
+      ? await createWebsiteFormWithRecovery(intake)
+      : { kind: "created" as const, data: (await runExistingCreateFormLead(intake)).data };
+    if (outcome.kind !== "created") {
+      return res.status(202).json({ ok: true, data: { capture_status: outcome.kind, receipt_id: outcome.receipt } });
+    }
+    const data = outcome.data;
     const leadId = data.lead._id.toString();
     log.info({
       msg: `${logPrefix}.created`,

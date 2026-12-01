@@ -18,6 +18,7 @@ import ringCentralWebhookLocalRoutes from "./routes/ringcentral-webhook-local.ro
 import ringCentralWebhookRoutes from "./routes/ringcentral-webhook.routes";
 import granotWebhookRoutes from "./routes/granot-webhook.routes";
 import sheetSyncCronRoutes from "./routes/sheet-sync-cron.routes";
+import formIntakeRecoveryCron from "./routes/form-intake-recovery-cron.routes";
 import dailyOperationsCronRoutes from "./routes/daily-operations-cron.routes";
 import capacitySnapshotCronRoutes from "./routes/capacity-snapshot-cron.routes";
 import leadMessagingCronRoutes from "./routes/lead-messaging-cron.routes";
@@ -60,6 +61,7 @@ app.use(ringCentralWebhookLocalRoutes);
 app.use(ringCentralCronRoutes);
 app.use(bookingReconciliationCronRoutes);
 app.use(sheetSyncCronRoutes);
+app.use(formIntakeRecoveryCron);
 app.use(dailyOperationsCronRoutes);
 app.use(capacitySnapshotCronRoutes);
 app.use(granotRetentionCron);

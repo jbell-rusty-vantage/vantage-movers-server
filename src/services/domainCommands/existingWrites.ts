@@ -1,6 +1,9 @@
 import { V1ServiceError } from "../v1ServiceError";
 import mongoose from "mongoose";
 import { BookedLead } from "../../models/BookedLead";
+import { getFormLeadModel } from "../../models/FormLead";
+import { granotDeliveryStatus } from "../crm/formLeadDelivery";
+import { NotFoundError } from "../errors";
 import { toObjectId } from "../../utils/objectId";
 import {
   createBookedLeadSchema,
@@ -112,6 +115,7 @@ function createFields(
 export async function runExistingCreateFormLead(input: {
   data: unknown;
   context: CanonicalCommandContext;
+  intakeLeadId?: mongoose.Types.ObjectId;
 }): Promise<{
   command: CompatibilityCanonicalCommandResult;
   data: Awaited<ReturnType<typeof completeFormLeadIngestion>>;
@@ -125,6 +129,7 @@ export async function runExistingCreateFormLead(input: {
     operation: async (tx) => {
       const pending = await beginFormLeadIngestion(data, {
         ...tx,
+        intakeLeadId: input.intakeLeadId,
         ingestion_origin: deriveFormLeadIngestionOrigin({
           commandOrigin: input.context.provenance.origin,
           actorType: input.context.actor.actor_type,
@@ -163,6 +168,17 @@ export async function runExistingCreateFormLead(input: {
       }
     },
   });
+  if (command.status === "already_applied") {
+    const ref = command.entity_refs.find((entry) => entry.model === "FormLead");
+    const lead = ref && await getFormLeadModel().findById(ref.id);
+    if (!lead) throw new NotFoundError("Previously created Form Lead is no longer available");
+    const crm = await granotDeliveryStatus(lead._id, lead.post_to_granot ? "unknown" : "skipped");
+    finalized = {
+      lead, sheet_sync_status: "skipped", messaging_status: "skipped", lead_message_id: null,
+      crm_sync_status: crm.status, crm_response: crm.response,
+      crm_company_label: lead.crm_source_label_snapshot ?? "",
+    };
+  }
   return { command, data: finalized! };
 }
 
