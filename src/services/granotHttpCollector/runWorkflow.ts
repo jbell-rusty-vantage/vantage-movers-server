@@ -29,6 +29,7 @@ import type { GranotAutomationActionReceipt } from "../granotLifecycle/automatio
 import {
   getGranotDateWindowProblem,
   GranotCollectorError,
+  GranotRequestTimeout,
   type GranotSourceCollection,
 } from "./index";
 import { collectEstimatesInProcess } from "./estimatesInProcess";
@@ -37,9 +38,9 @@ import { refreshExistingEstimatesOutreach } from "./estimatesOutreachRefresh";
 
 class EstimatesApplyRetry extends Error {}
 import { planEstimatesIdentities, type EstimatesIdentityPlanningDeps } from "./estimatesIdentityPlanning";
-import { GranotRunConflict } from "./errors";
-import { estimatesDateWindow, estimatesDateChunks, granotCalendarEpoch, estimatesLatestSlot, estimatesSlotInstant, estimatesCoverageIsLate, ESTIMATES_COLLECTION_GRACE_MS } from "./estimatesCron";
-import { poolLatestSlot, POOL_DISCOVERY_FLOOR, type EstimatesLane } from './poolCron';
+import { GranotRunConflict, GranotTimeoutRecoveryError } from "./errors";
+import { estimatesCronDecision, estimatesDateWindow, estimatesDateChunks, granotCalendarEpoch, estimatesLatestSlot, estimatesSlotInstant, estimatesCoverageIsLate, ESTIMATES_COLLECTION_GRACE_MS } from "./estimatesCron";
+import { poolCronDuties, poolLatestSlot, POOL_DISCOVERY_FLOOR, type EstimatesLane } from './poolCron';
 import {
   assertSealedAutomationPlan,
   automationRunCompletionStatus,
@@ -221,6 +222,7 @@ export async function runGranotWorker(deps: {
   applyAction?: typeof applyAutomationPlanAction;
   loadReplayStates?: typeof loadAutomationReplayStates;
   planRun?: typeof planScheduledEstimatesRun;
+  publishWakeup?: typeof publishGranotWakeup;
   refreshOutreach?: typeof refreshExistingEstimatesOutreach;
 } = {}): Promise<{
   claimed: boolean;
@@ -241,6 +243,11 @@ export async function runGranotWorker(deps: {
   });
   if (!lease) return { claimed: false, status: "lease_busy" };
   let runId: string | undefined;
+  let recoveringTimeout = false;
+  function rethrowRecoveryFailure(cause: unknown): never {
+    if (recoveringTimeout) throw new GranotTimeoutRecoveryError("Granot timeout recovery could not be confirmed", { cause });
+    throw cause;
+  }
   try {
     // One age-ordered queue: untouched collection/approved actions progress
     // alongside due retries. A waiting match cannot monopolize every wakeup.
@@ -269,11 +276,20 @@ export async function runGranotWorker(deps: {
     }
     return { claimed: true, run_id: runId, status, timing };
   } catch (error) {
-    if (runId && !(error instanceof EstimatesApplyRetry)) await failRun(runId, lease, error);
-    throw error;
+    if (!runId || error instanceof EstimatesApplyRetry) throw error;
+    recoveringTimeout = error instanceof GranotRequestTimeout;
+    const retrySaved = await failRun(runId, lease, error).catch(rethrowRecoveryFailure);
+    if (!retrySaved || !recoveringTimeout) throw error;
   } finally {
-    await leaseStore.release({ token: lease, now: new Date() });
+    await leaseStore.release({ token: lease, now: new Date() }).catch(rethrowRecoveryFailure);
   }
+
+  // Release the account before sending so another callback can claim the saved retry.
+  if (!await (deps.publishWakeup ?? publishGranotWakeup)(runId, "retry")) {
+    throw new Error("Granot timeout retry could not be queued");
+  }
+  logger.warn({ msg: "granot_automation.timeout_retry_scheduled", run_id: runId });
+  return { claimed: true, run_id: runId, status: "retry_scheduled" };
 }
 
 export async function planScheduledEstimatesRun(runId: string, lease: LeaseToken): Promise<string> {
@@ -745,6 +761,34 @@ function estimateWindows(match: Record<string,unknown>, stages: PipelineStage[])
   ]).readConcern("snapshot");
 }
 
+/** Check only the frozen partitions whose 90-minute collection deadline just passed. */
+export async function checkDueEstimatesCoverage(now: Date) {
+  const due = new Date(+now - ESTIMATES_COLLECTION_GRACE_MS);
+  const all = estimatesCronDecision(due);
+  if (!all.run) return [];
+  await connectMongo();
+  const duties = [{ slotKey: all.slotKey, lane: "all" as const }, ...poolCronDuties(due)];
+  const manifests = await GranotEstimatesScheduleSlot.find({ _id: { $in: duties.map(d => d.slotKey) } })
+    .select({ windows: 1, also_pool_refresh: 1 }).lean();
+  const poolExpected = manifests.find(m => m._id === all.slotKey)?.also_pool_refresh;
+  const late: { slot: string; lane: EstimatesLane; expected: number | null; collected: number }[] = [];
+  for (const { slotKey, lane } of duties) {
+    const manifest = manifests.find(m => m._id === slotKey);
+    if (lane !== "all" && !poolExpected && !manifest) continue;
+    if (!manifest) {
+      late.push({ slot: slotKey, lane, expected: null, collected: 0 });
+      continue;
+    }
+    const ids = manifest.windows.map((w: { from: string; to: string }) =>
+      scheduledEstimatesRunId(`${slotKey}:${w.from}:${w.to}`, lane === "all" ? "all" : "pool"));
+    const [count] = await estimateWindows({ _id: { $in: ids }, "collection_summary.coverage.complete": true },
+      [{ $count: "collected" }]);
+    const collected = count?.collected ?? 0;
+    if (!ids.length || collected !== ids.length) late.push({ slot: slotKey, lane, expected: ids.length, collected });
+  }
+  return late;
+}
+
 /** Complete collection and completed synchronization are deliberately separate. */
 async function getEstimatesLaneFreshness(now: Date, lane: EstimatesLane, enabled = true): Promise<Record<string, unknown>> {
   await connectMongo();
@@ -899,21 +943,21 @@ export async function continueGranotRuns(completedRunId: string): Promise<{
 
 export async function publishGranotWakeup(
   runId: string,
-  reason: "create" | "recovery" | "continuation",
+  reason: "create" | "recovery" | "continuation" | "retry",
   predecessorRunId?: string,
 ): Promise<boolean> {
   if (process.env.VERCEL !== "1" || process.env.NODE_ENV !== "production") return false;
   try {
-    const idempotencyKey =
-      reason === "recovery"
-        ? `granot:${reason}:${runId}:${Math.floor(Date.now() / (5 * 60_000))}`
-        : reason === "continuation"
-          ? `granot:${reason}:${predecessorRunId ?? "unknown"}:${runId}:${randomUUID()}`
-          : `granot:${reason}:${runId}`;
+    let idempotencyKey = `granot:${reason}:${runId}`;
+    if (reason === "recovery") idempotencyKey += `:${Math.floor(Date.now() / (5 * 60_000))}`;
+    if (reason === "retry") idempotencyKey += `:${randomUUID()}`;
+    if (reason === "continuation") {
+      idempotencyKey = `granot:${reason}:${predecessorRunId ?? "unknown"}:${runId}:${randomUUID()}`;
+    }
     await send(
       GRANOT_AUTOMATION_TOPIC,
       { kind: "granot_automation_wakeup", run_hint: runId, reason },
-      { idempotencyKey },
+      { idempotencyKey, ...(reason === "retry" ? { delaySeconds: 30 } : {}) },
     );
     return true;
   } catch (error) {
@@ -973,7 +1017,8 @@ function checkpoint(phase: string, completed: number) {
   };
 }
 
-async function failRun(runId: string, lease: LeaseToken, error: unknown): Promise<void> {
+/** Returns true only when the fenced write durably queued another attempt. */
+async function failRun(runId: string, lease: LeaseToken, error: unknown): Promise<boolean> {
   if (
     error instanceof GranotCollectorError &&
     (error.code === "provider_error" || error.code === "invalid_session")
@@ -998,7 +1043,7 @@ async function failRun(runId: string, lease: LeaseToken, error: unknown): Promis
         },
       },
     ).exec();
-    if (retry.modifiedCount === 1) return;
+    if (retry.modifiedCount === 1) return true;
   }
   await GranotAutomationRun.updateOne(
     fenced(runId, lease, ["queued", "planning", "applying"]),
@@ -1020,6 +1065,7 @@ async function failRun(runId: string, lease: LeaseToken, error: unknown): Promis
       },
     },
   ).exec();
+  return false;
 }
 
 async function claimGranotRun(

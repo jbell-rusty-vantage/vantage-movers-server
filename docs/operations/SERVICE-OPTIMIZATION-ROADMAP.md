@@ -1,5 +1,7 @@
 # Server optimization: sequence and progress
 
+**December 4 Granot alerts.** Separate commits cover duplicate queue claims and recoverable Granot timeouts. Collection coverage at the 90-minute deadline has its own alert. Production verification is pending. [Release sequence](NEXT-SESSION.md)
+
 **December 1 form intake.** Top 10 website submissions can reach Granot during a Mongo outage. Canonical Form Lead creates track eligible Granot deliveries through commit and recovery. [Delivery and recovery](../knowledge/services/form-lead.md#delivery-and-recovery)
 
 **November 30 Master Leads reporting.** All three form tabs now gate cubic feet on current Granot priority 1 or 5. [Sheet projection rules](../knowledge/services/google-sheets.md#lead-classifications-and-stable-targets)

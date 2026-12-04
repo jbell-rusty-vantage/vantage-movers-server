@@ -59,6 +59,12 @@ export class GranotCollectorError extends Error {
   }
 }
 
+export class GranotRequestTimeout extends GranotCollectorError {
+  constructor() {
+    super("provider_error", "Granot request timed out");
+  }
+}
+
 const SESSION_TOKEN_RE = /~([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:~|["'<\s]|$)/i;
 
 export function getGranotDateWindowProblem(
@@ -205,6 +211,7 @@ class GranotHttpClient {
           signal: AbortSignal.timeout(this.timeoutMs),
         });
       } catch (error) {
+        if (error instanceof Error && error.name === "TimeoutError") throw new GranotRequestTimeout();
         throw new GranotCollectorError(
           "provider_error",
           `Granot request failed: ${error instanceof Error ? error.name : "unknown error"}`,
@@ -283,7 +290,10 @@ async function readResponseBody(
   const chunks: Uint8Array[] = [];
   let totalBytes = 0;
   while (true) {
-    const { done, value } = await reader.read();
+    const { done, value } = await reader.read().catch((error: unknown) => {
+      if (error instanceof Error && error.name === "TimeoutError") throw new GranotRequestTimeout();
+      throw error;
+    });
     if (done) break;
     totalBytes += value.byteLength;
     if (totalBytes > maxResponseBytes) {

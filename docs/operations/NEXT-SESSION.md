@@ -1,5 +1,7 @@
 # Resume the server optimization sprint from main
 
+For the staged Granot alert rollout, release the queue SDK commit first. Compare duplicate-claim 5xx responses and completed scheduled windows for two business days before releasing the timeout retry and collection deadline check. [Granot alert behavior](../knowledge/services/granot-http-collector.md#queue-retries-and-collection-alerts)
+
 For a Top 10 intake incident, trace the submission receipt through Mongo recovery and Granot delivery before manually replaying it. [Recovery states and limits](../knowledge/services/form-lead.md#delivery-and-recovery)
 
 The Master Leads cubic-feet rule applies during ordinary form sync. Historical rows require no backfill.

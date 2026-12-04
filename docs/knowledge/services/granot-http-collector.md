@@ -49,6 +49,12 @@ The shared-user Outreach opening endpoint is paused pending account-context qual
 
 Existing automation continues its two-stage login through the same shared account lease and credential bindings. `authenticateGranotNetwork` is the shared first stage; `openGranotNetworkSession` stops there, while `openGranotAuthenticatedSession` still completes user login. `readGranotNetworkCredentials` reads only the existing network bindings, never `GRANOT_USERNAME`/`GRANOT_PASSWORD`. There are no new settings or changes to enrichment/scheduled collection.
 
+## Queue retries and collection alerts
+
+A Granot HTTP timeout keeps its 20-second limit. On the first two failed attempts, the worker saves the run as queued and releases its account lease. After the queue accepts a new wake-up delayed by 30 seconds, the worker logs `granot_automation.timeout_retry_scheduled` and acknowledges the current delivery. A failed save, failed publish, or exhausted third attempt surfaces as a worker error. The five-minute heartbeat can recover queued work. The queue SDK acknowledges deliveries already claimed or processed before invoking the worker.
+
+At half past each hour, `GET /api/cron/granot-collection-deadline` checks the scheduled hour whose 90-minute grace period just elapsed. It compares the frozen window IDs with complete collection records in live and archived storage. A missing manifest or incomplete lane returns HTTP 503 to the existing production alert monitor and logs `granot_automation.collection_overdue` with counts by lane. Pool expectations come from the recorded schedule. Held rows and pending apply work remain visible in dashboard freshness.
+
 ## Priority Pool collection and recovery
 
 The existing hourly Estimates dispatcher also schedules Pool refresh hourly from 08:00 through 20:00 America/New_York, after complete ALL collection for the same frozen slot, plus daily Pool discovery at 08:00 from January 1, 2020 through today. Pool scheduling requires active Outreach configuration with Pool enabled. Refresh covers the trailing 90 inclusive provider Open Dates and every older observed provider Open Date month. A rolling 90-day-only query is insufficient: the inspected inventory included 227 Pool results older than that boundary. Discovery keeps its original per-date manifest and child identities, including a completed 06:00 discovery on the day of deployment. The historical discovery floor is explicit; dates before 2020 are not claimed covered.
