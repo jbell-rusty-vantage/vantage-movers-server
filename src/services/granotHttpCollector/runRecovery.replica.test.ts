@@ -5,13 +5,16 @@ import { connectMongo } from '../../db';
 import { GranotAutomationRun } from '../../models/GranotAutomationRun';
 import { computeChecksum } from '../durableWork';
 import type { ApplyAutomationActionInput, GranotAutomationActionReceipt } from '../granotLifecycle/automationApply';
-import { runGranotWorker } from './runWorkflow';
+import { checkDueEstimatesCoverage, createEstimatesSchedule, runGranotWorker, scheduledEstimatesRunId } from './runWorkflow';
+import { GranotEstimatesScheduleSlot } from '../../models/GranotEstimatesScheduleSlot';
+import { GranotRequestTimeout, openGranotAuthenticatedSession } from './index';
+import { GranotTimeoutRecoveryError } from './errors';
 import { prepareClosedRun } from '../granotHistory/prepareClosedRun';
 import { checkClosedOperation, packClosedRun, unpackClosedRun } from '../granotHistory/closedAutomationRun';
 import { digest } from '../granotHistory/archiveCodec';
 import { hashCredentialRedactedPayload } from '../granotLifecycle/receiptEvidence';
 
-const actor = { actor_type: "system", actor_id: "granot-estimates-in-process-cron", actor_label: "Synthetic", actor_role: "system", request_id: "fixture", origin: "vantage_admin" };
+const actor = { actor_type: "system", actor_id: "granot-estimates-in-process-cron", actor_label: "Synthetic", actor_role: "system", request_id: "fixture", origin: "vantage_admin" } as const;
 async function ready(t: { skip: (reason: string) => void }) {
   if (process.env.GRANOT_LIFECYCLE_REPLICA_TESTS !== 'true') { t.skip('Disposable replica proof is opt-in'); return false; }
   assert.equal(process.env.TEST_MODE, 'true');
@@ -38,6 +41,92 @@ async function seed(id: Types.ObjectId, expiresAt = new Date(Date.now() + 360000
   return checksum;
 }
 after(async () => { await mongoose.disconnect(); });
+
+test('a provider timeout acknowledges only a saved retry with a confirmed wake-up', async t => {
+  if (!(await ready(t))) return;
+  const id = new Types.ObjectId();
+  await seed(id);
+  await GranotAutomationRun.updateOne({ _id: id }, { $set: { status: 'queued' } });
+  const planRun = async () => {
+    await openGranotAuthenticatedSession({
+      networkUsername: 'fixture', networkPassword: 'fixture', username: 'fixture', password: 'fixture',
+    }, { fetch: async () => { throw new DOMException('synthetic timeout', 'TimeoutError'); } });
+    throw new Error('expected a timeout');
+  };
+  let publications = 0;
+  try {
+    for (const published of [true, false]) {
+      const work = runGranotWorker({ planRun, publishWakeup: async (runId, reason) => {
+        publications++;
+        assert.equal(runId, String(id));
+        assert.equal(reason, 'retry');
+        const durable = await GranotAutomationRun.findById(id).lean().orFail();
+        assert.equal(durable.status, 'queued');
+        assert.equal(durable.lease_owner, null);
+        assert.equal(durable.attempt_count, publications);
+        return published;
+      } });
+      if (published) assert.equal((await work).status, 'retry_scheduled');
+      else await assert.rejects(work, /retry could not be queued/);
+    }
+    await assert.rejects(runGranotWorker({ planRun,
+      publishWakeup: async () => assert.fail('exhausted retries cannot publish'),
+    }), GranotRequestTimeout);
+    assert.equal(publications, 2);
+    assert.equal((await GranotAutomationRun.findById(id).lean().orFail()).status, 'failed');
+
+    await GranotAutomationRun.updateOne({ _id: id }, { $set: { status: 'queued', attempt_count: 0 } });
+    await assert.rejects(runGranotWorker({
+      planRun: async () => {
+        await GranotAutomationRun.updateOne({ _id: id }, { $set: { lease_owner: 'another-worker' } });
+        throw new GranotRequestTimeout();
+      },
+      publishWakeup: async () => assert.fail('a lost fence cannot confirm a retry'),
+    }), GranotRequestTimeout);
+
+    const rejected = Object.assign(new Error('synthetic credential rejection'), { code: 18 });
+    await assert.rejects(runGranotWorker({
+      planRun: async () => {
+        t.mock.method(GranotAutomationRun, 'updateOne', () => { throw rejected; });
+        throw new GranotRequestTimeout();
+      },
+      publishWakeup: async () => assert.fail('a failed save cannot confirm a retry'),
+    }), error => error instanceof GranotTimeoutRecoveryError && error.cause === rejected);
+  } finally {
+    await GranotAutomationRun.deleteOne({ _id: id });
+  }
+});
+
+test('collection deadline checks declared partitions across live and archived runs', async t => {
+  if (!(await ready(t))) return;
+  const deadline = new Date('2026-12-03T14:30:00Z'); // 09:30 New York, 90 minutes after opening.
+  const slot = '12/03/2026:8';
+  const windows = [{ from: '12/01/2026', to: '12/01/2026' }, { from: '12/02/2026', to: '12/02/2026' }];
+  const ids = windows.map(w => scheduledEstimatesRunId(`${slot}:${w.from}:${w.to}`));
+  const archived = mongoose.connection.db!.collection('granot_completed_estimate_windows');
+  const input = { slotKey: slot, lane: 'all' as const, dateWindow: windows[0]!, windows, initiator: actor };
+  try {
+    assert.deepEqual(await checkDueEstimatesCoverage(new Date(+deadline - 1)), []);
+    assert.deepEqual(await checkDueEstimatesCoverage(deadline), [{ slot, lane: 'all', expected: null, collected: 0 }]);
+    await createEstimatesSchedule(input);
+    await archived.insertOne({ _id: ids[0], collection_summary: { coverage: { complete: true } } });
+    assert.deepEqual(await checkDueEstimatesCoverage(deadline), [{ slot, lane: 'all', expected: 2, collected: 1 }]);
+    await seed(ids[1]!);
+    await GranotAutomationRun.updateOne({ _id: ids[1] }, { $set: {
+      collection_summary: { coverage: { complete: true }, held_rows: 1 },
+    } });
+    assert.deepEqual(await checkDueEstimatesCoverage(deadline), []);
+    await createEstimatesSchedule({ ...input, alsoPoolRefresh: true });
+    assert.deepEqual(await checkDueEstimatesCoverage(deadline), [
+      { slot: slot + ':pool_refresh', lane: 'pool_refresh', expected: 2, collected: 0 },
+      { slot: '12/03/2026:6:pool_discovery', lane: 'pool_discovery', expected: null, collected: 0 },
+    ]);
+  } finally {
+    await archived.deleteOne({ _id: ids[0] });
+    await GranotAutomationRun.deleteOne({ _id: ids[1] });
+    await GranotEstimatesScheduleSlot.deleteMany({ _id: { $in: [slot, slot + ':pool_refresh'] } });
+  }
+});
 
 test('worker crash after canonical action but before run result replays the exact identity and checksum', async t => {
   if (!(await ready(t))) return;
