@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { send, DuplicateMessageError } from "@vercel/queue";
+import { send } from "@vercel/queue";
 import { ZodError } from "zod";
 import { getMongoDatabaseName, isTestMode } from "../../config/domain";
 import { generateLeadId } from "../../utils/ids";
@@ -52,13 +52,9 @@ async function queueIntake(message: FormRecoveryMessage) {
   if (process.env.VERCEL_ENV !== "production" || isTestMode()) {
     throw new Error("Production form intake recovery queue unavailable in this environment");
   }
-  try {
-    await send(FORM_INTAKE_RECOVERY_TOPIC, message, {
-      retentionSeconds: 7 * 86400, idempotencyKey: message.kind + ":" + message.intake.context.command_id,
-    });
-  } catch (error) {
-    if (!(error instanceof DuplicateMessageError)) throw error;
-  }
+  await send(FORM_INTAKE_RECOVERY_TOPIC, message, {
+    retentionSeconds: 7 * 86400, idempotencyKey: message.kind + ":" + message.intake.context.command_id,
+  });
 }
 
 const recovery = {
