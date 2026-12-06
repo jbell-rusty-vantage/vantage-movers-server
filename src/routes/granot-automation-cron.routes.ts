@@ -1,3 +1,4 @@
+import { logger } from "../logger";
 import { timingSafeEqual } from "node:crypto";
 import {
   Router,
@@ -10,6 +11,7 @@ import { poolCronDuties, poolDiscoveryDateChunks } from '../services/granotHttpC
 import { salesOutreachConfigurationLoader } from '../services/salesOutreach/config/load';
 import { poolEnabled } from '../services/salesOutreach/pool/policy';
 import {
+  checkDueEstimatesCoverage,
   createEstimatesSchedule,
   dispatchEstimatesSchedule,
   recoverGranotRuns,
@@ -20,6 +22,17 @@ import { GRANOT_ESTIMATES_CRON_ACTOR_ID } from "../services/domainCommands/types
 import type { DurableActor } from "../services/durableWork/types";
 
 const router = Router();
+
+router.get("/api/cron/granot-collection-deadline", requireCronAuth, async (_req, res) => {
+  try {
+    const late = await checkDueEstimatesCoverage(new Date());
+    if (late.length) logger.error({ msg: "granot_automation.collection_overdue", late });
+    return res.status(late.length ? 503 : 200).json({ ok: !late.length, late });
+  } catch (err) {
+    logger.error({ msg: "granot_automation.collection_deadline_check_failed", err });
+    return res.status(500).json({ ok: false, error: "Granot collection deadline check failed." });
+  }
+});
 
 router.all(
   "/api/cron/granot-automation-heartbeat",

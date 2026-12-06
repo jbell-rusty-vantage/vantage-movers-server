@@ -1,4 +1,5 @@
 import { QueueClient } from "@vercel/queue";
+import { GranotTimeoutRecoveryError } from "../../src/services/granotHttpCollector/errors";
 import { logger } from "../../src/logger";
 import { acknowledgeWhenCredentialsRejected } from "../../src/queueConsumerFailure";
 import {
@@ -10,6 +11,7 @@ const queue = new QueueClient();
 
 async function consumeGranotAutomationWakeup(): Promise<void> {
   const result = await runGranotWorker();
+  if (result.status === "retry_scheduled") return;
   if (!result.claimed && result.status === "lease_busy") {
     // Another callback owns the account-wide Granot session. It will publish
     // a continuation after its run, so this duplicate wake-up is safe to ACK.
@@ -33,6 +35,7 @@ export default queue.handleNodeCallback(async () => {
   try {
     await consumeGranotAutomationWakeup();
   } catch (error) {
+    if (error instanceof GranotTimeoutRecoveryError) throw error;
     if (acknowledgeWhenCredentialsRejected("granot_automation", error)) return;
     throw error;
   }
