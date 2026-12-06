@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
 import * as cheerio from "cheerio";
 import type { Element } from "domhandler" with { "resolution-mode": "import" };
+import { logger } from "../../logger";
 import {
   getGranotDateWindowProblem,
+  GranotUnverifiedPageError,
   GranotCollectorError,
   openGranotAuthenticatedSession,
   type GranotCollectorCredentials,
@@ -42,24 +44,16 @@ export async function collectEstimatesInProcess(
       return (dependencies.fetch ?? globalThis.fetch)(url, init);
     },
   } : dependencies;
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    try {
-      return await collectEstimatesInProcessOnce(input, budgetedDependencies);
-    } catch (error) {
-      if (
-        attempt === 0 &&
-        error instanceof GranotCollectorError &&
-        error.code === "invalid_session"
-      ) {
-        continue;
-      }
+  try {
+    return await collectEstimatesInProcessOnce(input, budgetedDependencies);
+  } catch (error) {
+    if (!(error instanceof GranotCollectorError) ||
+        (error.code !== "invalid_session" && !(error instanceof GranotUnverifiedPageError))) {
       throw error;
     }
+    logger.warn({ msg: "granot_estimates.session_retry", code: error.code });
   }
-  throw new GranotCollectorError(
-    "invalid_session",
-    "Granot session retry was exhausted",
-  );
+  return collectEstimatesInProcessOnce(input, budgetedDependencies);
 }
 
 async function collectEstimatesInProcessOnce(

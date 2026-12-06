@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import * as cheerio from "cheerio";
-import { GranotCollectorError, type GranotSourceCollection, type GranotAuthenticatedSession } from "./index";
+import { GranotCollectorError, GranotUnverifiedPageError, type GranotSourceCollection, type GranotAuthenticatedSession } from "./index";
 import { parseEstimatesInProcessHtml } from "./estimatesInProcess";
 
 export type EstimatesCoverage = {
@@ -70,7 +70,9 @@ export async function collectVerifiedEstimates(
     return html;
   };
   const form = await request(`/wc.dll?mv~estprocesswc~${session.sessionToken}`);
-  if (!verifyEstimatesForm(form)) fail('Granot Estimates form controls could not be verified');
+  if (!verifyEstimatesForm(form)) {
+    throw new GranotUnverifiedPageError('schema_drift', 'Granot Estimates form controls could not be verified');
+  }
   const sources: GranotSourceCollection[] = [];
   const collectWindow = async (from: number, to: number): Promise<void> => {
     const body = new URLSearchParams({ STATUS:'V9', TYPEDTE:'OPEN', DATE1:format(from), DATE2:format(to), FUSTATUS:selection === 'pool' ? '9' : '10', USER:'', DEPT:'ALL', TYPE:'V1', SORT:'V6' });
@@ -84,8 +86,12 @@ export async function collectVerifiedEstimates(
     let total: number | null = null, rowCount = 0, pageCount = 0;
     for (;;) {
       const parsed = parseEstimatesInProcessHtml(html);
-      if (!parsed.recognized && parsed.reportedTotal !== null && parsed.reportedTotal > 0 && parsed.diagnostics.length === 1 && parsed.diagnostics[0] === "expected_results_table_missing" && from < to) {
-        await split(); return;
+      if (parsed.diagnostics.length === 1 && parsed.diagnostics[0] === "expected_results_table_missing") {
+        if (parsed.reportedTotal !== null && parsed.reportedTotal > 0 && from < to) {
+          await split();
+          return;
+        }
+        throw new GranotUnverifiedPageError('schema_drift', 'Granot Estimates schema invalid: expected_results_table_missing');
       }
       if (!parsed.recognized || parsed.diagnostics.length) fail(`Granot Estimates schema invalid: ${parsed.diagnostics.join(',')}`);
       if (selection === 'pool' && parsed.sources.some(source => source.sections.followUpEstimates.some(row => row.values.priority !== '9'))) fail('Granot Pool query returned a non-Pool or ambiguous priority');

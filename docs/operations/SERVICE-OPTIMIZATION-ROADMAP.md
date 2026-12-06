@@ -1,5 +1,7 @@
 # Server optimization: sequence and progress
 
+**December 6 queue incident.** Duplicate queue claims are acknowledged by the queue SDK. Scheduled Estimates gets one fresh read after a missing session, unverified form or missing report table. [Collector behavior](../knowledge/services/granot-http-collector.md)
+
 **December 1 form intake.** Top 10 website submissions can reach Granot during a Mongo outage. Canonical Form Lead creates track eligible Granot deliveries through commit and recovery. [Delivery and recovery](../knowledge/services/form-lead.md#delivery-and-recovery)
 
 **November 30 Master Leads reporting.** All three form tabs now gate cubic feet on current Granot priority 1 or 5. [Sheet projection rules](../knowledge/services/google-sheets.md#lead-classifications-and-stable-targets)
