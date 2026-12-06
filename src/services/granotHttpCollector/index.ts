@@ -59,6 +59,9 @@ export class GranotCollectorError extends Error {
   }
 }
 
+/** A read-only collection can retry the missing page once in a fresh session. */
+export class GranotUnverifiedPageError extends GranotCollectorError {}
+
 const SESSION_TOKEN_RE = /~([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:~|["'<\s]|$)/i;
 
 export function getGranotDateWindowProblem(
@@ -112,7 +115,7 @@ export async function openGranotAuthenticatedSession(
   const mainPage = await client.request(userAction, { method: "POST", body: userForm });
   const sessionToken = mainPage.match(SESSION_TOKEN_RE)?.[1];
   if (!sessionToken) {
-    throw new GranotCollectorError("authentication_failed", "Granot user login did not create an authenticated session");
+    throw new GranotUnverifiedPageError("authentication_failed", "Granot user login did not create an authenticated session");
   }
   return { sessionToken, request: (path, init) => client.request(path, init) };
 }

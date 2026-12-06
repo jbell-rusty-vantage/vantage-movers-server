@@ -4,6 +4,7 @@ import { collectVerifiedEstimates, verifyEstimatesForm } from "./estimatesCollec
 import { normalizeGranotReceipt } from "../granotLifecycle/normalization";
 import { buildGranotStatementFromCollectedRow } from "./lifecycleStatement";
 import {
+  collectEstimatesInProcess,
   parseEstimatesInProcessHtml,
 } from "./estimatesInProcess";
 
@@ -43,6 +44,35 @@ const ESTIMATES_HTML = `<h1>Follow-Up Estimates, Total of: 2 Transactions</h1>
     <td></td>
   </tr>
 </table>`;
+
+test("Estimates retries an unverified provider page once and records only complete coverage", async () => {
+  const token = "12345678-1234-1234-1234-123456789abc";
+  const pages = [
+    '<form action="/network"></form>', '<form action="/user"></form>',
+    `<a href="/wc.dll?mv~menu~${token}">Menu</a>`, ESTIMATES_FORM, ESTIMATES_HTML,
+  ];
+  for (const [stage, error] of [[2, /authenticated session/], [3, /form controls/], [4, /expected_results_table_missing/]] as const) {
+    for (const persistent of [false, true]) {
+      const incomplete = [...pages.slice(0, stage), "<html></html>"];
+      const replies = [...incomplete, ...(persistent ? incomplete : pages)];
+      let requests = 0;
+      const coverage: number[] = [];
+      const collection = collectEstimatesInProcess({
+        dateWindow: { from: "10/12/2026", to: "10/12/2026" },
+        credentials: { networkUsername: "test", networkPassword: "test", username: "test", password: "test" },
+        onCoverage: value => { coverage.push(value.rows); },
+      }, { fetch: async (url) => {
+        if (requests === incomplete.length) assert.match(String(url), /NetLogonWc/);
+        assert.ok(requests < replies.length, "the collector exceeded its one retry");
+        return new Response(replies[requests++]);
+      } });
+      if (persistent) await assert.rejects(collection, error);
+      else assert.equal((await collection)[0]?.sections.followUpEstimates.length, 2);
+      assert.deepEqual(coverage, persistent ? [] : [2]);
+      assert.equal(requests, replies.length);
+    }
+  }
+});
 
 test("Pool selection posts verified priority9 and refuses a non-Pool returned row", async () => {
   const posted: string[] = [];
