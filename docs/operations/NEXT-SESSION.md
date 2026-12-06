@@ -2,6 +2,8 @@
 
 For the December 6 queue incident, compare `granot_estimates.session_retry` warnings with completed Granot runs and terminal errors. The baseline had two unavailable queue messages, three missing login sessions, and two unverified Estimates pages in 24 hours.
 
+Track `granot_automation.timeout_retry_scheduled` alongside terminal worker failures and the hourly collection deadline result. [Granot timeout recovery](../knowledge/services/granot-http-collector.md#queue-retries-and-collection-alerts)
+
 For a Top 10 intake incident, trace the submission receipt through Mongo recovery and Granot delivery before manually replaying it. [Recovery states and limits](../knowledge/services/form-lead.md#delivery-and-recovery)
 
 The Master Leads cubic-feet rule applies during ordinary form sync. Historical rows require no backfill.
