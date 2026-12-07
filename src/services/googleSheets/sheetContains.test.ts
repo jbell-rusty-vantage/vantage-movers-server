@@ -100,7 +100,7 @@ test("missing Form Lead stays missing and can attach an open Sheet Sync job", as
   assert.equal(result.items[0]?.open_job?.status, "pending");
 });
 
-test("No-Sync bad Form found only on Forms is wrong_tab and still requires Bad Form Leads", async () => {
+test("No-Sync bad Form found only on Forms is missing its second required copy on Bad Form Leads", async () => {
   const result = await runSheetContainsCheck(
     { entity_model: "FormLead", ids: [FORM_ID] },
     fakeDeps({
@@ -119,7 +119,7 @@ test("No-Sync bad Form found only on Forms is wrong_tab and still requires Bad F
     }),
   );
 
-  assert.equal(result.items[0]?.verdict, "wrong_tab");
+  assert.equal(result.items[0]?.verdict, "missing");
   assert.notEqual(result.items[0]?.reason, "no_sync");
   assert.deepEqual(result.items[0]?.missing_expected_tabs, [SHEET_TAB_NAMES.badLeads]);
 });

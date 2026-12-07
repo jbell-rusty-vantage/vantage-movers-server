@@ -164,7 +164,7 @@ export const updateFormLeadSchema = z
   .object({
     ...formLeadFields,
     duplicate: booleanInput.optional(),
-    bad_lead: z.enum(FORM_LEAD_BAD_LEAD_REASONS).nullable().optional(),
+    bad_lead: z.union([z.enum(FORM_LEAD_BAD_LEAD_REASONS), z.literal("DUPLICATE_FORM").transform(() => "duplicate_form" as const)]).nullable().optional(),
     no_sync: booleanInput.optional(),
   })
   .partial()

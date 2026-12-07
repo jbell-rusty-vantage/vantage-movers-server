@@ -157,7 +157,7 @@ const reconcileTabs = [
 test("reconcile finds every placement category per tab; hints never re-deliver a Call Lead; unreadable tabs prove nothing", () => {
   const report = reconcilePlacement(reconcileRecords, reconcileTabs);
   const expected: [string, Category, string[]][] = [
-    ["Forms", "missing", [id(2)]], ["Forms", "wrong_tab", [id(3), id(16)]], ["Forms", "orphan", ["not-an-id"]], ["Forms", "excluded", [id(5)]],
+    ["Forms", "missing", [id(2), id(4)]], ["Forms", "wrong_tab", [id(3), id(16)]], ["Forms", "orphan", ["not-an-id"]], ["Forms", "excluded", [id(5)]],
     ["Duplicate Forms", "missing", [id(3)]], ["Bad Form Leads", "duplicate", [id(4)]],
     ["Calls", "missing", [id(12), id(16)]], ["Calls", "wrong_tab", [id(14)]], ["Calls", "excluded", [id(13)]],
     ["Duplicate Calls", "missing", [id(14)]], ["Duplicate Calls", "excluded", [id(15)]],

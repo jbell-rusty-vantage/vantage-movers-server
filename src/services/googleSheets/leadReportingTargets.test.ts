@@ -5,7 +5,7 @@ import { BEST_RELOCATION_TRACKER_ID, EXTERNAL_REVIEW_POLICY_VERSION, type Extern
 import { noSyncAppliesToNormalTabs } from "../sheetSync/noSyncLead";
 import { planExpectedSheetTabs } from "./expectedSheetTabs";
 import { syncCallLeadToSheets } from "./googleSheets.service";
-import { callLeadTargets, hasFormBadProjection } from "./leadReportingTargets";
+import { callLeadTargets, expectedFormTabs, hasFormBadProjection, staleFormTargetKeys } from "./leadReportingTargets";
 import { formLeadToRow } from "./projections/formLeadRow";
 import type { CallLeadSheetSource, FormLeadSheetSource } from "./types";
 
@@ -50,14 +50,31 @@ test("direct facade rejects unqualified and unmatched calls before any Google ac
   assert.deepEqual(await syncCallLeadToSheets({ ...base, ringcentral: rc, created_on_unmatched: true, duplicate: true } as CallLeadSheetSource), []);
 });
 
-test("imported bad Form notes route duplicate booked Forms exclusively to Bad Form Leads and remain inert", () => {
+test("imported bad Form notes route duplicate booked Forms to both tabs and remain inert", () => {
   const lead = { _id: { toString: () => "form-1" }, timestamp: new Date(), name: "Fixture", pickup_zip: "10001", destination_zip: "90001", move_date: new Date(), phone_number: "5551234567", source_company: "main_site", local: "long_distance", duplicate: true, booked: "booking-1", external_sheet_review: review("bad_form", '=IMPORTXML("https://example.invalid")'), no_sync: true } as FormLeadSheetSource;
   assert.equal(hasFormBadProjection(lead), true);
-  assert.deepEqual(planExpectedSheetTabs("FormLead", lead).expected.map((tab) => tab.tabName), [SHEET_TAB_NAMES.badLeads]);
+  assert.deepEqual(planExpectedSheetTabs("FormLead", lead).expected.map((tab) => tab.tabName), [SHEET_TAB_NAMES.badLeads, SHEET_TAB_NAMES.forms]);
   assert.equal(lead.duplicate, true);
   const row = formLeadToRow(lead, "master_bad_leads");
   assert.equal(row.length, 22);
   assert.equal(row[20], '\'=IMPORTXML("https://example.invalid")');
   assert.equal(row[12], "booked");
   assert.equal(hasFormBadProjection({ external_sheet_review: { kind: "bad_form", raw_value: "forged" } }), false);
+});
+
+test("duplicate-form reasons use Duplicate Forms alone regardless of flags", () => {
+  for (const flags of [
+    { bad_lead: "duplicate_form" },
+    { external_sheet_review: review("bad_form", "Duplicate") },
+    { external_sheet_review: review("bad_form", "Duplicate Form ") },
+    { external_sheet_review: review("bad_form", "DUPLICATE_FORMS") },
+    { bad_lead: "duplicate_form", external_sheet_review: review("bad_form", "Bad Info") },
+  ]) {
+    const lead = { ...flags, no_sync: true, duplicate: false };
+    const row = formLeadToRow({ ...lead, _id: { toString: () => "form-1" }, timestamp: new Date(), move_date: new Date(), source_company: "main_site" } as FormLeadSheetSource, "master_duplicates");
+    assert.equal(row[20], "Duplicate Forms");
+    assert.deepEqual(expectedFormTabs(lead), ["duplicates"]);
+    assert.deepEqual(staleFormTargetKeys(lead), ["master_forms", "source_forms", "master_bad_leads", "source_bad_leads"]);
+    assert.deepEqual(planExpectedSheetTabs("FormLead", lead).expected.map(tab => tab.tabName), ["Duplicate Forms"]);
+  }
 });

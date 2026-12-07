@@ -210,6 +210,7 @@ async function main() {
       const id = await seed(2, true);
       const f = workbook();
       f.rows.get("Forms")!.push(row(id.toString(), "old"), row("neighbor", "preserve"));
+      f.rows.get("Duplicate Forms")!.push(row(id.toString(), "stale duplicate"));
       const metadataFailure = mock.method(Forms, "updateOne", () => { throw new Error("synthetic metadata failure"); });
       const first = await runSheetSyncDrain("cron", { sheets: f.sheets, quota: grant });
       assert.equal(metadataFailure.mock.callCount(), 1, "failure is attempted once and reaches both subscribers");
@@ -220,7 +221,9 @@ async function main() {
       await makeDue();
       const second = await runSheetSyncDrain("cron", { sheets: f.sheets, quota: grant });
       assert.equal(second.synced, 2); assert.equal(f.count("append"), 1); assert.equal(f.count("delete"), 1);
-      assert.deepEqual(f.rows.get("Forms"), [headers, row("neighbor", "preserve")]);
+      assert.equal(f.rows.get("Forms")![1][headers.indexOf("Bad Lead")], "D/C number");
+      assert.deepEqual(f.rows.get("Forms")!.slice(2), [row("neighbor", "preserve")]);
+      assert.deepEqual(f.rows.get("Duplicate Forms"), [headers]);
       assert.equal(f.rows.get("Bad Form Leads")!.length, 2); assert.equal(completed().length, 1);
       const stored = await Forms.findById(id).lean();
       assert.equal(stored!.sheet_sync?.find((entry) => entry.target === "master_bad_leads")?.status, "synced");

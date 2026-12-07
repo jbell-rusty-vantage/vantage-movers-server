@@ -39,21 +39,21 @@ test("historical BR facade preserves No-Sync duplicate/Form Fill exceptions with
   }
 });
 
-test("direct bad Form facade upserts only Bad Form Leads then discovers stale primaries without metadata", async () => {
+test("direct bad Form facade upserts Bad Form Leads and Forms then discovers stale duplicates without metadata", async () => {
   const lead = form({ duplicate: true, no_sync: true });
   const calls: string[] = [];
   await syncFormLeadToSheets(lead, {
     syncRowToTargets: async (doc, targets) => {
       assert.equal(doc, lead);
-      assert.deepEqual(targets.map(target => target.tabName), ["Bad Form Leads"]);
+      assert.deepEqual(targets.map(target => target.tabName), ["Bad Form Leads", "Forms"]);
       calls.push("upsert");
       return targets.map(target => ({ target: target.target, status: "synced" } as SheetSyncEntry));
     },
     deleteRowsFromTargets: async (doc, targets, keys) => {
       assert.deepEqual(calls, ["upsert"]);
       assert.equal(doc, lead);
-      assert.deepEqual(targets.map(target => target.tabName), ["Forms", "Duplicate Forms", "Duplicates"]);
-      assert.deepEqual(keys, ["master_forms", "source_forms", "master_duplicates", "source_duplicates"]);
+      assert.deepEqual(targets.map(target => target.tabName), ["Duplicate Forms", "Duplicates"]);
+      assert.deepEqual(keys, ["master_duplicates", "source_duplicates"]);
       calls.push("delete"); return [];
     },
   });
@@ -88,7 +88,7 @@ test("failed bad Form destination keeps primary rows; destination-written delete
       upserts++;
       return targets.map(target => ({ target: target.target, status: failedDestination ? "failed" : "synced" } as SheetSyncEntry));
     },
-    deleteRowsFromTargets: async () => { deletes++; if (failedDelete) throw new Error("stale_delete_interrupted"); return ["master_forms"]; },
+    deleteRowsFromTargets: async () => { deletes++; if (failedDelete) throw new Error("stale_delete_interrupted"); return ["master_duplicates"]; },
   };
   const failed = await syncFormLeadToSheets(lead, delivery);
   assert.equal(failed[0].status, "failed"); assert.equal(deletes, 0);
@@ -97,7 +97,7 @@ test("failed bad Form destination keeps primary rows; destination-written delete
   failedDelete = false;
   const repaired = await syncFormLeadToSheets(lead, delivery);
   assert.equal(upserts, 3); assert.equal(deletes, 2);
-  assert.deepEqual(repaired.map(result => [result.target, result.status]), [["master_bad_leads", "synced"], ["master_forms", "deleted"]]);
+  assert.deepEqual(repaired.map(result => [result.target, result.status]), [["master_bad_leads", "synced"], ["master_forms", "synced"], ["master_duplicates", "deleted"]]);
 });
 
 test("No-Sync Form whose bad flag was cleared cleans both old and new exception titles", async () => {

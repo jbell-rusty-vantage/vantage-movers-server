@@ -1,4 +1,4 @@
-import { CALL_SHEET_HEADERS, FORM_SHEET_HEADERS, SHEET_TAB_NAMES, type SourceCompany } from "../../config/domain";
+import { CALL_SHEET_HEADERS, FORM_SHEET_HEADERS, isDuplicateFormReason, SHEET_TAB_NAMES, type SourceCompany } from "../../config/domain";
 import { getCallLeadReportingDecision, hasTrustedExternalSheetReview } from "../leads/callLeadReportingDisposition";
 import { getLeadTargets } from "./targets";
 import type { SyncTarget } from "./types";
@@ -28,28 +28,34 @@ export function hasFormBadProjection(lead: { bad_lead?: unknown; external_sheet_
 
 type FormReportingFlags = { duplicate?: boolean | null; bad_lead?: unknown; external_sheet_review?: unknown };
 
-/** Bad Forms have one exclusive destination, including duplicate/booked Forms. */
-export function formLeadTargets(lead: FormReportingFlags & { source_company: SourceCompany | string }): SyncTarget[] {
-  const base = hasFormBadProjection(lead)
-    ? ["master_bad_leads", "source_bad_leads", SHEET_TAB_NAMES.badLeads]
-    : lead.duplicate
-      ? ["master_duplicates", "source_duplicates", SHEET_TAB_NAMES.duplicates]
-      : ["master_forms", "source_forms", SHEET_TAB_NAMES.forms];
-  return getLeadTargets(base[0], base[1], lead.source_company, base[2], FORM_SHEET_HEADERS);
+const FORM_TABS = {
+  forms: ["master_forms", "source_forms", SHEET_TAB_NAMES.forms],
+  duplicates: ["master_duplicates", "source_duplicates", SHEET_TAB_NAMES.duplicates],
+  badLeads: ["master_bad_leads", "source_bad_leads", SHEET_TAB_NAMES.badLeads],
+} as const;
+
+type FormTab = keyof typeof FORM_TABS;
+
+export function expectedFormTabs(lead: FormReportingFlags): FormTab[] {
+  const review = lead.external_sheet_review;
+  const reason = lead.bad_lead || (hasTrustedExternalSheetReview(review, ["bad_form"]) && review.raw_value);
+  if (isDuplicateFormReason(reason)) return ["duplicates"];
+  if (reason) return ["badLeads", "forms"];
+  return [lead.duplicate ? "duplicates" : "forms"];
 }
 
-/**
- * Every Form family tab except the current destination. Forms and Duplicate
- * Forms are mutually exclusive, so a duplicate flag flip removes the opposite
- * primary row; Bad Forms remove both primaries. The current destination's
- * transitional title is never listed: an unmigrated workbook resolves the
- * canonical upsert onto that old title.
- */
+export function formLeadTargets(lead: FormReportingFlags & { source_company: SourceCompany | string }): SyncTarget[] {
+  return expectedFormTabs(lead).flatMap(key => {
+    const [master, source, tabName] = FORM_TABS[key];
+    return getLeadTargets(master, source, lead.source_company, tabName, FORM_SHEET_HEADERS);
+  });
+}
+
 export function staleFormTargetKeys(lead: FormReportingFlags): string[] {
-  if (hasFormBadProjection(lead)) return ["master_forms", "source_forms", "master_duplicates", "source_duplicates"];
-  return lead.duplicate
-    ? ["master_forms", "source_forms", "master_bad_leads", "source_bad_leads"]
-    : ["master_duplicates", "source_duplicates", "master_bad_leads", "source_bad_leads"];
+  const expected = expectedFormTabs(lead);
+  return (Object.keys(FORM_TABS) as FormTab[])
+    .filter(key => !expected.includes(key))
+    .flatMap(key => FORM_TABS[key].slice(0, 2));
 }
 
 export function staleFormTargets(lead: FormReportingFlags & { source_company: SourceCompany | string }): SyncTarget[] {

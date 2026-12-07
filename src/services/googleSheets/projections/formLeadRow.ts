@@ -1,5 +1,6 @@
 import {
   formatFormLeadBadLeadReason,
+  isDuplicateFormReason,
   getFormLeadSourceCompanyLabel,
   LocalType,
   showsMasterFormCubicFeet,
@@ -56,8 +57,10 @@ function formLeadStateCell(value?: string | null): string {
 }
 
 function formBadReasonCell(lead: FormLeadSheetSource): string {
+  if (lead.bad_lead === "duplicate_form") return formatFormLeadBadLeadReason(lead.bad_lead);
   if (hasTrustedExternalSheetReview(lead.external_sheet_review, ["bad_form"])) {
-    const note = (lead.external_sheet_review as { raw_value: string }).raw_value;
+    const note = lead.external_sheet_review.raw_value;
+    if (isDuplicateFormReason(note)) return formatFormLeadBadLeadReason(lead.bad_lead ?? "duplicate_form");
     // USER_ENTERED preserves date/numeric formatting elsewhere; arbitrary imported
     // review text is always escaped so formulas cannot execute in this cell.
     return "'" + note;
