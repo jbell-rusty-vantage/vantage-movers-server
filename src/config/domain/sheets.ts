@@ -79,6 +79,7 @@ export const FORM_LEAD_BAD_LEAD_REASONS = [
   "bad_phone_email_name",
   "auto_only",
   "international_move",
+  "duplicate_form",
   "legacy_bad_tab",
 ] as const;
 
@@ -89,8 +90,14 @@ export const FORM_LEAD_BAD_LEAD_SHEET_LABELS = {
   bad_phone_email_name: "Bad Phone-Email-Name",
   auto_only: "Auto Only",
   international_move: "International Move",
+  duplicate_form: "Duplicate Forms",
   legacy_bad_tab: "Legacy Bad Tab",
 } as const satisfies Record<FormLeadBadLeadReason, string>;
+
+/** Historical checker notes use both "Duplicate" and "Duplicate Form". */
+export function isDuplicateFormReason(value: unknown): boolean {
+  return typeof value === "string" && /^duplicate(?:[ _]+forms?)?$/i.test(value.trim());
+}
 
 export function formatFormLeadBadLeadReason(
   reason?: FormLeadBadLeadReason | null,

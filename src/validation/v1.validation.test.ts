@@ -145,6 +145,9 @@ test("BookedLead model still requires lead linkage for non-referral bookings", a
 });
 
 test("FormLead model and update validation support lossless legacy bad-tab provenance", async () => {
+  for (const reason of ["duplicate_form", "DUPLICATE_FORM"]) {
+    assert.equal(updateFormLeadSchema.parse({ bad_lead: reason }).bad_lead, "duplicate_form");
+  }
   const parsed = updateFormLeadSchema.parse({ bad_lead: "legacy_bad_tab" });
   assert.equal(parsed.bad_lead, "legacy_bad_tab");
 

@@ -202,9 +202,7 @@ export async function runSheetContainsCheck(
     let verdict: SheetContainsVerdict = "missing";
     if (missingExpected.length === 0 && expectedTabNames.length > 0) {
       verdict = "found";
-    } else if (foundExpected.size > 0) {
-      verdict = "found";
-    } else if (foundSibling) {
+    } else if (foundExpected.size === 0 && foundSibling) {
       verdict = "wrong_tab";
     }
 

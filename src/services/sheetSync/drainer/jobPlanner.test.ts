@@ -117,7 +117,7 @@ test("planJobWrites retries every Call tombstone destination despite stale targe
   );
 });
 
-test("planJobWrites upserts Bad Form Leads before deleting both primary titles", async () => {
+test("planJobWrites upserts Bad Form Leads and Forms before cleaning duplicate titles", async () => {
   process.env.MASTER_LEADS_SHEET_ID = "master-leads-test";
   process.env.TEST_MASTER_LEADS_SHEET_ID = "master-leads-test";
   const leadObjectId = new Types.ObjectId();
@@ -157,7 +157,9 @@ test("planJobWrites upserts Bad Form Leads before deleting both primary titles",
   assert.equal(planned[0].writes[0].op, "upsert");
   assert.equal(planned[0].writes[0].row.at(-1), "");
   assert.equal(planned[0].writes[0].row.at(-2), "Auto Only");
-  assert.ok(planned[0].writes.slice(1).every(write => write.op === "delete"));
+  assert.equal(planned[0].writes[1].op, "upsert");
+  assert.equal(planned[0].writes[1].row.at(-2), "Auto Only");
+  assert.ok(planned[0].writes.slice(2).every(write => write.op === "delete"));
 });
 
 test("planJobWrites deletes stale Calls row when duplicate call lead lacks sheet_sync metadata", async () => {
@@ -323,7 +325,7 @@ test("trusted bad Form review overrides duplicate and stale retry hints without 
   const [plan] = await planJobWrites(job);
   assert.deepEqual(writeKeys(plan.writes), [
     `upsert:master_bad_leads:${SHEET_TAB_NAMES.badLeads}`,
-    `delete:master_forms:${SHEET_TAB_NAMES.forms}`,
+    `upsert:master_forms:${SHEET_TAB_NAMES.forms}`,
     `delete:master_duplicates:${SHEET_TAB_NAMES.duplicates}`,
     `delete:master_duplicates:Duplicates`,
   ]);
@@ -362,7 +364,7 @@ test("Booking Chain delivers the official Booking and recovers the committed Bad
   assert.equal(first.find(outcome => outcome.write.target === "master_booked")?.status, "synced");
   assert.equal(first.find(outcome => outcome.write.target === "master_bad_leads")?.status, "deferred");
   assert.equal(workbook.count("delete"), 0);
-  assert.deepEqual(workbook.rows.get(SHEET_TAB_NAMES.forms), [[...forms.headers], staleForm, neighbor]);
+  assert.deepEqual(workbook.rows.get(SHEET_TAB_NAMES.forms)?.at(-1), neighbor);
 
   const replay = await deliver();
   assert.equal(replay.length, writes.length);
@@ -373,10 +375,10 @@ test("Booking Chain delivers the official Booking and recovers the committed Bad
     ["master-booked-test", `'${SHEET_TAB_NAMES.bookedDeals}'`],
     ["master-leads-test", `'${SHEET_TAB_NAMES.badLeads}'`],
   ]);
-  assert.equal(workbook.count("delete"), 1);
+  assert.equal(workbook.count("delete"), 0);
   assert.deepEqual(workbook.rows.get(SHEET_TAB_NAMES.bookedDeals), [[...booked.headers], booked.row]);
   assert.deepEqual(workbook.rows.get(SHEET_TAB_NAMES.badLeads), [[...badForm.headers], badForm.row]);
-  assert.deepEqual(workbook.rows.get(SHEET_TAB_NAMES.forms), [[...forms.headers], neighbor]);
+  assert.deepEqual(workbook.rows.get(SHEET_TAB_NAMES.forms), [[...forms.headers], forms.row, neighbor]);
   assert.equal(lead.duplicate, true);
 });
 

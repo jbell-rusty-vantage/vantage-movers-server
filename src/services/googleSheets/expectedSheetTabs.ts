@@ -1,5 +1,5 @@
 import { getCallLeadReportingDecision } from "../leads/callLeadReportingDisposition";
-import { CALL_REPORTING_TARGETS, hasFormBadProjection } from "./leadReportingTargets";
+import { CALL_REPORTING_TARGETS, expectedFormTabs } from "./leadReportingTargets";
 import {
   BOOKED_SHEET_HEADERS,
   CALL_SHEET_HEADERS,
@@ -122,13 +122,6 @@ function formPrimary(duplicate?: boolean | null): SheetContainsTabRef {
       );
 }
 
-function formOpposite(duplicate?: boolean | null): SheetContainsTabRef {
-  return {
-    ...formPrimary(!duplicate),
-    role: "sibling",
-  };
-}
-
 function formBadLeads(role: SheetContainsTabRef["role"]): SheetContainsTabRef {
   return masterLeadsTab(
     "master_bad_leads",
@@ -150,15 +143,11 @@ export function planExpectedSheetTabs(
   }
   switch (entityModel) {
     case "FormLead": {
-      if (hasFormBadProjection(flags)) {
-        return { expected: [formBadLeads("expected")], siblings: [
-          { ...formPrimary(false), role: "sibling" },
-          { ...formPrimary(true), role: "sibling" },
-        ] };
-      }
-      const expected = [formPrimary(flags.duplicate)];
-      const siblings = [formOpposite(flags.duplicate)];
-      siblings.push(formBadLeads("sibling"));
+      const keys = expectedFormTabs(flags);
+      const tabs = { forms: formPrimary(false), duplicates: formPrimary(true), badLeads: formBadLeads("expected") };
+      const expected = keys.map(key => tabs[key]);
+      const siblings = Object.values(tabs).filter(tab => !expected.includes(tab))
+        .map(tab => ({ ...tab, role: "sibling" as const }));
       return { expected, siblings };
     }
     case "CallLead": {

@@ -104,23 +104,23 @@ CRM Posting is independent of webhook capture. Capture remains receipt-only ([`c
 
 ## Sheet Sync tab routing (Form Lead)
 
-The [November 3 Owner clarification](../../lead-reporting-retirement/OWNER-CLARIFICATION.md) selects exclusive bad-Form routing. The Owner-return final source reconciliation completed under its exact released checksum: 272 exception Forms were created and all selected physical memberships verified. The [final report](../../lead-reporting-retirement/FINAL-RECONCILIATION-2026-11-03.md) records financial preservation, live billing and unchanged replay. Recurring ingestion remains retired; the Source Company remains active for separate Owner deactivation.
+The December 7 Owner rule supersedes the exclusive bad-form placement used for the November 3 historical reconciliation.
 
-| Condition | Master Leads tab |
-|-----------|------------------|
-| Canonical `bad_lead` or fully trusted `external_sheet_review.kind === "bad_form"`, including a Duplicate/Booked/Cancelled Form | `Bad Form Leads` only |
-| Not bad and not Duplicate Lead | `Forms` |
-| Not bad and Duplicate Lead | `Duplicate Forms` |
+| Form state | Master Leads tabs |
+| --- | --- |
+| Bad reason `duplicate_form`, or trusted historical Duplicate / Duplicate Form(s) | Duplicate Forms |
+| Any other bad reason, including a hidden, duplicate, booked or cancelled form | Forms and Bad Form Leads |
+| Ordinary syncable form | Forms, or Duplicate Forms when the duplicate flag is set |
 
-`hasFormBadProjection` and `formLeadTargets` in `googleSheets/leadReportingTargets.ts` select the exclusive bad destination before duplicate routing. Direct/legacy sync and the queued planner confirm its upsert before deleting that Mongo ID from Forms and both old/new Duplicate Forms titles. Empty `sheet_sync[]` and stale retry target hints do not suppress cleanup. Failed destination writes preserve primary membership; a destination-written/delete-failed interruption retries by ID. Clearing the bad fact restores the ordinary primary destination and removes both old/new bad-Form titles. A `duplicate` flip on re-delivery likewise removes the opposite primary row (Forms vs old/new Duplicate Forms titles). Canonical duplicate flags, sibling links and official Booking/Cancellation rows and financial values are preserved.
+Column U is Bad Lead. The Duplicate Forms reason has the same display label on the sheet and in Admin. Both writers upsert each required tab by Mongo ID before removing stale membership. Clearing a reason restores ordinary routing.
 
 `legacy_bad_tab` is the lossless migration-only reason for a row observed on a
 legacy bad-lead surface when no trustworthy specific reason exists. It is not
-derived from cell color. Canonical mark-bad guards still reject Duplicate, Booked and Cancelled Forms. The protected external review fact is independent and can select the historical exclusive bad projection without changing those canonical lifecycle fields.
+derived from cell color. Canonical mark-bad guards still reject Duplicate, Booked and Cancelled Forms. The protected external review fact is independent and can select the historical bad-form placement without changing those canonical lifecycle fields.
 
 Job: `resource: source_lead`, `operation: form_lead.create` | `form_lead.update`. Delete: tombstone `delete_source_lead` / `delete_form_lead`.
 
-Manual / `vantage_admin` create defaults [No-Sync Lead](../../../../CONTEXT.md) (`input.no_sync ?? true` via `noSyncOnCreate`). Other origins persist `false` and ignore client `true`. Create with `no_sync: true` skips the `form_lead.create` outbox. Owner PATCH `no_sync` is `updateSourceOwnedLead`. Ordinary No-Sync skips upserts and cleans all three Form destinations, including transitional titles and stale bad rows after a fact is cleared. Duplicate Forms still project to Duplicate Forms; bad Forms still project exclusively to Bad Form Leads. Owner UI copy is Hide / Show / Hidden from Master Leads and never prints `no_sync`.
+Manual / `vantage_admin` create defaults [No-Sync Lead](../../../../CONTEXT.md) (`input.no_sync ?? true` via `noSyncOnCreate`). Other origins persist `false` and ignore client `true`. Create with `no_sync: true` skips the `form_lead.create` outbox. Owner PATCH `no_sync` is `updateSourceOwnedLead`. Ordinary No-Sync skips upserts and cleans all three Form destinations, including transitional titles and stale bad rows after a fact is cleared. Duplicate Forms still project to Duplicate Forms; bad Forms follow the reason-based routing above. Owner UI copy is Hide / Show / Hidden from Master Leads and never prints `no_sync`.
 
 ## Correction (`correctFormLead`)
 
@@ -144,7 +144,7 @@ Manual / `vantage_admin` create defaults [No-Sync Lead](../../../../CONTEXT.md) 
 
 | Rule | Detail |
 |------|--------|
-| Duplicate Form Leads | Always saved; Sheet Sync selects `Duplicate Forms` unless canonical/trusted imported bad evidence selects `Bad Form Leads` exclusively. The duplicate flag is preserved; **never CRM-posted**. |
+| Duplicate Form Leads | Always saved; Sheet Sync selects `Duplicate Forms` unless canonical/trusted imported bad evidence selects the reason-based destinations above. The duplicate flag is preserved; **never CRM-posted**. |
 | Unknown-state Move Type | Either pickup or delivery `not_found` → Local Move (`deriveFormLeadLocal`). Call Leads still use optional location / `deriveLocal`. |
 | Form Fill | Inline at create for a non-duplicate Form (first 25 Calls), plus durable `form_fill_work`, which is also rescheduled whenever a Form EntityChange touches `phone_number`, source fields or `duplicate` (`entityChange.ts` L418–L421). The drain skips duplicate Forms. Deleting a Form does not un-flip Calls. |
 | Helpers | Do not bypass Source Company, location, duplicate, or Sheet Sync scheduling |
@@ -187,7 +187,7 @@ Structured logger `msg` keys; nothing is persisted to Mongo (the Operational Eve
 - [`sheet-sync-process.mdc`](../../../.cursor/rules/sheet-sync-process.mdc) — outbox modes, drainer, quotas
 
 
-The final Best Relocation review command (`reconcileExternalSheetReviewV1`, deleted with the import code in `226dba24`; historical November 4 only) derived a protected `external_sheet_review` from captured source cells. A genuine checker annotation longer than two trimmed characters selects Bad Form Leads exclusively, including duplicate/booked/cancelled Forms. In the Bad Lead column the trusted imported note takes precedence over the canonical formatted reason and is written as inert text with a leading apostrophe (`formLeadRow.ts:formBadReasonCell` L55–L63). Public mark-bad guards remain unchanged. New final-import Forms cannot post to Granot, send confirmation messages, or enter automatic Outreach; existing Leads and official outcomes remain intact. The bounded Owner-return run has completed with independent physical delivery and replay proof; the retired connection blocks further application.
+The final Best Relocation review command (`reconcileExternalSheetReviewV1`, deleted with the import code in `226dba24`; historical November 4 only) derived a protected `external_sheet_review` from captured source cells. Eligible historical notes follow the current reason-based routing above. In the Bad Lead column duplicate reason labels are normalized. Other imported notes are retained as inert text with a leading apostrophe (`formLeadRow.ts:formBadReasonCell` L55–L63). Public mark-bad guards remain unchanged. New final-import Forms cannot post to Granot, send confirmation messages, or enter automatic Outreach; existing Leads and official outcomes remain intact. The bounded Owner-return run has completed with independent physical delivery and replay proof; the retired connection blocks further application.
 
 
 **November 4 Call parity review:** [canonical billing policy](../../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) owns company-scoped Form Fill, bounded transactional follow-up and final-result ordering. Reporting exclusions remain separate from Booking/Cancellation reporting and Desk eligibility. [Evidence and release limits](../../call-billing-review-2026-11-04.md).
