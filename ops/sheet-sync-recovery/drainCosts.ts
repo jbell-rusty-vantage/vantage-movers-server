@@ -130,7 +130,8 @@ export async function proveCandidateCosts(
     { status: "pending", priority: 6 }, { status: "retrying", priority: 6, leased_until: new Date(0), attempts: 2 },
     { status: "pending", priority: 5 }, { status: "pending", priority: 4 },
     { status: "retrying", priority: 20, due_at: future }, { status: "pending", priority: 20, leased_until: future },
-    { status: "processing", priority: 20, leased_until: new Date(0) }, { status: "failed", priority: 20 },
+    // An expired processing lease is reclaimed before discovery and changes the candidate set.
+    { status: "processing", priority: 20, leased_until: future }, { status: "failed", priority: 20 },
   ];
   for (const [index, state] of states.entries()) {
     await SheetSyncJob.collection.updateOne({ _id: jobs[index]!._id }, { $set: { ...state, createdAt: new Date(index) } });

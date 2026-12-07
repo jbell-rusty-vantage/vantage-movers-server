@@ -250,6 +250,7 @@ async function main() {
       const id = await seed(1, true);
       const f = workbook();
       f.rows.get("Forms")!.push(row(id.toString(), "old"), row("neighbor", "preserve"));
+      f.rows.get("Duplicate Forms")!.push(row(id.toString(), "stale duplicate"));
       f.afterRequest(async (operation) => {
         if (operation === "append") await SheetSyncLease.create({ scope: "lead-reporting:tab-migration", lease_owner: "operator", leased_until: new Date(Date.now() + 60_000) });
       });
@@ -262,7 +263,9 @@ async function main() {
       await makeDue();
       assert.equal((await runSheetSyncDrain("queue", { sheets: f.sheets, quota: grant })).synced, 1);
       assert.equal(f.count("append"), 1); assert.equal(f.count("delete"), 1);
-      assert.deepEqual(f.rows.get("Forms"), [headers, row("neighbor", "preserve")]);
+      assert.deepEqual(f.rows.get("Duplicate Forms"), [headers]);
+      assert.equal(f.rows.get("Forms")![1][headers.indexOf("Bad Lead")], "D/C number");
+      assert.deepEqual(f.rows.get("Forms")!.slice(2), [row("neighbor", "preserve")]);
     });
     await run("qualified mixed chains preserve independent membership, commands and newer intent during delivery", async () => {
       const db = mongoose.connection.db!;
@@ -308,16 +311,16 @@ async function main() {
       assert.deepEqual(writers.map(writer => writer.mock.callCount()), [1, 1, 1, 1]);
       for (const writer of writers) writer.mock.restore();
       assert.equal(f.count("append"), 4);
-      const assertMembership = (formTab?: string, callTab?: string) => {
+      const assertMembership = (formTabs: string[] = [], callTab?: string) => {
         const expected = new Map<string, string>([["Booked Deals", String(booking)], ["Cancelled Deals", String(cancel)]]);
-        if (formTab) expected.set(formTab, String(form));
+        for (const tab of formTabs) expected.set(tab, String(form));
         if (callTab) expected.set(callTab, String(call));
         for (const [tab, rows] of f.rows) {
           const ids = rows.slice(1).map(values => values[rows[0].indexOf("Mongo ID")]);
           assert.deepEqual(ids, expected.has(tab) ? [expected.get(tab)] : [], tab);
         }
       };
-      assertMembership("Forms", "Calls");
+      assertMembership(["Forms"], "Calls");
       // A Form metadata failure fans out only to jobs whose plan included that Form.
       await nominateAll();
       const previous = allJobs.map(job => job._id);
@@ -335,7 +338,7 @@ async function main() {
       await makeDue();
       assert.equal((await runSheetSyncDrain("queue", { sheets: f.sheets, quota: grant })).synced, 3);
       assert.equal(f.count("append"), 4);
-      assertMembership("Forms", "Calls");
+      assertMembership(["Forms"], "Calls");
       // The old plan has already materialized its rows when this canonical transaction commits.
       await nominate();
       let successorId = "";
@@ -361,12 +364,12 @@ async function main() {
       await Calls.collection.updateOne({ _id: call }, { $set: { duplicate: true } });
       await nominate();
       assert.equal((await runSheetSyncDrain("cron", { sheets: f.sheets, quota: grant })).synced, 3);
-      assertMembership("Bad Form Leads", "Duplicate Calls");
+      assertMembership(["Forms", "Bad Form Leads"], "Duplicate Calls");
       await Forms.collection.updateOne({ _id: form }, { $set: { no_sync: false }, $unset: { bad_lead: "" } });
       await Calls.collection.updateOne({ _id: call }, { $set: { no_sync: false, duplicate: false } });
       await nominate();
       assert.equal((await runSheetSyncDrain("cron", { sheets: f.sheets, quota: grant })).synced, 3);
-      assertMembership("Forms", "Calls");
+      assertMembership(["Forms"], "Calls");
     });
     await run("candidate discovery costs, ordering and competing claim", () => proveCandidateCosts(seed, workbook, grant));
     console.log("10 replica proofs passed; synthetic workbook requests only; no production/provider calls");
