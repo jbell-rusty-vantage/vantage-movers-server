@@ -35,7 +35,7 @@ Commands label evidence `partial` even if the sample is empty. `permission_denie
 
 ## Check placement in both directions (reconcile)
 
-`reconcile` checks that every Lead, Booking and Cancellation that should have a Master Sheets row is on exactly its expected tab, and that every row resolves to a record that belongs there. The expected tab is the server's own rule, `planExpectedSheetTabs` (the function Admin Sheet Contains uses), so the tool never forks routing.
+`reconcile` checks every required tab for each Lead, Booking and Cancellation, and checks that every row resolves to a record expected on that tab. It reads the full set from `planExpectedSheetTabs`, the same function Admin Sheet Contains uses. A Form with a non-duplicate bad reason needs one row on Forms and one on Bad Form Leads. A duplicate-reason Form belongs on Duplicate Forms alone. An ID repeated on two required tabs is valid. A second row with the same ID on either tab is a `duplicate`. [Live Form routing](../knowledge/lead-lifecycle/reporting-and-sheets.md#form-leads)
 
 ```text
 pnpm vantage -- sheet-sync reconcile --sheet-snapshot <file.json> [--tab "<tab>"] [--samples <n>] [--json]
@@ -72,6 +72,8 @@ Rows with a blank Mongo ID cell (managed cells cleared, operator content kept) a
   - **The `.env` copy:** copy `.env` into your own worktree only for the run, confirm `git check-ignore .env`, and delete it afterwards. `src/services/crm/crmConfig.ts` loads `.env` through `dotenv/config`, so tests run in that worktree would load it too.
 
 Sheets are read before Mongo, so a record created between the two reads appears as `missing` rather than `orphan`. The reads are not a snapshot. A record saved within one drain cycle (about five minutes) of the run can show as missing. A record deleted between the two reads leaves its row reported as an `orphan`. `secondaryPreferred` replication lag widens both windows. Source Company Sheets and the retired titles Duplicates, Bad Leads and Bad Calls are not read.
+
+The November 21 baseline below used the exclusive Bad Form rule in effect then. The December 7 backfill copied only November 1–December 7 Forms with non-duplicate bad reasons. Reconcile uses current rules across all dates, so an older Form left on Bad Form Leads alone can now register as `missing` on Forms. [December 7 backfill](../knowledge/lead-lifecycle/README.md#december-7-backfill)
 
 **Production baseline, November 21, 22:03 UTC** ([evidence](evidence/sheet-sync-reconcile-2026-11-21T22-03-16Z.json); IDs, rows and reason codes only). The run read 12,291 records.
 

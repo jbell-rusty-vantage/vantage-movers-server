@@ -37,7 +37,7 @@ sources:
 
 This page answers one question for every Form Lead and Call Lead: which Master Sheets tab should hold its row, is it billable, and what CPL prices it. It then explains how Sheet Sync gets the row there, and what it leaves behind.
 
-Everything below is read from code at `9955430d`. Line ranges are from that commit. Sibling pages own how each flag is *set*: [form-leads.md](form-leads.md), [call-leads.md](call-leads.md), [duplicates-and-form-fill.md](duplicates-and-form-fill.md), [bad-leads.md](bad-leads.md), [granot-effects.md](granot-effects.md), [bookings-and-cancellations.md](bookings-and-cancellations.md). This page owns how the flags are *read* for reporting. What the same states mean to the Desk, Insights, Daily Operations, Numbers and the timeline is in [downstream-consumers.md](downstream-consumers.md).
+Form routing and column U were verified at `95743490` (December 7, 2026). The November analysis and its line ranges refer to `9955430d` unless a different revision is cited. Sibling pages own how each flag is *set*: [form-leads.md](form-leads.md), [call-leads.md](call-leads.md), [duplicates-and-form-fill.md](duplicates-and-form-fill.md), [bad-leads.md](bad-leads.md), [granot-effects.md](granot-effects.md), [bookings-and-cancellations.md](bookings-and-cancellations.md). This page owns how the flags are *read* for reporting. What the same states mean to the Desk, Insights, Daily Operations, Numbers and the timeline is in [downstream-consumers.md](downstream-consumers.md).
 
 ## Locked Owner directives that this page applies
 
@@ -50,9 +50,9 @@ Sheet Sync writes only the two Master Sheets. Source Company Sheets import from 
 
 | Workbook | Tab (`SHEET_TAB_NAMES`) | Target key | Holds | Managed headers |
 |---|---|---|---|---|
-| Master Leads | Forms | `master_forms` | Form Leads, normal | `FORM_SHEET_HEADERS` (22) |
-| Master Leads | Duplicate Forms | `master_duplicates` | Form Leads with `duplicate: true` | `FORM_SHEET_HEADERS` |
-| Master Leads | Bad Form Leads | `master_bad_leads` | Bad Form Leads | `FORM_SHEET_HEADERS` |
+| Master Leads | Forms | `master_forms` | Ordinary Forms and Forms with a non-duplicate bad reason | `FORM_SHEET_HEADERS` (22) |
+| Master Leads | Duplicate Forms | `master_duplicates` | Forms with a duplicate bad reason, or `duplicate: true` and no bad reason | `FORM_SHEET_HEADERS` |
+| Master Leads | Bad Form Leads | `master_bad_leads` | Forms with a non-duplicate bad reason (also on Forms) | `FORM_SHEET_HEADERS` |
 | Master Leads | Calls | `master_calls` | billable Call Leads | `CALL_SHEET_HEADERS` (15) |
 | Master Leads | Duplicate Calls | `master_duplicate_calls` | 90-day repeats, Form Fill, external duplicates | `CALL_SHEET_HEADERS` |
 | Master Leads | Bad Call Leads | `master_bad_calls` | Bad Calls | `CALL_SHEET_HEADERS` |
@@ -125,20 +125,19 @@ A throwaway script imported the pure functions from the worktree and evaluated 4
 
 ### Form Leads
 
-**No Form `excluded` disposition exists in code.** Form routing has no admission gate: every Form Lead that exists is routed. `form_fill` and `created_on_unmatched` are Call fields; on a Form they change nothing (confirmed by the truth table).
+Form routing uses the first matching row below. The effective reason is the stored `bad_lead` if present, otherwise the `raw_value` of a trusted `bad_form` review. Duplicate reasons match `Duplicate`, `Duplicate Form`, `Duplicate Forms` and their space/underscore variants, case-insensitively after trimming. Booking and arrival date do not affect these decisions.
 
-**Source:** `src/services/googleSheets/leadReportingTargets.ts:hasFormBadProjection` L25–L27, `formLeadTargets` L32–L39 @ `9955430d`, `staleFormTargetKeys` L48–L53 @ `25aecf5e`; `jobPlanner.ts:planSourceLead` L141–L182; `noSyncLead.ts` L13–L34 @ `9955430d`.
+| Condition | Required Master Leads tabs | Stale canonical tabs |
+|---|---|---|
+| Duplicate reason (including `duplicate_form`) | Duplicate Forms | Forms, Bad Form Leads |
+| Any other bad reason | Forms **and** Bad Form Leads | Duplicate Forms |
+| No reason and `duplicate: true` | Duplicate Forms | Forms, Bad Form Leads |
+| No reason, no duplicate flag and `no_sync: true` | None | All three Form tabs |
+| Otherwise | Forms | Duplicate Forms, Bad Form Leads |
 
-| # | Condition | Tab | Insights billable | Sheet Sync action on re-delivery |
-|---|---|---|---|---|
-| 1 | Bad: `bad_lead` is truthy (any reason, including `legacy_bad_tab`) or a trusted `bad_form` review | Bad Form Leads | `!duplicate` (a non-duplicate Bad Form is priced) | Upsert Bad Form Leads, then delete Forms, Duplicate Forms and legacy `Duplicates` rows. `no_sync` and `duplicate` do not change the tab. |
-| 2 | `duplicate === true` | Duplicate Forms | false | Upsert Duplicate Forms, then delete Forms, Bad Form Leads and legacy `Bad Leads` rows (since `25aecf5e`). |
-| 3 | `no_sync === true` | none | true | Delete the row from every Form tab, including legacy titles. No upsert. |
-| 4 | Otherwise | Forms | true | Upsert Forms, then delete Duplicate Forms (old and new titles), Bad Form Leads and legacy `Bad Leads` rows (since `25aecf5e`). |
+On re-delivery, the writer confirms every required upsert before removing stale rows by Mongo ID, including the compatible legacy titles for stale tabs. Clearing `bad_lead` exposes a surviving trusted review. Clearing the last reason restores ordinary duplicate and No-Sync routing. Form billing depends on the `duplicate` flag in all five cases. [Target selection](../../../src/services/googleSheets/leadReportingTargets.ts) · [No-Sync](../../../src/services/sheetSync/noSyncLead.ts) · [Queued planner](../../../src/services/sheetSync/drainer/jobPlanner.ts) · [Direct writer](../../../src/services/googleSheets/googleSheets.service.ts)
 
-Precedence: Bad wins over duplicate and No-Sync. Duplicate wins over No-Sync. The Bad Form tab is exclusive (`formLeadTargets` comment: "Bad Forms have one exclusive destination, including duplicate/booked Forms").
-
-Form truth table, 512 combinations (planner deletes re-derived at `25aecf5e`) (`duplicate` × 4 `bad_lead` values × 4 review states × `no_sync` × `booked` × `form_fill` × `created_on_unmatched`):
+**Historical November truth table.** The following 512-case measurement used the November exclusive Bad Form rule. Planner deletes were re-derived at `25aecf5e`. The cases crossed `duplicate`, four `bad_lead` values, four review states, `no_sync`, `booked`, `form_fill` and `created_on_unmatched`.
 
 | Combinations | Bad | Duplicate | No-Sync | Tab | Planner deletes | Insights price |
 |---:|---|---|---|---|---|---|
@@ -149,7 +148,7 @@ Form truth table, 512 combinations (planner deletes re-derived at `25aecf5e`) (`
 | 224 | yes | no | either | Bad Form Leads | Forms, Duplicate Forms | priced |
 | 224 | yes | yes | either | Bad Form Leads | Forms, Duplicate Forms | duplicate ($0) |
 
-**Forms and Duplicate Forms are mutually exclusive (since PR #245, `25aecf5e`, November 20).** `leadReportingTargets.ts:staleFormTargetKeys` L48–L53 @ `25aecf5e` lists every Form-family tab except the current destination: a Form that becomes a duplicate has its Forms row removed, and a Form that stops being one has its Duplicate Forms row removed (old and new titles). The current destination's transitional title is never listed, because an unmigrated workbook resolves the canonical upsert onto that old title. As with every stale-row removal, the delete runs only after the destination upsert is `synced`. Tests: "Form that became a Duplicate upserts Duplicate Forms and removes its Forms row without metadata", "Form that stopped being a Duplicate upserts Forms and removes old and new Duplicate Forms titles", "re-delivered non-duplicate Form leaves exactly its Forms row across old and new Duplicate titles" (`jobPlanner.test.ts`), and "direct Form facade keeps Forms and Duplicate Forms exclusive when the duplicate flag flips" (`googleSheets.service.test.ts`). Before `25aecf5e` the opposite primary row was kept.
+PR #245 (`25aecf5e`, November 20) introduced opposite-primary cleanup for ordinary Forms whose duplicate flag changed. The December 7 planner keeps that cleanup and derives all stale tabs from the full current destination set.
 
 ### Billable value and the CPL used
 
@@ -164,7 +163,7 @@ Sheets have no CPL column. CPL matters only to billing and spend reports. Detail
 | Form, not duplicate (normal, No-Sync or Bad) | The feed's CPL for the day (`priced`) | Sums stamped `cpl`; filter `duplicate ≠ true` |
 | Form, duplicate (including a duplicate Bad Form) | $0, status `duplicate` | Not counted |
 
-The stamped `cpl` is set at creation by the CPL resolver (see [form-leads.md](form-leads.md) and [call-leads.md](call-leads.md)). It is not recomputed when a Lead turns duplicate, Form Fill or bad. The live price ignores the stamp. A Bad Form is billable in both reports; whether that matches Owner intent is an open question for the Owner.
+The stamped `cpl` is set at creation by the CPL resolver (see [form-leads.md](form-leads.md) and [call-leads.md](call-leads.md)). It is not recomputed when a Lead turns duplicate, Form Fill or bad. The live price ignores the stamp. A Bad Form with `duplicate` unset or false remains billable in both reports, even when its `duplicate_form` reason routes it to Duplicate Forms.
 
 ### Booked Deals and Cancelled Deals
 
@@ -209,12 +208,13 @@ Every Booking is expected on Booked Deals and every Cancellation on Cancelled De
 
 ## Stale-row removal
 
-Stale-row removal is the delete half of a re-delivery. It happens **only after the destination upsert succeeded** in the same drain.
+Stale-row removal is the delete half of a re-delivery. It happens **only after every required destination upsert succeeded** in the same drain.
 
 | Lead | Stale targets planned | Key list passed to `getDeleteTargets` |
 |---|---|---|
 | Call, routed | the two Call tabs other than the destination (`jobPlanner.ts` L190–L192) | `staleCallTargetKeys` (`leadReportingTargets.ts` L14–L17) |
-| Form, Bad | Forms, Duplicate Forms, legacy `Duplicates` | `master_forms`, `source_forms`, `master_duplicates`, `source_duplicates` |
+| Form, duplicate bad reason | Forms, Bad Form Leads, legacy `Bad Leads` | `master_forms`, `source_forms`, `master_bad_leads`, `source_bad_leads` |
+| Form, other bad reason | Duplicate Forms, legacy `Duplicates` | `master_duplicates`, `source_duplicates` |
 | Form, duplicate, not Bad | Forms, Bad Form Leads, legacy `Bad Leads` | `master_forms`, `source_forms`, `master_bad_leads`, `source_bad_leads` (`staleFormTargetKeys` L48–L53 @ `25aecf5e`) |
 | Form, not duplicate, not Bad | Duplicate Forms (old and new titles), Bad Form Leads, legacy `Bad Leads` | `master_duplicates`, `source_duplicates`, `master_bad_leads`, `source_bad_leads` |
 | No-Sync (Form or Call) | every tab of its type | all reporting keys of its type |
@@ -281,10 +281,10 @@ Each tab's managed columns are its header list, in order. Sheet Sync overwrites 
 
 Cell rules:
 
-- **Phone cells are text.** `textCell` adds a leading apostrophe to any value starting with `=`, `+`, `-` or `@` (`projections/cells.ts:textCell` L16–L19). Form and Call phone cells use it since PR #240 (`70581961`). Before that fix, an E.164 phone was stored as a formula and showed without its `+`, or as `#ERROR!`. The imported Best Relocation note in the Form `Bad Lead` cell is always apostrophe-prefixed (`formLeadRow.ts:formBadReasonCell` L55–L63).
+- **Phone cells are text.** `textCell` adds a leading apostrophe to any value starting with `=`, `+`, `-` or `@` (`projections/cells.ts:textCell` L16–L19). Form and Call phone cells use it since PR #240 (`70581961`). Before that fix, an E.164 phone was stored as a formula and showed without its `+`, or as `#ERROR!`.
 - Form Name and Email, and the Booked Deals Customer Name, are written raw. A value starting with `=`, `+`, `-` or `@` would be parsed by Sheets (a minor finding).
 - `FormFill` on the Call tabs is `TRUE`/`FALSE` from `form_fill`. `Sales Rep` is `receiver_agent_name_snapshot`, so a receiver change shows only after the Lead's next delivery. `Source Company` prefers the CRM label snapshot, then the feed label snapshot, then the company label.
-- A Form `Bad Lead` cell shows the reason label (for example `D/C number` or `Legacy Bad Tab`), or the imported note.
+- Column U (`Bad Lead`) uses the same display rule on every required Form tab. A stored `duplicate_form` always displays `Duplicate Forms`. With a trusted `bad_form` review, duplicate-like text displays the stored reason’s label if present, or `Duplicate Forms` otherwise. Other trusted text is written with a leading apostrophe so Sheets displays it literally, even when a different non-duplicate reason is stored. With no trusted review, the cell shows the stored reason’s label or stays blank. [Form row projection](../../../src/services/googleSheets/projections/formLeadRow.ts) · [Reason labels](../../../src/config/domain/sheets.ts)
 
 **Operator content** (`batchWriter.ts:rowRemovalRequests` L357–L366 @ `25aecf5e`) is anything on the row that Sheet Sync did not write: a value in a column whose header is not a managed header (columns to the right and blank-header columns), or a note, rich-text run or data-validation rule in any cell. Since PR #237 a formula in a managed column counts as managed, because Google stores a `USER_ENTERED` `+…` phone as a formula. Operator content never blocks an upsert. It only changes a removal into "clear the managed cells, keep the row".
 
@@ -308,20 +308,21 @@ Each row is what the next delivery does once the flag is saved. The owning page 
 
 | Transition | Upserted | Stale row removed | Notes |
 |---|---|---|---|
-| Form becomes a duplicate | Duplicate Forms | Forms, Bad Form Leads | Since `25aecf5e`; before, the Forms row stayed. |
-| Form stops being a duplicate | Forms | Duplicate Forms (old and new titles), Bad Form Leads | Since `25aecf5e`; before, the Duplicate Forms row stayed. |
-| Form becomes Bad | Bad Form Leads | Forms and Duplicate Forms, after the upsert succeeds | — |
-| Bad Form reversed (`bad_lead` cleared, no trusted review) | Forms or Duplicate Forms | Bad Form Leads, legacy `Bad Leads` | — |
+| Form without a bad reason becomes a duplicate | Duplicate Forms | Forms, Bad Form Leads | Since `25aecf5e`; before, the Forms row stayed. |
+| Ordinary syncable Form without a bad reason stops being a duplicate | Forms | Duplicate Forms (old and new titles), Bad Form Leads | Since `25aecf5e`; before, the Duplicate Forms row stayed. |
+| Effective reason becomes `duplicate_form` or a trusted duplicate-like note | Duplicate Forms | Forms and Bad Form Leads | Applies with either value of `duplicate`. |
+| Effective reason becomes any other bad reason | Forms and Bad Form Leads | Duplicate Forms | Both upserts must succeed. |
+| Last bad reason cleared | Ordinary destination, or none for an ordinary No-Sync Form | Every Form tab outside the ordinary destination set | A surviving trusted review still determines placement. |
 | Call gains `form_fill` | Duplicate Calls | Calls, Bad Call Leads | Not billable from then on. |
 | Call loses `form_fill` (no other duplicate reason) | Calls or Bad Call Leads | the other two | Billable again if it lands on Calls. |
 | Call becomes a 90-day repeat (`duplicate: true`) | Duplicate Calls | Calls, Bad Call Leads | — |
 | Overnight missed final result recorded (`recordRingCentralFinalCallLogResult` queues `source_lead`, `src/services/domainCommands/ringcentralFinalResult.ts` L150–L153) | Bad Call Leads, unless a duplicate reason holds | Calls, Duplicate Calls | Production had zero overnight-missed Bad Calls on November 20; all 19 Bad Call Leads rows are external reviews. |
 | Booked, cancelled, re-booked | the same tab; the Booked, Booked Date and Cancelled cells change. The chain jobs upsert the Booked Deals and Cancelled Deals rows. | none on Master Leads | A Booking deletion tombstones its Booked Deals row and its Cancellation's row. |
-| Job linked or changed (Granot) | the same tab; the Job No cell changes (Call tabs only; Form tabs have no Job No cell) | none | — |
-| Granot priority 5 | the same tab; there is no priority cell | none | Booked state comes only from a Booking (`confirmGranotBooking`). |
+| Job linked or changed (Granot) | the same required tabs (only Call tabs have a Job No cell) | none | — |
+| Granot priority 5 | the same required tabs (stored cubic feet is visible on Master Leads Form tabs at priority 5) | none | Booked state comes only from a Booking (`confirmGranotBooking`). |
 | Lead deleted | — | every tab of its type (tombstone) | — |
 | Duplicate repair (same Mongo ID on two rows of one tab) | the first row | the extra rows | Only after a successful upsert. |
-| No-Sync set / cleared | none / its routed tab | every tab / none | — |
+| No-Sync set / cleared on an ordinary Lead | none / its normal tab | every tab / stale siblings | Forms with a bad reason or duplicate flag keep their required tabs. |
 
 ## Production populations, November 20
 
@@ -343,17 +344,19 @@ Read-only scans: the coordinator's tab scan at 12:38:49 New York and reconciliat
 
 **Before November 3.** Until `6febe214` (November 3, 2026, 15:54 New York) a Bad Form was written to **both** its primary tab (Forms or Duplicates) and the old `Bad Leads` tab. The old planner upserted the primary, then also upserted `Bad Leads` when `bad_lead` was set, and deleted the `Bad Leads` row only when `bad_lead` was cleared (`git show 6febe214^:src/services/sheetSync/drainer/jobPlanner.ts` L192–L229). Dual membership was the designed behavior.
 
-**November 3.** `6febe214` made Bad Form Leads exclusive: the current planner upserts Bad Form Leads and then removes the Forms and Duplicate Forms rows (`leadReportingTargets.ts:formLeadTargets` L32–L39, `staleFormTargetKeys` L42–L46 @ `9955430d`; L48–L53 @ `25aecf5e`). The same release renamed the tabs by numeric sheet ID, so both old rows of every Bad Form survived. No backfill re-delivered the existing Bad Forms. Each one kept its Forms row until a new intent for that Lead ran the new plan.
+**November 3.** `6febe214` made Bad Form Leads exclusive. The November planner upserted Bad Form Leads and then removed the Forms and Duplicate Forms rows (`leadReportingTargets.ts:formLeadTargets` L32–L39, `staleFormTargetKeys` L42–L46 @ `9955430d`; L48–L53 @ `25aecf5e`). The same release renamed the tabs by numeric sheet ID, so both old rows of every Bad Form survived. No backfill re-delivered the existing Bad Forms. Each one kept its Forms row until a new intent for that Lead ran the new plan.
 
 **State before the cleanup** (R4 read at 12:49 New York, November 20). 592 Bad Forms had a row on both Forms and Bad Form Leads. All 592 listed `Forms` and `Bad Leads` in `sheet_sync`, last synced on or before 2026-10-30. 417 had their last `sheet_sync_jobs` job before November 3, and the rest had no job on record.
 
 **Cleanup, November 20, 12:48–13:01 New York (Owner-directed, run by the session coordinator).** An operator script queued one ordinary `source_lead` job per Lead, with operation `bad_form_primary_cleanup` and `created_by: "script"`, for the 592 Bad Forms that still had a Forms row. None was booked or cancelled. The drainer ran the ordinary re-delivery plan described above: upsert Bad Form Leads, then remove the Forms row after the upsert succeeded. The script wrote no Lead field. Only Sheet Sync's own `sheet_sync` metadata changed.
 
-- All 592 jobs synced. Every Forms row was removed, and each Lead is on Bad Form Leads exactly once.
+- All 592 jobs synced. Every Forms row was removed, and each Lead was on Bad Form Leads exactly once at readback.
 - Forms went from 8,406 to 7,814 rows. Bad Form Leads stayed at 1,040 rows.
 - A repeat dry run found 0 remaining.
 - Evidence (script and JSON): `vantage-main-server/.tmp/bad-form-cleanup-2026-11-20/` in the main checkout. That folder is not in the repository.
 - `bad_form_primary_cleanup` is an operation label on the job only. No code path branches on it, because the planner ignores the operation name.
+
+On December 7, commit `71766c79` replaced the November rule with the current [Form routing table](#form-leads). The one-time backfill used a date window for copying other bad reasons. Ordinary re-delivery uses the current reason at any age. [December 7 backfill receipt](README.md#december-7-backfill)
 
 ## Worked examples
 
@@ -393,14 +396,16 @@ Read-only production read at 12:50 New York on November 20. Customer B.
 
 ## Tests that encode these rules
 
-All ran offline at `9955430d`: 110 tests across 18 files, 108 pass, 2 skip (the loopback-Mongo agreement tests).
+The November suite ran offline at `9955430d`: 110 tests across 18 files, 108 pass, 2 skip (the loopback-Mongo agreement tests).
 
 - `src/services/leads/callLeadReportingDisposition.test.ts`: the overnight clock and DST, precedence, No-Sync billing, checker mapping.
 - `src/services/leads/callLeadAdmission.test.ts`: the 69-ID inventory, forged and ISO-string stamps, queue qualification for any source.
-- `src/services/googleSheets/leadReportingTargets.test.ts`, `expectedSheetTabs.test.ts`: planner and contains agree; Bad Form exclusivity; Booked and Cancelled targets.
+- `src/services/googleSheets/leadReportingTargets.test.ts`, `expectedSheetTabs.test.ts`: planner and Contains agreement under the November routing rules, plus Booked and Cancelled targets.
 - `src/services/sheetSync/drainer/jobPlanner.test.ts`: Forms ↔ Duplicate Forms exclusivity (since `25aecf5e`), Bad Form moves, No-Sync deletes, the Unmatched empty plan, tombstone fan-out.
 - `src/services/sheetSync/drainer/drainer.test.ts`, `deliveryRecovery.test.ts`, `deliveryRequests.test.ts`, `metadataPersistence.test.ts`: delete fencing, duplicate-row repair, operator content, formula phones, metadata.
 - `src/services/googleSheets/projections/projections.test.ts`: row shapes and `textCell`.
 - `src/services/insights/insights.test.ts`: Bad Calls are zero-cost and duplicates $0 in Insights.
 
-**Gaps:** no test pins that an excluded Call's existing row is left in place (only that its plan is empty). No test covers header refusal (`sheet_identity_header_rewrite_unsafe`), formula escaping of the Form Name and Email cells, or the re-append of a hand-removed row on the next intent.
+At `95743490`, `leadReportingTargets.test.ts` covers both required rows, trusted imported notes and duplicate reasons. The replica recovery proof checks delivery across both destinations and retry after interruption. [Target tests](../../../src/services/googleSheets/leadReportingTargets.test.ts) · [Replica proof](../../../ops/sheet-sync-recovery/replica.ts)
+
+**November test gaps:** no test pins that an excluded Call's existing row is left in place (only that its plan is empty). No test covers header refusal (`sheet_identity_header_rewrite_unsafe`), formula escaping of the Form Name and Email cells, or the re-append of a hand-removed row on the next intent.

@@ -2,7 +2,7 @@
 okf_version: "0.2"
 type: Reference
 title: Lead lifecycle downstream consumers
-description: What each Form Lead and Call Lead lifecycle state means to the Sales Outreach Desk, Pool, Daily Operations, Insights and Analytics lead spend, the Numbers Lead link and the Job Number timeline, as coded at main 9955430d.
+description: What each Form Lead and Call Lead lifecycle state means to the Sales Outreach Desk, Pool, Daily Operations, Insights and Analytics lead spend, the Numbers Lead link and the Job Number timeline, with dated production measurements and current Form billing rules.
 tags: [lead-lifecycle, form-lead, call-lead, sales-outreach, daily-operations, insights, cpl]
 status: current
 stale_after: 2027-01-20
@@ -44,7 +44,7 @@ sources:
 
 This page says what each Lead lifecycle state means to the systems that read Leads after they are minted. It covers the Sales Outreach Desk, Pool, Daily Operations, Insights and Analytics lead spend, the Numbers Lead link and the Job Number timeline. The Master Sheets routing is in [reporting-and-sheets.md](reporting-and-sheets.md). Minting is in [form-leads.md](form-leads.md) and [call-leads.md](call-leads.md).
 
-All line ranges are at `main` = `9955430d`. Production reads were read-only on November 20, 2026, between 12:46 and 12:57 New York.
+Line ranges refer to `9955430d`. The Form billing and sheet-routing distinction below was checked at `95743490`. Production reads were read-only on November 20, 2026, between 12:46 and 12:57 New York.
 
 **The main rule.** None of these consumers decides a Lead's state. Each one reads the flags that the Lead commands wrote. Most of them do not use the Master Sheets disposition (`getCallLeadReportingDecision`). Only Insights, the Analytics lead cost and the receiver report do. So a Call Lead that the Sheets treat as Duplicate Calls or Bad Call Leads can still be a working Desk subject. That is intended for Form Fill, and it is a [finding](#findings) for unqualified Calls.
 
@@ -58,11 +58,13 @@ All line ranges are at `main` = `9955430d`. Production reads were read-only on N
 |---|---|---|---|---|---|---|
 | Normal Form | Eligible. A Form with no job keeps its cadence. | Eligible only with accepted Granot priority 9 and every Pool check | `form_lead.created`; counts in `leads.form`, `leads.total` | Billable, priced at the feed's live CPL for the New York day | Counted at stamped `cpl` | Candidate; mints a Contact Number when `FORM_LEAD_NUMBERS` is on |
 | Duplicate Form (`duplicate: true`) | Excluded (`duplicate`). An existing subject goes to `review` and owes nothing. | Refused | `form_lead.duplicate` if duplicate at creation; counts in `leads.duplicate_form` only | Not billable, $0, status `duplicate` | Excluded | Not a candidate; never mints; an Owner pin is refused |
-| Bad Form (`bad_lead` set) | Closed (`bad_lead`), permanently | Refused | No separate kind. Counted as `form_lead.created` and in `leads.form` | **Billable, priced at full live CPL** (see [finding F3](#findings)) | Counted at stamped `cpl` | Not a candidate; never mints. An Owner pin is allowed. |
-| Bad Form by trusted external review only (`external_sheet_review.kind = bad_form`, no `bad_lead`) | Not read: eligible | Not read | Not read | Not read: billable and priced | Not read | Candidate |
+| Bad Form (`bad_lead` set, `duplicate` false or unset) | Closed (`bad_lead`), permanently | Refused | No separate kind. Counted as `form_lead.created` and in `leads.form` | **Billable, priced at full live CPL** (see [finding F3](#findings)) | Counted at stamped `cpl` | Not a candidate; never mints. An Owner pin is allowed. |
+| Bad Form by trusted external review only (`external_sheet_review.kind = bad_form`, no `bad_lead` or duplicate flag) | Not read: eligible | Not read | Not read | Not read: billable and priced | Not read | Candidate |
 | No-Sync Form (`no_sync: true`) | Not read: eligible | Not read | Not read: counted normally | Not read: billable and priced | Not read: counted | Not read: candidate |
 | Booked Form (`booked` set) | Closed (`official_booking`) | Refused (`official_booking`) | Booking facts are separate (`booking.*`) | Billable; the booking feeds the cohort | Counted | Candidate; snapshot `state: booked` |
 | Cancelled Form (`cancelled` set) | Closed (`official_cancellation`), unless `booked` closed it first | Refused | `cancellation.created` from the cancellation command | Billable; the cancellation feeds the refund metrics | Counted | Candidate; snapshot `state: cancelled` |
+
+A stored `duplicate_form` reason selects Duplicate Forms in Sheets. A trusted duplicate-like note selects the same tab when the stored reason is empty. Only the stored `duplicate` flag makes a Form a duplicate for Insights and legacy lead cost. Thus a Form with `bad_lead: "duplicate_form"` and `duplicate: false` can incur CPL on Duplicate Forms. A Form with another bad reason can appear on two tabs while contributing just one Mongo Lead fact. [Form routing](reporting-and-sheets.md#form-leads) · [Insights facts](../../../src/services/insights/facts.ts) · [Legacy lead cost](../../../src/services/analytics/leadCost.service.ts)
 
 ### Call Leads
 
@@ -184,7 +186,7 @@ Production: zero `sales_outreach_assignment` EntityChanges and one `manual` rece
 | Source | `src/services/salesOutreach/contacts/receiverFill.ts:isRepCallOnSubject` L26–L35, `receiverFillCandidates` L38–L48; `src/services/salesOutreach/contacts/mongoStore.ts:writeRepCallReceivers` L153–L188; `src/services/leads/receiverAgentWrite.ts:writeReceiverAgent` L37–L66 |
 | Precedence | Only an empty receiver. Granot's matching user later replaces the placeholder; `manual` wins over both. Pool membership blocks it. |
 | Idempotency | Conditional update on `receiver_agent: null`; context key `ringcentral:receiver-rep-call:<lead>:<interaction>`; the latest qualifying call per subject (ties by larger source id). |
-| Effects | EntityChange (`fillReceiverFromRepCall`); **Sheet: `source_lead` job enqueued** (`form_lead.update` / `call_lead.update`), so the Sales Rep cell updates in place on the Lead's current tab. Outreach: the subject feed re-syncs it. Daily Operations: none. |
+| Effects | EntityChange (`fillReceiverFromRepCall`); **Sheet: `source_lead` job enqueued** (`form_lead.update` / `call_lead.update`), so the Sales Rep cell updates on each of the Lead's required tabs. Outreach: the subject feed re-syncs it. Daily Operations: none. |
 
 Production: 124 Call and 606 Form EntityChanges, last on November 12 and November 19 (production `entity_changes` read, 2026-11-20 12:37 New York; see [COVERAGE.md](COVERAGE.md#production-command-names-read-only-2026-11-20-1237-new-york)).
 
@@ -284,7 +286,7 @@ No fact is recorded when a Lead later becomes or stops being a duplicate, gets F
 **Rule I2 — billable and price.**
 
 - Call: `duplicate` = disposition `duplicate_calls` (90-day repeat, Form Fill or trusted external duplicate). `billable` = the decision's `billable`. `bad_call` = disposition `bad_call_leads`.
-- Form: `duplicate` = `duplicate === true`. `billable = !duplicate`. **`bad_lead`, the external bad-Form review and `no_sync` are not read.** A Bad Form is billable at its feed's full live CPL.
+- Form: `duplicate` = `duplicate === true`. `billable = !duplicate`. **`bad_lead`, the external bad-Form review and `no_sync` are not read.** A Bad Form with `duplicate` false or unset is eligible for its feed’s live CPL.
 - `priceLead`: not billable and not duplicate → `nonbillable` $0. No feed → `no_feed` $0. Duplicate → `duplicate` $0. Otherwise the one CPL period of the Lead's feed covering its New York business day → `priced`; none or overlapping → `unpriced` $0, still counted.
 
 Every spend surface (Analytics, allocation cost per receiver, daily lead spend, Money spend) counts only `isBillableLeadFact` Leads and sums `price.amount`. Money spend also counts `duplicates` and `bad_calls` separately. The receiver for the allocation report is the Lead's `receiver_agent`.
@@ -385,7 +387,7 @@ These are also listed in [COVERAGE.md](COVERAGE.md#owner-directive-findings).
 
 - **F1. The Desk does not read RingCentral qualification.** Owner directive, November 20: "only RingCentral-queue-qualified Call Leads get minted and take part in the lifecycle." `evaluateDeskEligibility` (eligibility.ts L39–L53) and `DESK_LEAD_PROJECTION` (leadFacts.ts L56–L86) never load a RingCentral qualification field or `external_call_admission` (the projection reads only the caller phone fallback from `ringcentral`). An unqualified Call with a job and a non-legacy origin could be admitted by expansion. Intake refuses only `legacy_import` and `legacy_unknown` origins (sync.ts L363, L377). Measured: no unqualified Call is a subject today.
 - **F2. Unqualified Calls still count in some Call totals.** Owner directive, November 3: "only RingCentral inbound queue qualification may create a Call Lead or make it eligible for Calls reporting and lead billing." The Daily Operations rebuild counts every non-duplicate, matched Call in `leads.call` (rebuild.ts L399–L438). The legacy `getSummary` counts every Call Lead (summary.service.ts L15). Billing filters are correct in both places.
-- **F3. Bad Forms are priced at full live CPL in Insights.** `toLeadFact` sets `billable = !duplicate` for Forms (facts.ts L139–L140). The legacy lead cost also includes them (leadCost.service.ts L22–L32). No locked directive says whether a Bad Form is billable. This is an Owner question.
+- **F3. Bad Forms with `duplicate` false or unset are eligible for live CPL in Insights.** `toLeadFact` sets `billable = !duplicate` for Forms (facts.ts L139–L140). The legacy lead cost also includes them (leadCost.service.ts L22–L32). No locked directive says whether a Bad Form is billable. This is an Owner question.
 - **F4. Bad Call Leads and Form Fill Calls remain working Desk subjects.** This follows the November 4 review: Form Fill is a reporting disposition, and an overnight missed call does not set `bad_lead`. Recorded so the Owner sees that "Bad Call Leads" means Sheets and billing only.
 - **F5. A Desk reassignment does not refresh the Sheet row.** `writeLeadAssignment` (store.ts L158–L186) changes `receiver_agent_name_snapshot`, which is the "Sales Rep" column, but writes no Sheet Sync intent. `writeReceiverAgent` (receiverAgentWrite.ts L61–L64) does. The cell stays stale until the Lead's next delivery.
 - **F6. Live and rebuilt Daily Operations counts can disagree** for a Lead whose `duplicate` flag changes after creation. The live fact is fixed at creation; the rebuild reads current flags.

@@ -8,7 +8,7 @@ description: Type-grouped entrypoint for agent-readable concepts.
 
 Everyday work: [operate the server](operations/README.md) and [safe local agent setup](../CLOUD_AGENTS.md). Start with the task runbook; use this catalog when a deeper invariant or implementation reference is needed.
 
-Lead lifecycle (November 20 Owner directive): start at the Reference pack [knowledge/lead-lifecycle/README.md](knowledge/lead-lifecycle/README.md). It covers how Form Leads and Call Leads are minted, become duplicates, Form Fill, bad, booked or cancelled, and where each state lands on the Master Sheets, billing, CPL and downstream consumers, at `main` `9955430d`. [COVERAGE.md](knowledge/lead-lifecycle/COVERAGE.md) is the completeness proof.
+For duplicate calls, Form Fill, RingCentral-only minting, duplicate forms and bad-lead placement, start with the [lead processing and routing guide](knowledge/lead-lifecycle/README.md). Its [December 7 backfill](knowledge/lead-lifecycle/README.md#december-7-backfill) records the scoped historical exception. The [November coverage audit](knowledge/lead-lifecycle/COVERAGE.md) retains its original evidence.
 
 Optimization program: [service sequence and progress ledger](operations/SERVICE-OPTIMIZATION-ROADMAP.md), with the [current next-session prompt](operations/NEXT-SESSION.md). The November 17–19 service storage releases are complete. The next phase is collection-wide index and read optimization, which starts from the [November 19 baseline](operations/INDEX-READ-BASELINE-2026-11-19.md). Each Service doc lists its collections, declared indexes and query shapes under "Storage, indexes and read paths".
 
@@ -124,9 +124,11 @@ Kept as stubs with `status: retired`. Each names what was removed, what remains 
 
 ## Reference (Lead lifecycle)
 
+From the server repository root, run `pnpm okf:query --type Reference --tag duplicate-calls`. Substitute `form-fill`, `duplicate-forms`, `bad-lead` or `ringcentral` for the other topics. For a full-text terminal search, run `rg -ni '90-day|Form Fill|Duplicate Forms|Bad Call Leads|RingCentral' docs/knowledge/lead-lifecycle/README.md`.
+
 | Path | Description |
 | --- | --- |
-| [lead-lifecycle/README.md](knowledge/lead-lifecycle/README.md) | **Start here.** State model, mint-to-terminal diagram, reporting precedence summary, locked Owner directives and the November 20 production snapshot. |
+| [lead-lifecycle/README.md](knowledge/lead-lifecycle/README.md) | **Start here.** Current processing rules and reporting precedence, December 7 backfill scope and dated production snapshots. |
 | [lead-lifecycle/form-leads.md](knowledge/lead-lifecycle/form-leads.md) | Every Form minting path, normalization, source and granularity, CPL at creation, updates and deletion. |
 | [lead-lifecycle/call-leads.md](knowledge/lead-lifecycle/call-leads.md) | RingCentral-only Call minting, the 120-second rule, adoption, final result and watermark, preserved and Best Relocation admissions, updates and deletion. |
 | [lead-lifecycle/duplicates-and-form-fill.md](knowledge/lead-lifecycle/duplicates-and-form-fill.md) | Form duplicate rule, 90-day Call repeat, Form Fill, and how each flag routes and bills. |

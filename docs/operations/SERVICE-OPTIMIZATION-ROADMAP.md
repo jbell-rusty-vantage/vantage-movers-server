@@ -1,5 +1,7 @@
 # Server optimization: sequence and progress
 
+**December 7 lead reporting.** The [lifecycle guide](../knowledge/lead-lifecycle/README.md) records the active routing rules and distinguishes them from the date-limited historical copy to Forms.
+
 **December 6 queue incident.** Duplicate queue claims are acknowledged by the queue SDK. Scheduled Estimates gets one fresh read after a missing session, unverified form or missing report table. [Collector behavior](../knowledge/services/granot-http-collector.md)
 
 **Granot timeout recovery.** The worker acknowledges a timed-out collection after saving its retry, releasing the account lease and publishing a delayed wake-up. The hourly deadline check reports overdue collection windows. [Granot alert behavior](../knowledge/services/granot-http-collector.md#queue-retries-and-collection-alerts)

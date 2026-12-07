@@ -60,8 +60,8 @@ generated:
 | Entity / primary disposition | Master Leads tab | Stable target | Headers |
 | --- | --- | --- | --- |
 | Ordinary Form | Forms | `master_forms` | `FORM_SHEET_HEADERS` |
-| Duplicate Form | Duplicate Forms | `master_duplicates` | `FORM_SHEET_HEADERS` |
-| Canonical or trusted imported bad Form, including a Duplicate Form | Bad Form Leads only | `master_bad_leads` | `FORM_SHEET_HEADERS` |
+| Duplicate Form with no bad reason, or Form with an effective duplicate reason | Duplicate Forms | `master_duplicates` | `FORM_SHEET_HEADERS` |
+| Form with any other effective bad reason | Forms and Bad Form Leads | `master_forms` and `master_bad_leads` | `FORM_SHEET_HEADERS` |
 | Ordinary qualified Call | Calls | `master_calls` | `CALL_SHEET_HEADERS` |
 | Effective duplicate Call | Duplicate Calls | `master_duplicate_calls` | `CALL_SHEET_HEADERS` |
 | Bad qualified Call | Bad Call Leads | `master_bad_calls` | `CALL_SHEET_HEADERS` |
@@ -70,7 +70,7 @@ generated:
 
 On Master Leads, Forms, Duplicate Forms and Bad Form Leads show the stored cubic feet only when the current Granot priority is 1 or 5. Every other priority, including a missing priority, produces a blank cell on the next write.
 
-Bad Forms with the Duplicate Forms reason route exclusively to Duplicate Forms. All other bad reasons route to both Forms and Bad Form Leads, including on hidden, duplicate or booked records. Column U shows the reason on every required tab. Historical Duplicate and Duplicate Form notes display as Duplicate Forms. Clearing a reason restores ordinary routing.
+The stored `bad_lead` determines placement when present. Otherwise, `expectedFormTabs` uses the raw note from a trusted `bad_form` review. Historical `Duplicate` and `Duplicate Form` notes match the duplicate reason. Bad reasons take precedence over `duplicate` and `no_sync`, including on booked Forms. Clearing the stored reason exposes a surviving trusted note. With neither, ordinary routing resumes. The planner has no date cutoff. [Form routing](../lead-lifecycle/reporting-and-sheets.md#form-leads) · [Column U precedence](../lead-lifecycle/reporting-and-sheets.md#managed-and-operator-cells) · [December 7 backfill](../lead-lifecycle/README.md#december-7-backfill)
 
 Ordinary `no_sync` leads are suppressed. Effective duplicate/bad Calls and bad/duplicate Forms still project. An ordinary No-Sync Call cleans all three Call destinations. An ordinary No-Sync Form cleans Forms, Duplicate Forms and Bad Form Leads, including old Form titles; this also removes stale membership after a bad fact is cleared. Excluded Call sync returns no writes; an operator removing preexisting excluded rows must explicitly invoke `deleteCallLeadFromSheets`.
 
@@ -82,7 +82,7 @@ Official Bookings project to Master Booked / Booked Deals (`master_booked`), and
 
 - All three Call destinations use the same `callLeadToRow` and exact 15-column `CALL_SHEET_HEADERS`; missing duration stays blank. Form headers retain their 22-column order. `Sales Rep` remains the saved `receiver_agent_name_snapshot`.
 - Desired membership is upserted by the **Mongo ID column**, then that ID is removed from the other two Call tabs. Row numbers are hints; phone numbers and foreign IDs elsewhere in a row are never move identities.
-- Forms and Duplicate Forms are mutually exclusive: re-delivering a Form whose `duplicate` flag flipped upserts the current primary, then deletes the same Mongo ID from the opposite primary (both old/new Duplicate Forms titles when it is no longer a duplicate) without relying on `sheet_sync[]`.
+- Forms and Duplicate Forms are mutually exclusive: re-delivering an ordinary Form without a bad reason whose `duplicate` flag flipped upserts the current primary, then deletes the same Mongo ID from the opposite primary (both old/new Duplicate Forms titles when it is no longer a duplicate) without relying on `sheet_sync[]`.
 - Both writers confirm every required upsert before deleting stale form rows by Mongo ID. Retries recalculate membership from the current reason.
 - A failed/deferred destination fences stale deletes. The queued writer completes upserts first, then deletes. A destination-written/stale-delete-failed interruption remains pending and retries without another append.
 - Physical duplicate IDs are repaired from canonical Mongo values: update one desired row, remove extra copies, and remove every stale copy in descending row order. Repairs are logged. Overlapping jobs for the same ID and identical payload share a physical write while each job receives an outcome; conflicting current payloads fail closed.

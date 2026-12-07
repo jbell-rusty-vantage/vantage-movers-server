@@ -112,7 +112,7 @@ The December 7 Owner rule supersedes the exclusive bad-form placement used for t
 | Any other bad reason, including a hidden, duplicate, booked or cancelled form | Forms and Bad Form Leads |
 | Ordinary syncable form | Forms, or Duplicate Forms when the duplicate flag is set |
 
-Column U is Bad Lead. The Duplicate Forms reason has the same display label on the sheet and in Admin. Both writers upsert each required tab by Mongo ID before removing stale membership. Clearing a reason restores ordinary routing.
+Column U is Bad Lead. The Duplicate Forms reason has the same display label on the sheet and in Admin. Both writers upsert each required tab by Mongo ID before removing stale membership. Clearing the canonical reason exposes any trusted historical review. Ordinary routing resumes when neither remains.
 
 `legacy_bad_tab` is the lossless migration-only reason for a row observed on a
 legacy bad-lead surface when no trustworthy specific reason exists. It is not

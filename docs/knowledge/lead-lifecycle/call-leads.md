@@ -43,7 +43,7 @@ sources:
 
 # Call Leads
 
-This page covers how a **Call Lead** is minted, qualified, adopted, given its final RingCentral result, admitted for reporting, updated and deleted. Every rule cites code at `main` `9955430d`. Line ranges are from that commit.
+This page covers how a **Call Lead** is minted, qualified, adopted, given its final RingCentral result, admitted for reporting, updated and deleted. Historical line references and Production counts below are from the `9955430d` review. The insert, Owner extension routes, repeat-call and Form Fill boundaries were rechecked on `main` `95743490`.
 
 Sibling pages: [README.md](README.md) (state model), [duplicates-and-form-fill.md](duplicates-and-form-fill.md) (90-day repeat and Form Fill), [bad-leads.md](bad-leads.md) (Bad Calls), [granot-effects.md](granot-effects.md) (Granot on Calls), [reporting-and-sheets.md](reporting-and-sheets.md) (the full routing table), [downstream-consumers.md](downstream-consumers.md).
 
@@ -64,7 +64,7 @@ RingCentral inbound call (webhook wake or 30-min Call Log scan)
             ├─ already processed → skip (may record final result)
             ├─ adoption flag on + exactly one pending Granot-created Call → adoptRingCentralCall
             ├─ adoption flag on + several → markRingCentralConvergenceConflict, then continue
-            └─ 90-day repeat classification → createCallLead (beginRingCentralCallLeadIngestion)
+            └─ 90-day repeat classification → create mode: beginRingCentralCallLeadIngestion
                  └─ form_fill at create, CPL at create (0 when duplicate), ringcentral.* facts, final result
 Reporting: getCallLeadReportingDecision → excluded | calls | duplicate_calls | bad_call_leads
 ```
@@ -88,11 +88,12 @@ There is exactly one mint path: `new CallLead(...)` inside `beginRingCentralCall
 | **Daily Operations** | `recordCallLeadDailyOperationsFact` (`dailyOperations/recordDomainFacts.ts` L230–L262): `call_lead.unmatched`, `call_lead.duplicate` or `call_lead.created`, dedupe key `call_lead:<id>:<suffix>`. |
 | **Form Fill** | The EntityChange paths include `phone_number`, `source_*`, `duplicate` and `ringcentral`, so `persistEntityChangeMutations` also schedules a `form_fill_work` row for the Call (`domainCommands/entityChange.ts` L418–L421). See [duplicates-and-form-fill.md](duplicates-and-form-fill.md#form-fill-rule). |
 
-### Closed creation paths (cite the guard)
+### Closed creation paths
 
 | Path | Guard @ `9955430d` | Production evidence |
 |---|---|---|
 | Manual / Admin / API create | No `POST /api/v1/call-leads` route (`src/routes/v1.routes.ts` L545–L576 lists only browse, search, previews, PATCH and DELETE). `runExistingCreateCallLead` throws 409 (`domainCommands/existingWrites.ts` L169–L177). `ingestCallLead` and `beginCallLeadIngestion` throw 409 (`callLead.service.ts` L118–L128). `createCallLeadSchema` survives only as a validation schema (`validation/v1/leads.validation.ts` L284–L295). | 5 `vantage_admin` Calls exist (Sept 1–2, before closure). |
+| Owner extension sync | The Owner-only `POST /api/v1/call-leads/enrichment/sync` and `POST /api/v1/call-leads/booked-reconciliation/sync` accept `lead_snapshot_apply` and `booking_action_apply` respectively. They can apply Granot data to an existing Call or reconcile its Booking. Call creation still requires RingCentral qualification. [Extension routes](../../../src/routes/extension-granot-apply.routes.ts) · [Granot create guard](../../../src/services/granotLifecycle/createLeadFromGranot.ts) | Verified in source at `95743490`. |
 | External-sheet Call creation (Best Relocation tracker ingestion) | Removed with its routes, queue consumer and services in `226dba24` (2026-11-18). `api/queues/best-relocation-ingestion-consumer.ts` and `src/routes/ingestion.routes.ts` no longer exist. | 43 `best_relocation_sheet` Calls from the Nov 4 final run. |
 | Granot Call `create_if_missing` / `createLeadFromGranot` on a Call | `createLeadFromGranot` throws `CreateLeadFromGranotRaceError("policy")` when `lead_model === "CallLead"` (`granotLifecycle/createLeadFromGranot.ts` L163). Source policy validation rejects `create_if_missing` on any Call route: "Only RingCentral can create Call Leads. Use link_only for Call routes." (`models/granotCrmSourceSemantics.ts` L112–L114). The planner mints only Form Leads (`granotLifecycle/leadDesiredState.ts` L263–L284). | 8 `createLeadFromGranot` Call rows, 2026-09-02 19:24 → 2026-09-03 14:48 UTC; 7 still carry `ingestion_origin: "granot_lead_created"`. |
 | Booking-placeholder Call / created on unmatched booking | No writer sets `created_on_unmatched: true` anywhere in `src/`, `api/` or `ops/` (only the schema default `false`, `models/CallLead.ts` L133). | 2 Calls with `created_on_unmatched: true` (Sept 8, no origin, no Sheet row). |
@@ -111,8 +112,8 @@ There is exactly one mint path: `new CallLead(...)` inside `beginRingCentralCall
 | **Finished record** | `root.finished === true` (else `call_completion_unconfirmed`), `type === "Voice"`, a start time, and a Call Log id or telephony session id (L98–L106). |
 | **Precedence** | All reasons must be absent (`qualifies: rejectionReasons.length === 0`). |
 | **Time window / clock** | Route effective dating uses the call start instant (UTC). |
-| **Idempotency** | A rejected record writes nothing; the next scan re-vets it. |
-| **Effects** | None until ingest. Route observation is recorded for matched targets (`call-log-sync.service.ts` L462–L471; webhook route L447–L474). |
+| **Idempotency** | A rejected record produces no Call Lead or processed-call ledger entry. A later scan can vet it again. |
+| **Effects** | A matched target can record a route observation even when the call fails qualification (`call-log-sync.service.ts` L462–L471; webhook route L447–L474). |
 
 The qualified descriptor is built by `qualifiedCallFromCallLog` (`call-log-vetting.ts` L149–L183): `qualificationReason: "call_log_inbound_target_elapsed_at_least_120s"`, `answeredAt: null`, `terminalAt = start + elapsed`, and `finalCallLogResult` from the parent `result` with `answered` taken from the parent or a same-session leg (L86–L88).
 
@@ -158,6 +159,7 @@ The other RingCentral crons do not touch Call Leads: `ringcentral-analytics-reco
 | **Source** | `src/services/ringcentral/ringcentral-call-lead-ingest.service.ts:ingestRingCentralQualifiedCall` L149–L517 @ `9955430d` |
 | **Order** | (1) processed-call ledger terminal → skip, but first record a final result when the write mode is `create` (L156–L189); (2) convergence (L213–L275); (3) 90-day classification with the call start as the clock (L277–L287); (4) create, shadow or dry-run by write mode (L289–L452); (5) ledger (L370–L389 inside the create transaction; L454–L472 otherwise). |
 | **Write mode** | `create` when `RINGCENTRAL_CREATE_CALL_LEADS=true`, else `shadow` when `RINGCENTRAL_SHADOW_CALL_LEADS=true`, else `dry_run` (`ringcentral-config.ts` L120–L131, L233–L241). Shadow writes `shadow_call_leads`; dry run writes only the ledger. |
+| **Repeat and Form Fill** | A different physical call sets `duplicate` when the same normalized caller has an admitted Call with `duplicate != true` on the exact same Source Granularity in `[t − 90 days, t)`, using the stored New York wall-clock timestamp. A non-duplicate Form with that phone anywhere in the same Source Company can set `form_fill` across granularities in either arrival order, with no time limit. Either flag sends an admitted, matched Call to Duplicate Calls at zero billable cost. [Duplicate and Form Fill rules](duplicates-and-form-fill.md) |
 | **Ledger statuses** | Terminal: `lead_created`, `lead_created_duplicate`, `lead_adopted`, `lead_adopted_duplicate`, `shadow_recorded` (`processed-calls-store.ts` L67–L73). Production ledger (read 2026-11-20 17:50 UTC): 1,546 `lead_created`, 243 `lead_created_duplicate`, 5 `lead_adopted`. |
 | **Structured logs** | `ringcentral.ingest.skipped_already_processed`, `ringcentral.ingest.processed`, `ringcentral.call_lead.created` / `.duplicate_created`, `ringcentral.granot_adoption.adopted` / `.conflict`, `ringcentral.call_lead.convergence_*`. |
 

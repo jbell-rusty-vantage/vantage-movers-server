@@ -1,5 +1,7 @@
 # Resume the server optimization sprint from main
 
+For questions about repeat callers, Form Fill, bad leads or the December 7 backfill, use the [current routing table and retrieval commands](../knowledge/lead-lifecycle/README.md).
+
 For the December 6 queue incident, compare `granot_estimates.session_retry` warnings with completed Granot runs and terminal errors. The baseline had two unavailable queue messages, three missing login sessions, and two unverified Estimates pages in 24 hours.
 
 Track `granot_automation.timeout_retry_scheduled` alongside terminal worker failures and the hourly collection deadline result. [Granot timeout recovery](../knowledge/services/granot-http-collector.md#queue-retries-and-collection-alerts)
