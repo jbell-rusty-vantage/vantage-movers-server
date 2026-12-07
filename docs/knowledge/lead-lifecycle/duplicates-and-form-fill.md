@@ -2,12 +2,12 @@
 okf_version: "0.2"
 type: Reference
 title: Duplicates and Form Fill
-description: The Form duplicate rule, the 90-day Call repeat rule and the Form Fill rule, with how each flag routes a Lead and affects billing and CPL, at main 9955430d.
-tags: [lead-lifecycle, call-lead, form-lead, duplicate, form-fill]
+description: Automatic and manual Form duplicate classification, the 90-day repeat Call rule, Form Fill, billing and Sheet routing.
+tags: [lead-lifecycle, call-lead, form-lead, duplicate, duplicate-calls, duplicate-forms, form-fill]
 status: current
 stale_after: 2027-01-20
 resource: docs/knowledge/lead-lifecycle/
-verified_at: 9955430d
+verified_at: 95743490
 applies_to:
   - src/services/ringcentral/ringcentral-duplicate-guard.ts
   - src/services/leads/duplicateLead.service.ts
@@ -30,22 +30,22 @@ sources:
 
 # Duplicates and Form Fill
 
-This page covers the three "this Lead is not new" rules: the Form duplicate rule, the 90-day Call repeat rule, and Form Fill. Every rule cites code at `main` `9955430d`; rules changed by Track A (PR #243) or PR #245 cite `25aecf5e`.
+This page covers the three "this Lead is not new" rules: the Form duplicate rule, the 90-day Call repeat rule, and Form Fill. The November traces retain their original code citations. Form routing and classification were checked at `95743490`.
 
 Related: [call-leads.md](call-leads.md), [form-leads.md](form-leads.md), [bad-leads.md](bad-leads.md), [granot-effects.md](granot-effects.md), [reporting-and-sheets.md](reporting-and-sheets.md) (full routing table), [README.md](README.md).
 
-Locked Owner rule (2026-11-20): only RingCentral-queue-qualified Call Leads are minted and take part in the lifecycle. There is no backfill or major change on the Master Leads Calls tab; the Owner handles removals and inspection there manually.
+Ordinary Call creation requires RingCentral queue qualification. Reporting also admits the closed Best Relocation inventory and valid final-import records. The Owner handles manual removals and inspection on the Master Leads Calls tab.
 
 ## Form duplicate rule
 
-A Form Lead is a [Duplicate Lead](../../../../CONTEXT.md) when an earlier, non-duplicate Form Lead in the **same exact Source Granularity** has the same phone number **or** the same email. The rule runs once, when the Form is minted. Nothing re-runs it later.
+A Form Lead is a [Duplicate Lead](../../../../CONTEXT.md) when an earlier, non-duplicate Form Lead in the **same exact Source Granularity** has the same phone number **or** the same email. The creation paths below persist that classification. Later contact edits do not reclassify an existing Form.
 
-**Source:** `src/services/leads/duplicateLead.service.ts:findDuplicateFormLeadMatch` L78–L151 @ `9955430d` (cutoff constant L31). Callers: `src/services/leads/formLead.service.ts:prepareTheQuoteForIngestion` L357–L368 (paths M1–M3 in [form-leads.md](form-leads.md#minting-paths-at-a-glance)) and `src/services/employeeBookings/bookingLeadAttachment.service.ts:createAndAttachReconciliationFormLead` L149–L158 (M5). `createLeadFromGranot` (M4) does **not** call it.
+**Source:** `src/services/leads/duplicateLead.service.ts:findDuplicateFormLeadMatch` L78–L151 @ `9955430d` (cutoff constant L31). Callers: `src/services/leads/formLead.service.ts:prepareTheQuoteForIngestion` L357–L368 (paths M1–M3 in [form-leads.md](form-leads.md#minting-paths-at-a-glance)) and `src/services/employeeBookings/bookingLeadAttachment.service.ts:createAndAttachReconciliationFormLead` L149–L158 (M5). `createLeadFromGranot` (M4) uses the default `duplicate: false`. The retained Top 10 delivery path separately calls the same matcher before sending to Granot when Mongo is available and the Form has yet to be saved (`leads/top10GranotRecovery.ts:sendRetainedTop10`).
 
 | Part | Rule | Source |
 |---|---|---|
 | Scope | `source_granularity_id` equality only. Source Company is not compared. A missing granularity with contact present throws `"Duplicate Form Lead classification requires an exact Source Granularity"`. | L99–L103, L113 |
-| Contact keys | Email: trimmed, lower-cased, exact equality. Phone: `normalizePhoneNumberForMatch` (`src/utils/phone.ts` L1–L21; 10-digit US form, `1` prefix dropped, fewer than 8 digits = no key). Mongo sieves with `buildPhoneRegex`, then each candidate is re-checked in memory. Either key matching is enough. | L86–L93, L126–L139 |
+| Contact keys | Email is trimmed and lowercased for exact matching. Phone uses digits, strips the leading `1` from an 11-digit US number, and rejects fewer than eight digits. Other lengths follow `src/utils/phone.ts:normalizePhoneNumberForMatch`. Mongo selects candidates by exact email or `buildPhoneRegex`, then the service rechecks each matching key in memory. Either key suffices. | L86–L93, L126–L139 |
 | No contact | Neither key → `duplicate: false` before any read. | L95–L97 |
 | Eligible predecessor | Any Form in the granularity with `duplicate ≠ true` and a timestamp in the cohort window. **Bad, Booked, Cancelled, No-Sync and Granot-minted Forms all count.** There is no `bad_lead`, `booked`, `no_sync` or origin filter. | L111–L118 |
 | Time window | No rolling window. Cohort split at `FORM_DUPLICATE_CUTOFF = 2026-04-30T04:00:00.000Z`. A Form timestamped before the cutoff compares with every earlier Form (`timestamp < event`). A Form at or after the cutoff compares only with Forms in `[cutoff, event)`. The comparison is strict, so an equal timestamp never matches. | L31, L104–L107 |
@@ -57,7 +57,7 @@ A Form Lead is a [Duplicate Lead](../../../../CONTEXT.md) when an earlier, non-d
 
 | Effect | Duplicate Form | Source |
 |---|---|---|
-| Sheet tab | Duplicate Forms (unless bad, which wins → Bad Form Leads) | `src/services/googleSheets/leadReportingTargets.ts:formLeadTargets` L32–L39 |
+| Sheet tab | Duplicate Forms for a canonical duplicate without a bad reason. A later bad reason controls the destination as described below. | `src/services/googleSheets/leadReportingTargets.ts:expectedFormTabs` @ `95743490` |
 | CPL stored | Full rate, `cpl_resolution_status: resolved`. Forms never get `duplicate_zero`. Billing exclusion is a reader decision ([reporting-and-sheets.md](reporting-and-sheets.md)). | `formLead.service.ts` L374–L379; `cplCorrections.ts` L602, L1355 |
 | CRM Posting | Never (`post_to_granot = requested && !duplicate`) | `formLead.service.ts:decideWhetherToPostToGranot` L412–L417 |
 | Lead message | Recorded as `skipped`, reason `duplicate_lead` | `leadMessaging.service.ts:persistLeadMessageIntent` L140–L145 |
@@ -73,16 +73,18 @@ A Form Lead is a [Duplicate Lead](../../../../CONTEXT.md) when an earlier, non-d
 | Event | What happens to `duplicate` | Sheet consequence | Source |
 |---|---|---|---|
 | The earlier Form is deleted | Nothing. The later Form stays a duplicate. No re-classification. | None for the later Form. The deleted Form's tombstone removes its own row from every Form tab. | `formLead.service.ts:beginFormLeadRemoval` L930–L984 |
-| The earlier Form becomes Bad | Nothing. A Bad Form still counts as a predecessor for future Forms. | Only the earlier Form moves to Bad Form Leads. | L111–L118 |
+| The earlier Form becomes Bad | Nothing. A Bad Form still counts as a predecessor for future Forms. | Only the earlier Form’s memberships are recalculated using its effective reason. | L111–L118 |
 | The earlier Form's phone, email or granularity is corrected | Nothing for existing duplicates. Future Forms compare against the new values. | — | `correctFormLead` L606–L670 |
 | A later Form's contact or granularity is corrected | Nothing. `updateSourceOwnedLead` does not re-run the rule. | — | same |
-| **Duplicate repair: Owner sends `duplicate: false`** | Flag cleared. `updateFormLeadSchema` accepts it; `omitForbiddenLeadLifecycleFields` does not strip it. | Upserts Forms and, since `25aecf5e`, removes the old Duplicate Forms row (old and new titles) after the upsert succeeds (before `25aecf5e` it stayed, because the non-bad stale keys were Bad Form Leads only). | `leads.validation.ts` L155–L164; `leadReportingTargets.ts:staleFormTargetKeys` L48–L53 @ `25aecf5e`; tests "Form that stopped being a Duplicate upserts Forms and removes old and new Duplicate Forms titles" and "Form that became a Duplicate upserts Duplicate Forms and removes its Forms row without metadata" |
-| **Duplicate repair: Owner sends `duplicate: true`** | Flag set. | Upserts Duplicate Forms and, since `25aecf5e`, removes the old Forms row after the upsert succeeds (before, it stayed). | same |
+| **Duplicate repair: Owner sends `duplicate: false`** | Flag cleared. `updateFormLeadSchema` accepts it; `omitForbiddenLeadLifecycleFields` does not strip it. | For a visible Form without a bad reason, upserts Forms and, since `25aecf5e`, removes the old Duplicate Forms row (old and new titles) after the upsert succeeds (before `25aecf5e` it stayed, because the non-bad stale keys were Bad Form Leads only). | `leads.validation.ts` L155–L164; `leadReportingTargets.ts:staleFormTargetKeys` L48–L53 @ `25aecf5e`; tests "Form that stopped being a Duplicate upserts Forms and removes old and new Duplicate Forms titles" and "Form that became a Duplicate upserts Duplicate Forms and removes its Forms row without metadata" |
+| **Duplicate repair: Owner sends `duplicate: true`** | Flag set. | Without a bad reason, upserts Duplicate Forms and, since `25aecf5e`, removes the old Forms row after the upsert succeeds (before, it stayed). | same |
 | Either repair | CPL is not repriced (the patch is not source- or timestamp-affecting). `form_fill_work` is rescheduled (path `duplicate` changed). Calls already flipped to `form_fill` by this Form are not un-flipped by this path ([Form Fill](#form-fill-rule)). | — | `domainCommands/entityChange.ts` L418–L421 |
 
 Effects of a repair: EntityChange path `duplicate` under `updateSourceOwnedLead`; Sheet Sync `source_lead` / `form_lead.update` (or booking chain when Booked); Outreach sees the change through the `sales-outreach-lead-changes` tail; no Daily Operations fact. Production on 2026-11-20 shows **zero** `duplicate` changes after creation on FormLead `entity_changes` (any command), so every current Form `duplicate` value is its minting value or pre-dates change history.
 
-**Precedence.** Bad beats duplicate for the tab ([bad-leads.md](bad-leads.md#bad-form-leads)). Duplicate beats `no_sync` (a No-Sync duplicate still projects to Duplicate Forms, `src/services/sheetSync/noSyncLead.ts` L29). The Form duplicate flag never affects a Call's repeat `duplicate`; it only stops the Form from triggering Form Fill.
+**Manual Duplicate Forms reason.** An Owner can PATCH an eligible Form with `bad_lead: "duplicate_form"`. It appears only on Duplicate Forms, with **Duplicate Forms** in column U. The reason alone leaves `duplicate`, stored CPL, automatic matching eligibility and Form Fill eligibility unchanged. Lead-cost reporting counts a Form with `duplicate !== true`, including one on Duplicate Forms by reason alone. A patch that sets or clears `bad_lead` is refused if the stored Form is already duplicate, booked or cancelled.
+
+**Sheet precedence.** Use the canonical bad reason first, then the raw note of a trusted `bad_form` review. A duplicate-form reason selects Duplicate Forms only. Any other effective reason selects both Forms and Bad Form Leads, even on a canonical duplicate. Without a reason, a canonical duplicate selects Duplicate Forms. `no_sync` suppresses only ordinary Forms. A canonical boolean duplicate without a reason has a blank Bad Lead cell. [Bad Leads](bad-leads.md#where-a-marked-form-appears)
 
 **Production reconciliation input (read 2026-11-20 12:44 NY, coordinator scan).** One non-duplicate Form sits on both Forms and Duplicate Forms. It is `legacy_unknown`, created 2026-05-28, with `sheet_sync[]` entries only for `master_forms` and `source_forms`. Its Duplicate Forms row was explained by the pre-`25aecf5e` rule: when a non-bad Form's `duplicate` flipped, the opposite primary row was never deleted. The session coordinator deleted that row at 13:15 New York on November 20, and under the current rule (PR #245) a re-delivery removes such a row. The flip predates change history (no `duplicate` EntityChange exists), so the exact writer is not recoverable from Mongo.
 

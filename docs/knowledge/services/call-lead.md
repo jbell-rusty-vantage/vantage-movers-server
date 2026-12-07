@@ -60,8 +60,8 @@ Manual/API creation, scheduled external Call creation, Granot Call creation and 
 
 Per glossary and `ringcentral-duplicate-guard.ts`:
 
-- Same exact **Source Granularity** + normalized phone as an earlier reporting-eligible **non-duplicate** Call Lead in the earlier-only 90-day window (`timestamp >= t - 90 days` and `< t`: the lower bound is inclusive, the current instant is excluded).
-- Excludes the current `telephony_session_id`.
+- Match the normalized caller phone and exact **Source Granularity** against an admitted Call with `duplicate != true`. Its stored timestamp must fall in `[t − 90 days, t)`, where `t` is the current call start converted to the stored New York wall-clock timestamp. A repeat does not restart the window. A prior Form Fill or bad Call can still anchor it.
+- Exclude the adopted Lead itself, a matching telephony session ID, session ID or Call Log ID, and unresolved Granot candidates without a RingCentral identity. [Repeat-call guard](../../../src/services/ringcentral/ringcentral-duplicate-guard.ts)
 - Call Log sync ingests one run oldest-first so same-batch callbacks classify against the earlier call. The window itself stays earlier-only.
 - Duplicate Call Leads still persist and **Sheet Sync**; they are **never CRM-posted** (Call Lead Enrichment is separate).
 
@@ -90,7 +90,7 @@ Ordinary No-Sync suppresses normal Calls delivery only. Effective duplicate/bad 
 | At Call Lead create | `hasFormFillForCallLead` reads existing non-duplicate Form Leads in the source scope with the normalized phone. Scope: the canonical `lead_source_company`, or a candidate with no canonical company and the same legacy `source_company` slug; the slug alone when the Call has no canonical company. No time window; Bad Forms are not excluded |
 | At Form Lead create | Non-duplicate Form Leads call `markMatchingCallLeadsWithFormFill`, which reads reporting-eligible Call Leads and excludes ones already marked `form_fill` ([`form-lead.md`](./form-lead.md)). The `form_fill_work` drain (`drainFormFillWork.ts`, run by `/api/cron/sheet-sync-drain` in queued mode) repeats both directions after any phone, source, duplicate or RingCentral change. `form_fill` is never cleared |
 
-Form Fill excludes Call Lead billing and routes to Duplicate Calls. It does not rewrite the canonical repeat-call `duplicate` field or invent a sibling.
+An admitted, matched Call with `form_fill: true` goes to **Duplicate Calls** at zero billable cost. For example, a Form and a Call from different feeds of the same Source Company can match on phone alone, in either arrival order. The Call keeps its own repeat-call `duplicate` flag and CPL snapshot. A Call excluded from reporting stays excluded. [Form Fill matcher](../../../src/services/leads/duplicateLead.service.ts) · [Reporting decision](../../../src/services/leads/callLeadReportingDisposition.ts)
 
 ## Correction (`correctCallLead`)
 

@@ -1,5 +1,7 @@
 # November 3 owner clarification
 
+This decision records the November 3 import. For ongoing sheet placement and the later historical copy, see the [December 7 lead routing guide](../knowledge/lead-lifecycle/README.md#december-7-backfill).
+
 **Latest direction for the next session:** [NEXT-SESSION-INGESTION.md](NEXT-SESSION-INGESTION.md). The Owner will direct a separate manual run: ingest exception rows, all in-scope Bookings regardless of Lead attachment, high-confidence matched refunds, and create missing normal Forms/Calls only with a definite Booking match. The entire source apply remains held in this session. The old broad create preview is not approval and does not implement this new restriction.
 
 This clarification supersedes the earlier universal RingCentral-only wording in the November 3 specification for the final Best Relocation reconciliation.

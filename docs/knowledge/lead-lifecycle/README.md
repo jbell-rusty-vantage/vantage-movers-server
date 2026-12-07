@@ -2,13 +2,13 @@
 okf_version: "0.2"
 type: Reference
 title: Lead lifecycle
-description: How Form Leads and Call Leads are minted, become duplicates, Form Fill, bad, booked or cancelled, and where each state lands on the Master Sheets, billing, CPL and downstream consumers, as coded at main 9955430d.
-tags: [lead-lifecycle, form-lead, call-lead, granot-lifecycle, sheet-sync]
+description: Current rules for RingCentral Call Lead creation, duplicate calls, Form Fill, automatic duplicate forms, bad reasons and Master Leads tab placement.
+tags: [lead-lifecycle, form-lead, call-lead, duplicate, duplicate-calls, duplicate-forms, form-fill, bad-lead, ringcentral, granot-lifecycle, sheet-sync]
 status: current
 stale_after: 2027-01-20
 resource: docs/knowledge/lead-lifecycle/
 verified_at: 9955430d
-reverified_at: 25aecf5e
+reverified_at: 95743490
 applies_to:
   - src/services/leads/**
   - src/services/domainCommands/**
@@ -35,9 +35,37 @@ sources:
 
 # Lead lifecycle
 
-The Owner directed on November 20 that all logic for how Form Leads, duplicate Forms, Call Leads, duplicate Calls, bad Calls and bad Forms are minted and move through their lifecycle be documented completely and per the most recent code. This pack is that Reference. Every rule cites `file:function` and a line range at `main` = `9955430d`.
+## Which record goes to which tab?
 
-Code wins over older Service docs. Where code and a locked Owner directive disagree, the pack records a finding for the Owner and does not soften the rule. The findings are listed in [COVERAGE.md](COVERAGE.md#owner-directive-findings).
+| Operator question | Processing rule |
+| --- | --- |
+| Can an operator create a Call Lead? | Current application paths mint Calls only from a qualified, finished RingCentral Detailed Call Log record. It needs an inbound voice call, a caller number, an effective mapped queue route and qualifying elapsed time. At exactly 120 seconds the vetter requires precise duration evidence. Admin/API manual creation is closed. Direct database access is outside these processing paths. Historical Best Relocation admissions still count for reporting. [Call minting and admission](call-leads.md) |
+| When does a repeat caller go to Duplicate Calls? | A distinct qualified call matches an earlier admitted Call whose stored duplicate flag is false or absent, with the same normalized caller phone and exact Source Granularity. The 90-day window includes its lower bound and excludes the current timestamp. Replaying the same physical call does not create a repeat. [90-day Call rule](duplicates-and-form-fill.md) |
+| A caller also submitted a form. Which record moves? | A non-duplicate Form with the same normalized phone under the same overarching Source Company qualifies the admitted **Call** as a Form Fill. Either arrival order works across feeds of that company, with no time limit. The Call goes to **Duplicate Calls** and is nonbillable. The Form follows its own rules. [Form Fill](duplicates-and-form-fill.md) |
+| What makes a form an automatic duplicate? | Intake compares an earlier non-duplicate Form in the same exact Source Granularity by normalized phone **or** normalized email, within the applicable April 30, 2026 cutoff cohort. There is no rolling 90-day Form window. See the detailed rule for creation paths, including Granot. [Form duplicate rule](duplicates-and-form-fill.md#form-duplicate-rule) |
+| Where does a marked bad lead go? | A Form marked **Duplicate Forms** goes only to **Duplicate Forms**. Every other bad reason writes **Forms** and **Bad Form Leads**, including hidden Forms. Column U, **Bad Lead**, shows the reason. A Call has no manual bad-reason field. Confirmed overnight missed Calls and trusted historical bad-call reviews can go to **Bad Call Leads**. A repeat, Form Fill or trusted duplicate-call review takes precedence and sends the Call to **Duplicate Calls**. [Bad-lead rules](bad-leads.md) |
+
+Automatic duplicate classification stores a Form's `duplicate` flag. Marking it with the `duplicate_form` bad reason changes its sheet placement without setting that flag. Insights uses the stored flag for duplicate pricing. A row on Duplicate Forms alone does not establish zero CPL.
+
+## Find the rule from the terminal
+
+Run these exact-tag OKF queries from the server repository root.
+
+```sh
+pnpm okf:query --type Reference --tag duplicate-calls
+pnpm okf:query --type Reference --tag duplicate-forms
+pnpm okf:query --type Reference --tag form-fill
+pnpm okf:query --type Reference --tag ringcentral
+pnpm okf:query --type Reference --tag bad-lead
+```
+
+When Corepack cannot fetch pnpm, the same search runs offline with `node scripts/okf-query.mjs --type Reference --tag duplicate-calls`. The following terminal searches find the executable rules and their tests.
+
+```sh
+rg -n 'classifyRingCentralCallLeadDuplicate|vetRingCentralCallLogRecord' src/services/ringcentral
+rg -n 'findDuplicateFormLeadMatch|hasFormFillForCallLead|getCallLeadReportingDecision' src/services/leads
+rg -n 'expectedFormTabs|formBadReasonCell' src/services/googleSheets
+```
 
 ## How to use the pack
 
@@ -53,7 +81,7 @@ Code wins over older Service docs. Where code and a locked Owner directive disag
 | What does this state mean to the Desk, Pool, Daily Operations, Insights, Numbers or the Job timeline? | [downstream-consumers.md](downstream-consumers.md) |
 | Is every entry point, command, field writer and routing reader covered? | [COVERAGE.md](COVERAGE.md) |
 
-Glossary words come from the workspace [`CONTEXT.md`](../../../../CONTEXT.md). The pack does not redefine them.
+The [shared glossary](../../operations/shared-glossary.md) preserves the November 17 vocabulary snapshot. Use this guide for current tab placement.
 
 ## Locked Owner directives this pack enforces
 
@@ -79,9 +107,11 @@ flowchart LR
     RC[RingCentral inbound queue<br/>>=120 s elapsed + caller phone] --> C((Call Lead))
     BRC[Best Relocation final import<br/>historical, Nov 3-4] --> C
   end
-  F -->|bad_lead or trusted bad_form review| BFL[Bad Form Leads]
-  F -->|duplicate, not bad| DF[Duplicate Forms]
-  F -->|neither| FO[Forms]
+  F -->|duplicate-form bad reason| DF[Duplicate Forms]
+  F -->|other bad reason| BFL[Bad Form Leads]
+  F -->|other bad reason| FO[Forms]
+  F -->|duplicate, not bad| DF
+  F -->|ordinary syncable form| FO
   F -->|no_sync, not dup, not bad| NS1[no Master Leads row]
   C -->|no admission or created_on_unmatched| EX[excluded: no row planned]
   C -->|duplicate or form_fill or trusted duplicate review| DC[Duplicate Calls]
@@ -98,16 +128,17 @@ Granot updates (job, priority, receiver, move date) change fields on a Lead in a
 
 ## Reporting precedence summary
 
-Source: `src/services/leads/callLeadReportingDisposition.ts:getCallLeadReportingDecision` L18–L39, `src/services/googleSheets/expectedSheetTabs.ts:planExpectedSheetTabs` L142–L204, `src/services/googleSheets/leadReportingTargets.ts:hasFormBadProjection` L25–L27, `src/services/sheetSync/noSyncLead.ts:noSyncAppliesToNormalTabs` L13–L34, all @ `9955430d`.
+The [Form destination selector](../../../src/services/googleSheets/leadReportingTargets.ts), [Call reporting decision](../../../src/services/leads/callLeadReportingDisposition.ts) and [No-Sync predicate](../../../src/services/sheetSync/noSyncLead.ts) govern delivery at `95743490`.
 
-**Form Leads** (first match wins):
+**Form Leads** (first match wins)
 
-| # | Condition | Tab | Priced in Insights (live CPL) |
-|---|---|---|---|
-| 1 | `bad_lead` set, or trusted `external_sheet_review.kind = bad_form` | Bad Form Leads (exclusive, even when duplicate or booked) | yes when not duplicate (open Owner question) |
-| 2 | `duplicate: true` | Duplicate Forms | no ($0, status `duplicate`) |
-| 3 | `no_sync: true` | none (rows deleted from every Form tab) | yes |
-| 4 | otherwise | Forms | yes |
+| Condition | Expected tab on delivery | Insights pricing |
+| --- | --- | --- |
+| Effective bad reason is Duplicate Forms, including a trusted historical Duplicate or Duplicate Form note | Duplicate Forms only | Uses the canonical duplicate flag |
+| Any other canonical bad reason or trusted bad-form review | Forms and Bad Form Leads | Uses the canonical duplicate flag |
+| Ordinary duplicate | Duplicate Forms | Zero |
+| Ordinary hidden Form | No Form tab | Uses the normal live rate |
+| Ordinary syncable Form | Forms | Uses the normal live rate |
 
 There is no Form `excluded` disposition in code. The stamped `cpl` on a Form is the full rate even when it is a duplicate; readers apply the $0. Detail: [reporting-and-sheets.md](reporting-and-sheets.md#billable-value-and-the-cpl-used).
 
@@ -120,11 +151,23 @@ There is no Form `excluded` disposition in code. The stamped `cpl` on a Form is 
 | 3 | Trusted `bad_call` review, or confirmed final caller-side Missed result arriving in [01:00, 07:00) America/New_York (`overnight_missed_call`) | `bad_call_leads`: Bad Call Leads | no |
 | 4 | otherwise | `calls`: Calls | yes |
 
-**No-Sync on Calls.** `no_sync` never changes the disposition or billing. The Sheet planner checks it first: when `no_sync: true`, the Call is not `duplicate: true`, and the disposition is not `duplicate_calls` or `bad_call_leads`, it deletes the Call's rows from all three Call tabs and upserts nothing (`sheetSync/noSyncLead.ts:noSyncAppliesToNormalTabs` L28–L33, `jobPlanner.ts` L141–L171). That includes an excluded Call without `duplicate: true`, whose rows are otherwise left alone. An excluded Call with `duplicate: true` keeps its rows even with `no_sync`. No production Call has `no_sync: true` today. See [reporting-and-sheets.md](reporting-and-sheets.md#no-sync).
+**No-Sync on Calls.** `no_sync` never changes the disposition or billing. The Sheet planner checks it first: when `no_sync: true`, the Call is not `duplicate: true`, and the disposition is not `duplicate_calls` or `bad_call_leads`, it deletes the Call's rows from all three Call tabs and upserts nothing (`sheetSync/noSyncLead.ts:noSyncAppliesToNormalTabs` L28–L33, `jobPlanner.ts` L141–L171). That includes an excluded Call without `duplicate: true`, whose rows are otherwise left alone. An excluded Call with `duplicate: true` keeps its rows even with `no_sync`. The November 20 snapshot contained no Call with `no_sync: true`. See [reporting-and-sheets.md](reporting-and-sheets.md#no-sync).
 
-Duplicate takes precedence over bad for Calls, and the bad reason codes are kept. Bad takes precedence over duplicate for Forms. Admission is decided by `src/services/leads/callLeadAdmission.ts:hasReportingEligibleCall` L52–L62: saved RingCentral qualification, the closed Best Relocation historical inventory, or the trusted final-import admission.
+A duplicate Call retains its bad reason codes. On Forms, an effective bad reason takes precedence over the stored duplicate flag for sheet placement. Admission is decided by `src/services/leads/callLeadAdmission.ts:hasReportingEligibleCall` L52–L62: saved RingCentral qualification, the closed Best Relocation historical inventory, or the trusted final-import admission.
 
 Booked Leads always plan Booked Deals; Cancelled Leads always plan Cancelled Deals (`planExpectedSheetTabs` L178–L203).
+
+## December 7 backfill
+
+On December 7, 2026 the operator checked 1,089 historical Bad Form Leads by Mongo ID and reason in Master Leads. Duplicate-reason moves covered every date. For all other bad reasons, the copy to Forms covered sheet timestamps from November 1 through December 7, inclusive.
+
+| Historical rows | Verified placement |
+| ---: | --- |
+| 125 | Duplicate Forms only. Historical `Duplicate` and `Duplicate Form` labels now display as `Duplicate Forms` in column U. |
+| 56 | Forms and Bad Form Leads, with the original reason on both. |
+| 908 | Older non-duplicate-reason rows remained only on Bad Form Leads at the end of the backfill. |
+
+The date limit applied to this one-time copy. A subsequent normal delivery uses the current routing table at any lead date. A placement audit can therefore report a missing Forms copy for an older historical row. The December 7 backfill authorized only the population above.
 
 ## Production snapshot, November 20
 
@@ -139,4 +182,4 @@ Read-only, 13:50–13:51 New York, after the session's Owner-approved Form-tab f
 
 ## Track A
 
-Track A (PR #243, merged as `15987e9c`) restored the scheduled Granot sibling catch-up and Record Link establishment for already-current Leads, with bounded follow-ups. PR #245 made Forms and Duplicate Forms exclusive on re-delivery and added a row-identity recheck before every positional Sheet update. Both are deployed at `main` = `25aecf5e`. The affected sections of [granot-effects.md](granot-effects.md), [duplicates-and-form-fill.md](duplicates-and-form-fill.md), [reporting-and-sheets.md](reporting-and-sheets.md), [form-leads.md](form-leads.md) and [bad-leads.md](bad-leads.md) were re-verified and re-cited at `25aecf5e`; every other rule cites `9955430d`, whose code for it is unchanged.
+Track A (PR #243, merged as `15987e9c`) restored the scheduled Granot sibling catch-up and Record Link establishment for already-current Leads, with bounded follow-ups. PR #245 made Forms and Duplicate Forms exclusive on re-delivery and added a row-identity recheck before every positional Sheet update. The November 20 verification used `25aecf5e`. The affected sections of [granot-effects.md](granot-effects.md), [duplicates-and-form-fill.md](duplicates-and-form-fill.md), [reporting-and-sheets.md](reporting-and-sheets.md), [form-leads.md](form-leads.md) and [bad-leads.md](bad-leads.md) were re-verified and re-cited at `25aecf5e`. See the current routing summary above for the December 7 revision.

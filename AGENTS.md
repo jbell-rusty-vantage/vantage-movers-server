@@ -9,6 +9,7 @@ Start with a task and a verified target:
 - **[Local/Cloud setup](CLOUD_AGENTS.md)** — clean checkout, safe local API launch and real replica tests. No private `.env` is required. Use `pnpm dev` and verify `pnpm dev:identity` before any scoped local write.
 - **[Granot operator runbook](docs/operations/granot.md)** — trace one sealed action on a verified local replica.
 - **[Sheet Sync runbook](docs/operations/sheet-sync.md)** — the first supported service CLI slice. Help works offline: `pnpm vantage -- help`. Diagnostics never authorize repair or production access.
+- **[Lead processing and Master Leads placement](docs/knowledge/lead-lifecycle/README.md)** — current rules for duplicate calls, Form Fill, RingCentral minting, bad reasons and duplicate forms. The November vocabulary snapshot predates the December 7 routing change.
 - **[Shared vocabulary snapshot](docs/operations/shared-glossary.md)** — exact canonical workspace glossary for standalone clones; [provenance](docs/operations/shared-glossary.provenance.json). Internal relative links retain workspace semantics; use the task guide for executable navigation.
 
 For deeper domain guidance:

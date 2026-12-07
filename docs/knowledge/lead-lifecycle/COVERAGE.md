@@ -25,6 +25,8 @@ sources:
 
 # Lead lifecycle coverage
 
+This November 2026 audit preserves the code, test names and physical sheet placements observed at the revisions below. For current Form routing and the dated backfill population, see the [lead lifecycle guide](README.md#december-7-backfill). The historical exclusive Bad Form Leads assertions in Appendix E were superseded in December.
+
 This page proves the pack is complete at `main` = `9955430d`, with the sections changed by Track A (PR #243, `15987e9c`) and PR #245 re-verified at `main` = `25aecf5e`. The brief's rule is that Track B is complete only when all four inventories have zero unclassified rows. They do.
 
 ## Status

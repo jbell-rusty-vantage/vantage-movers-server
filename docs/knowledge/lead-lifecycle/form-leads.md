@@ -2,12 +2,12 @@
 okf_version: "0.2"
 type: Reference
 title: Form Lead minting and lifecycle
-description: Every path that mints, prices, routes, updates or deletes a Form Lead, with the Form duplicate and Bad Lead entry points, at main 9955430d.
+description: Form Lead intake, corrections, duplicate classification, reason-based Sheet destinations and pricing.
 tags: [lead-lifecycle, form-lead, sheet-sync, cpl]
 status: current
 stale_after: 2027-01-20
 resource: docs/knowledge/lead-lifecycle/
-verified_at: 9955430d
+verified_at: 95743490
 applies_to:
   - src/services/leads/formLead.service.ts
   - src/services/leads/duplicateLead.service.ts
@@ -44,7 +44,7 @@ sources:
 
 # Form Lead minting and lifecycle
 
-This page covers how a [Form Lead](../../../../CONTEXT.md) is minted, normalized, attributed, priced, routed to a Master Leads tab, corrected and deleted. Every rule cites code at `main` `9955430d`. The pack index is [README.md](README.md). The duplicate rule is in [duplicates-and-form-fill.md](duplicates-and-form-fill.md#form-duplicate-rule). Bad Forms are in [bad-leads.md](bad-leads.md#bad-form-leads). What Granot does to a Form after minting is in [granot-effects.md](granot-effects.md). The full tab and billing table is in [reporting-and-sheets.md](reporting-and-sheets.md).
+This page covers how a [Form Lead](../../../../CONTEXT.md) is minted, normalized, attributed, priced, routed to Master Leads tabs, corrected and deleted. The intake walkthrough and production traces cite their November baseline. Form routing and correction rules below were checked at `95743490`. The pack index is [README.md](README.md). The duplicate rule is in [duplicates-and-form-fill.md](duplicates-and-form-fill.md#form-duplicate-rule). Bad Forms are in [bad-leads.md](bad-leads.md#bad-form-leads). What Granot does to a Form after minting is in [granot-effects.md](granot-effects.md). The full tab and billing table is in [reporting-and-sheets.md](reporting-and-sheets.md).
 
 Paths below are relative to the server repository root. "NY" means America/New_York.
 
@@ -189,7 +189,7 @@ The Owner-return final reconciliation (`FINAL-RECONCILIATION-2026-11-03.md`) cre
 | Checker review at create | same function | The row's `Bad Lead Checker` cell went through `classifyExternalReview`: a value longer than two trimmed characters became `external_sheet_review` (`kind: "bad_form"`, `reason_code: "external_bad_form"`) written on insert. |
 | Fields | `formLead.service.ts` (old) | `ingestion_origin: "best_relocation_sheet"`, `outreach_automation_suppressed: true`, `local` from the tab ("Local Forms" → `local`), normal duplicate classification and CPL. |
 
-Today `deriveFormLeadIngestionOrigin` still maps `external_sheet_ingestion` to `best_relocation_sheet`, and the Form ingestion code still has three `best_relocation_sheet` branches (`formLead.service.ts` L172 in `beginFormLeadIngestion`, L342 in `prepareTheQuoteForIngestion`, L440 in `writeTheFormLead`). They are unreachable: the executor throws `"External sheet ingestion is permanently retired"` for any new command with that origin (`src/services/domainCommands/idempotency.ts` L86–L88); only replay of a stored result is allowed. Production: 272 `best_relocation_sheet` Forms; 270 of them carry a trusted `bad_form` review (212 non-duplicate, 58 duplicate) and route to Bad Form Leads ([bad-leads.md](bad-leads.md#bad-form-leads)).
+Today `deriveFormLeadIngestionOrigin` still maps `external_sheet_ingestion` to `best_relocation_sheet`, and the Form ingestion code still has three `best_relocation_sheet` branches (`formLead.service.ts` L172 in `beginFormLeadIngestion`, L342 in `prepareTheQuoteForIngestion`, L440 in `writeTheFormLead`). They are unreachable: the executor throws `"External sheet ingestion is permanently retired"` for any new command with that origin (`src/services/domainCommands/idempotency.ts` L86–L88); only replay of a stored result is allowed. Of the 272 `best_relocation_sheet` Forms in the November 20 sample, 270 carried a trusted `bad_form` review (212 non-duplicate, 58 duplicate). The November rule routed all 270 exclusively to Bad Form Leads. On a current delivery their effective reasons determine the destination ([bad-leads.md](bad-leads.md#bad-form-leads)).
 
 ## CPL at creation
 
@@ -209,16 +209,17 @@ The planner reloads the Lead and computes membership from current Mongo state (`
 | Lead state | Upsert | Stale rows deleted | Source |
 |---|---|---|---|
 | `no_sync: true`, not duplicate, not bad | none | every Form destination, including the transitional titles "Duplicates" and "Bad Leads" | `noSyncLead.ts:noSyncAppliesToNormalTabs` L13–L34, `jobPlanner.ts` L141–L166 |
-| Bad (`bad_lead` set, or trusted `external_sheet_review.kind === "bad_form"`) | Bad Form Leads | Forms and Duplicate Forms (old and new titles) | `hasFormBadProjection` L25–L27, `formLeadTargets` L32–L39, `staleFormTargetKeys` L48–L53 @ `25aecf5e` |
-| Not bad, `duplicate: true` | Duplicate Forms | Forms, Bad Form Leads (the Forms delete is new in `25aecf5e`) | same |
-| Not bad, not duplicate | Forms | Duplicate Forms (old and new titles), Bad Form Leads (the Duplicate Forms delete is new in `25aecf5e`) | same |
+| Effective reason is `duplicate_form` or a trusted duplicate-form alias | Duplicate Forms | Forms and Bad Form Leads, including the former Bad Leads title | `expectedFormTabs`, `staleFormTargetKeys`, `isDuplicateFormReason` @ `95743490` |
+| Any other effective bad reason | Forms **and** Bad Form Leads | Duplicate Forms and its former Duplicates title | same |
+| Not bad, `duplicate: true` | Duplicate Forms | Forms and Bad Form Leads (including the former Bad Leads title) | same |
+| Ordinary, visible and not duplicate | Forms | Duplicate Forms and Bad Form Leads, including their former titles | same |
 
 - **Deletes wait for upserts.** `batchWriter.ts:writeBatchedTargets` (L58–L79) runs every upsert first and defers a document's deletes while any of its upserts is not `synced` (`destination_upsert_pending`).
-- **Forms and Duplicate Forms are exclusive (since PR #245, `25aecf5e`).** When `duplicate` flips, the next delivery removes the opposite primary row after the destination upsert succeeds (`staleFormTargetKeys` L48–L53 @ `25aecf5e`; tests "Form that became a Duplicate upserts Duplicate Forms and removes its Forms row without metadata" and "Form that stopped being a Duplicate upserts Forms and removes old and new Duplicate Forms titles" in `jobPlanner.test.ts`). Before `25aecf5e` the old row stayed.
+- **Forms and Duplicate Forms are exclusive (since PR #245, `25aecf5e`).** For visible Forms without a bad reason, when `duplicate` flips, the next delivery removes the opposite primary row after the destination upsert succeeds (`staleFormTargetKeys` L48–L53 @ `25aecf5e`; tests "Form that became a Duplicate upserts Duplicate Forms and removes its Forms row without metadata" and "Form that stopped being a Duplicate upserts Forms and removes old and new Duplicate Forms titles" in `jobPlanner.test.ts`). Before `25aecf5e` the old row stayed.
 - **Stale targets come from two sources.** `getDeleteTargets` (`googleSheets/targets.ts` L51–L81) deletes from the fallback target list and from every recorded `sheet_sync[]` entry whose target key is stale. So a missing `sheet_sync` entry does not block cleanup.
 - **Deletion.** `delete_source_lead` tombstone. `planTombstone` (`jobPlanner.ts` L277–L337) deletes the Mongo ID from every Form tab, old and new titles.
 
-Precedence: `no_sync` loses to bad and duplicate (they still project); bad beats duplicate. The complete table, with Calls, is in [reporting-and-sheets.md](reporting-and-sheets.md).
+Use the canonical `bad_lead` first, otherwise the raw note of a trusted `bad_form` review. The selected reason overrides both `duplicate` and `no_sync` for Sheet delivery. Without a reason, `duplicate: true` still projects despite `no_sync`. The [Bad Leads guide](bad-leads.md#where-a-marked-form-appears) covers column U and the [reporting guide](reporting-and-sheets.md) covers Calls and billing.
 
 ## `updateSourceOwnedLead` (Form side)
 
@@ -234,7 +235,7 @@ Route `PATCH /api/v1/form-leads/:id` (`v1.routes.ts` L537, `handleUpdateFormLead
 | Source | `reassignTheSourceIfAttributionChanged` L800–L817 | Re-resolves when a source, site, ZIP or state field is in the patch, or the Form has no `lead_source_company`. |
 | CPL | L819–L838 | As [above](#cpl-at-creation). |
 | Receiver | `assignTheReceiverAgent` L840–L859 | Registry agent lookup; `receiver_agent_source` defaults `manual`; missing agent → 404. |
-| No re-classification | — | Changing phone, email, granularity or timestamp **does not** re-run the duplicate rule. `duplicate` changes only when the patch sends it. |
+| No re-classification | — | Changing phone, email, granularity or timestamp **does not** re-run the duplicate rule. `duplicate` changes only when the patch sends it. Marking an eligible Form with `bad_lead: "duplicate_form"` sets the reason and routes it to Duplicate Forms while preserving its boolean and ordinary CPL. |
 | Persist | `persistTheCorrectionAndRefreshTheBookingChain` L672–L685 | Save, then `refreshAttachedBookingFromLead` (`bookings/bookingMirror.service.ts`) returns a `source_lead` / `form_lead.update` job, or a booking-chain job when the Form is Booked; the intent is persisted in the transaction. |
 | EntityChange | `existingWrites.ts` L216–L236 | Changed `FORM_LEAD_CHANGE_PATHS` only; no change → no EntityChange, no Sheet job, no wake. |
 | Form Fill rescan | `entityChange.ts` L418–L421 | A change to `phone_number`, `source_company`, `lead_source_company`, `source_granularity_id` or `duplicate` schedules `form_fill_work` for the Form. |
