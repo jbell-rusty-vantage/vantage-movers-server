@@ -22,6 +22,16 @@ generated:
 
 # MongoDB backup — operator playbook
 
+> **Status 2026-12-11: retired and paused.** The Owner retired full-database backups to GCS in favor of MongoDB Atlas's own backups. The schedule had kept firing: the job last succeeded 2026-11-19, and every run from 2026-11-20 failed in under a second with `mongodump failed with exit 1: no output`. **Cause:** Atlas rejects the job's database user `jbell_db_user` with `AuthenticationFailed`. Secret `vantage-production-mongo-uri` version 1 dates from 2026-09-01 and was never updated after that user changed in Atlas. (The 2026-11-10 to 11-18 failures were a separate out-of-memory problem: [BACKUP-OOM-DIAGNOSIS](../capacity-review-2026-11-16/BACKUP-OOM-DIAGNOSIS-2026-11-17.md).) **Action:** Cloud Scheduler `vantage-mongodb-backup-daily` is paused. The job, bucket, secret and alert policies are unchanged, and no `daily/` archives remain, because the 8-day lifecycle expired them. To resume, put a working URI in a new secret version, point the job at it, then run `gcloud scheduler jobs resume vantage-mongodb-backup-daily --location=us-east1`. To finish retiring, delete the scheduler, the job and the two `vantage-mongodb-backup …` alert policies.
+
+
+> **Status 2026-12-11 (later): retired and deleted.** Atlas Cloud Backup replaces this job. `vantagecluster` is M10 with backup enabled and hourly + daily snapshots. **Restore proof:** the 2026-12-11 20:52 UTC daily snapshot (`6b1c61dc9fbe7a301b4a4f76`) was downloaded with `atlas backups restores start download` and booted as a standalone `mongo:8.0` in Docker. Results against live `vantagemovers`:
+> - 119/119 collections present, all with identical index sets.
+> - 2,204,658 documents in the snapshot vs 2,206,328 live. The difference is writes made after the snapshot.
+> - 290/299 of the newest snapshot documents are still live. The 9 others were deleted afterwards on purpose: Granot end-of-life retirement, a used webhook receipt, and TTL rate-limit and quota buckets.
+>
+> **Deleted:** the Cloud Scheduler job, the Cloud Run job, the 2 Cloud Monitoring alert policies and their email channel. The bucket `gs://vantage-mongodb-backups-496816` stays, because it holds document-retirement archives (`history/`, `service-retirement/`). To restore, use Atlas: Backup → Restore or Download, or `atlas backups restores start`. Never restore into production.
+
 Invariants live in [`docs/knowledge/services/mongodb-backup.md`](../knowledge/services/mongodb-backup.md). First-deploy evidence lives in [`deployment-record.md`](./deployment-record.md). The implementation plan is historical: [`cloud-run-job-implementation-plan.md`](./cloud-run-job-implementation-plan.md).
 
 **Storage is Google Cloud Storage** in project `vantage-sheets-496816`. Prefix `gs://`. This is not an AWS S3 bucket and does not use a personal AWS account.
