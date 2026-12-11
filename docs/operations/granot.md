@@ -1,5 +1,7 @@
 # Trace one Granot automation action
 
+Use the [Granot ingress code map](granot-ingress-code-map.md) to locate the scheduled entry points, Lead updates, webhook receipt processing and recovery.
+
 Use this local read when you have the run ID and the exact action ID from an authorized operator. Start at the repository root with Node and dependencies installed with `pnpm install --frozen-lockfile`. Discovery works before Mongo is running.
 
 ```powershell

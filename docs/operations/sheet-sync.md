@@ -1,5 +1,7 @@
 # Operate Sheet Sync
 
+Use the [Sheet Sync code map](sheet-sync-code-map.md) to trace a domain write through the outbox, triggers, row planning and Google delivery.
+
 This local CLI slice inspects Mongo evidence and runs the existing recovery proofs without loading the application or provider credentials. Its one production path is the read-only placement check, `sheet-sync reconcile --production-read` ([below](#check-placement-in-both-directions-reconcile)). Every other production inspection, and every repair, is unsupported. Agents start from the Sheet Sync agent profile. It has the same content for Claude Code ([`.claude/agents/sheet-sync.md`](../../.claude/agents/sheet-sync.md)) and Codex ([`.codex/agents/sheet-sync.toml`](../../.codex/agents/sheet-sync.toml)), and a test in `ops/vantage/cli.test.ts` keeps the two identical. The canonical [Sheet Sync service](../knowledge/services/sheet-sync.md) owns scheduling, identity, leases and recovery behavior; this runbook does not change those rules.
 
 ## Start and discover

@@ -8,6 +8,8 @@ description: Type-grouped entrypoint for agent-readable concepts.
 
 Everyday work: [operate the server](operations/README.md) and [safe local agent setup](../CLOUD_AGENTS.md). Start with the task runbook; use this catalog when a deeper invariant or implementation reference is needed.
 
+Use the [workflow implementation map](operations/implementation-map.md) to go directly from a workflow to its HTTP routes, cron and queue triggers, service functions and local verification.
+
 For duplicate calls, Form Fill, RingCentral-only minting, duplicate forms and bad-lead placement, start with the [lead processing and routing guide](knowledge/lead-lifecycle/README.md). Its [December 7 backfill](knowledge/lead-lifecycle/README.md#december-7-backfill) records the scoped historical exception. The [November coverage audit](knowledge/lead-lifecycle/COVERAGE.md) retains its original evidence.
 
 Optimization program: [service sequence and progress ledger](operations/SERVICE-OPTIMIZATION-ROADMAP.md), with the [current next-session prompt](operations/NEXT-SESSION.md). The November 17–19 service storage releases are complete. The next phase is collection-wide index and read optimization, which starts from the [November 19 baseline](operations/INDEX-READ-BASELINE-2026-11-19.md). Each Service doc lists its collections, declared indexes and query shapes under "Storage, indexes and read paths".

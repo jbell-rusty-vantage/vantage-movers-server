@@ -1,5 +1,7 @@
 # Server optimization: sequence and progress
 
+The [workflow implementation map](implementation-map.md) links current service code across Lead intake through Booking, Granot, document retirement with GCS, and Master Sheets.
+
 **December 7 lead reporting.** The [lifecycle guide](../knowledge/lead-lifecycle/README.md) records the active routing rules and distinguishes them from the date-limited historical copy to Forms.
 
 **December 6 queue incident.** Duplicate queue claims are acknowledged by the queue SDK. Scheduled Estimates gets one fresh read after a missing session, unverified form or missing report table. [Collector behavior](../knowledge/services/granot-http-collector.md)
