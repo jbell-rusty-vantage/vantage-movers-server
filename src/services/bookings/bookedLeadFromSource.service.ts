@@ -27,6 +27,8 @@ import { requireBestRelocationImportSource } from "./bestRelocationImportGuard";
 import { createLeadlessBookingInTransaction } from "./leadlessBooking.service";
 import { finalizeSheetSync } from "../sheetSync";
 import { assertLeadBookableForNewBooking, NewBookingRefusedError } from "./newBookingGuard";
+import { normalizeJobNo } from "./bookingIdentity";
+import { V1ServiceError } from "../v1ServiceError";
 import {
   evaluateOwnerCallLeadMatch,
   isBestRelocationFromSource,
@@ -137,6 +139,9 @@ export async function createBookedLeadFromSourceInTransaction(
       session: tx.session,
     });
   }
+  const jobNoOverrideReason = input.require_unbooked_lead
+    ? requiredJobNoOverrideReason(lead.job_no, jobNo, input.job_no_override_reason)
+    : undefined;
   const overrideSource = input.source_company?.trim();
   const overrideResolution = overrideSource
     ? await resolveLeadSourceAssignment({
@@ -204,6 +209,7 @@ export async function createBookedLeadFromSourceInTransaction(
       customer_name: input.customer_name,
       customer_phone: input.customer_phone,
       refuse_existing_booking: input.require_unbooked_lead === true,
+      ...(jobNoOverrideReason ? { job_no_override_reason: jobNoOverrideReason } : {}),
       allow_inactive_agents: isBestRelocationImport,
       set_primary_agent_as_receiver: isBestRelocationImport,
       receiver_agent_source_value: isBestRelocationImport
@@ -235,6 +241,7 @@ export async function createBookedLeadFromSourceInTransaction(
                 : 0,
             fields: [
               { path: "job_no", after: jobNo },
+              ...(jobNoOverrideReason ? [{ path: "job_no_override_reason", after: jobNoOverrideReason }] : []),
               { path: "lead_ref", after: lead._id.toString() },
               { path: "lead_model", after: leadModel },
             ],
@@ -503,4 +510,27 @@ async function refuseUnbookableCallLead(
     throw new NewBookingRefusedError(reason, null);
   }
   await assertLeadBookableForNewBooking({ lead: { _id: "pending" }, jobNo: plan.jobNo, session });
+}
+
+/**
+ * Book lead (Owner, 2026-12-17): a job number different from the linked lead's needs a stored reason. Returns the
+ * trimmed reason when the numbers differ (both present), undefined when they match or either is missing, and throws
+ * 400 when they differ without one. The schema already bounds it to 10–500 trimmed characters.
+ */
+export function requiredJobNoOverrideReason(
+  leadJobNo: unknown,
+  bookingJobNo: string | undefined,
+  reason: string | undefined,
+): string | undefined {
+  const lead = normalizeJobNo(typeof leadJobNo === "string" ? leadJobNo : null);
+  const booking = normalizeJobNo(bookingJobNo ?? null);
+  if (!lead || !booking || lead === booking) return undefined;
+  const trimmed = reason?.trim();
+  if (!trimmed) {
+    throw new V1ServiceError(
+      "job_no_override_reason (10-500 characters) is required when the job number differs from the lead's",
+      400,
+    );
+  }
+  return trimmed;
 }

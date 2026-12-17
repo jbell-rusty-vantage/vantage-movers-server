@@ -93,6 +93,8 @@ type CreateBookedLeadServiceInput = Omit<CreateBookedLeadInput, "job_no"> & {
   booking_origin?: "employee_booking" | "owner_booking";
   /** Book lead (`require_unbooked_lead`): refuse instead of upserting an existing booking for this lead. */
   refuse_existing_booking?: boolean;
+  /** Book lead: why the job number differs from the linked lead's (stored on the booking). */
+  job_no_override_reason?: string;
 };
 
 /**

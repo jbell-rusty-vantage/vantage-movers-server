@@ -90,6 +90,11 @@ const bookedLeadFromSourceSharedFields = {
    * cancelled or a duplicate, or another booking holds the job number. Omitted: historical upsert.
    */
   require_unbooked_lead: z.literal(true).optional(),
+  /**
+   * With `require_unbooked_lead`: why the booking's job number differs from the linked lead's. Required then
+   * (10–500 trimmed characters), stored on the booking and in its change history. Ignored when they match.
+   */
+  job_no_override_reason: z.string().trim().min(10).max(500).optional(),
 };
 
 export const createBookedLeadFromSourceSchema = z.discriminatedUnion("lead_type", [

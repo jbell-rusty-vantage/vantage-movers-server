@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { BookedLead } from "../../models/BookedLead";
 import { replayedFromSourceBooking } from "../domainCommands/existingWrites";
+import { requiredJobNoOverrideReason } from "./bookedLeadFromSource.service";
 import {
   assertLeadBookableForNewBooking,
   isBookingJobNumberDuplicateKey,
@@ -89,4 +90,22 @@ test("a replayed Book lead returns the booking it created, with its reconciliati
   assert.deepEqual([linked?.replayed, linked?.total_binder_amount, linked?.warnings, "reconciliation_case_id" in (linked ?? {})], [true, 1850, ["w"], false]);
   assert.equal((await replay("64c0f47e4d8b0e5555555555"))?.reconciliation_case_id, "64c0f47e4d8b0e5555555555");
   assert.equal(await replayedFromSourceBooking({ entity_refs: [], warnings: [] }), undefined);
+});
+
+test("Book lead: a job number different from the lead's needs a stored reason (Owner, 2026-12-17)", () => {
+  const reason = "Granot merged the customer's two quotes";
+  const cases: Array<[string, unknown, string | undefined, string | undefined, string | null]> = [
+    ["same job, spacing and case", "p5562401", " P5562401 ", undefined, null],
+    ["same job, reason dropped", "5562401", "5562401", reason, null],
+    ["lead has no job", undefined, "5562401", undefined, null],
+    ["different job with reason", "5562401", "5562499", `  ${reason}  `, reason],
+    ["different job, no reason", "5562401", "5562499", undefined, "error"],
+  ];
+  for (const [name, leadJob, bookingJob, given, expected] of cases) {
+    if (expected === "error") {
+      assert.throws(() => requiredJobNoOverrideReason(leadJob, bookingJob, given), /job_no_override_reason/, name);
+    } else {
+      assert.equal(requiredJobNoOverrideReason(leadJob, bookingJob, given) ?? null, expected, name);
+    }
+  }
 });

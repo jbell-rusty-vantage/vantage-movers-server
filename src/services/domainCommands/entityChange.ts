@@ -223,6 +223,7 @@ export const RECORD_LINK_CHANGE_PATHS = [
 export const BOOKED_LEAD_CHANGE_PATHS = [
   "job_no",
   "normalized_job_no",
+  "job_no_override_reason",
   "book_date",
   "deposit_amount",
   "total_binder_amount",
