@@ -1,4 +1,5 @@
 import type { ClientSession, Types } from "mongoose";
+import { NewBookingRefusedError } from "./newBookingGuard";
 import {
   getCallLeadSourceCompanyLabel,
   getFormLeadSourceCompanyLabel,
@@ -90,6 +91,8 @@ type CreateBookedLeadServiceInput = Omit<CreateBookedLeadInput, "job_no"> & {
   receiver_agent_source_value?: string;
   ingestion_source?: typeof BEST_RELOCATION_INGESTION_SOURCE;
   booking_origin?: "employee_booking" | "owner_booking";
+  /** Book lead (`require_unbooked_lead`): refuse instead of upserting an existing booking for this lead. */
+  refuse_existing_booking?: boolean;
 };
 
 /**
@@ -179,6 +182,7 @@ export async function createBookedLead(input: CreateBookedLeadServiceInput) {
     set_primary_agent_as_receiver: _setPrimaryAgentAsReceiver,
     receiver_agent_source_value: _receiverAgentSourceValue,
     ingestion_source: _ingestionSource,
+    refuse_existing_booking: _refuseExistingBooking,
     ...bookingInput
   } = input;
   const canonicalBookingInput = { ...bookingInput, merchant };
@@ -229,6 +233,7 @@ export async function createBookedLeadInTransaction(
     set_primary_agent_as_receiver: _setPrimaryAgentAsReceiver,
     receiver_agent_source_value: _receiverAgentSourceValue,
     ingestion_source: _ingestionSource,
+    refuse_existing_booking: _refuseExistingBooking,
     ...bookingInput
   } = input;
   const canonicalBookingInput = { ...bookingInput, merchant };
@@ -310,7 +315,11 @@ export async function persistBookedLeadCreateInTransaction(
     }).session(session ?? null);
 
     if (existingBooking) {
-      if (input.submission_id && existingBooking.submission_id === input.submission_id) {
+      const sameSubmission = Boolean(input.submission_id && existingBooking.submission_id === input.submission_id);
+      if (input.refuse_existing_booking && !sameSubmission) {
+        throw new NewBookingRefusedError("lead_already_booked", existingBooking._id.toString());
+      }
+      if (sameSubmission) {
         return {
           kind: "duplicate" as const,
           bookingId: existingBooking._id,

@@ -37,7 +37,7 @@ test("Book lead commit rechecks: booked, cancelled, duplicate and taken job numb
     ["open lead, free job", lead({}), { jobHolder: null }, null, null],
     ["already booked", lead({ booked: BOOKING }), {}, "lead_already_booked", BOOKING],
     ["booked by this submission (retry)", lead({ booked: BOOKING }), { sameSubmission: true }, null, null],
-    ["cancelled", lead({ cancelled: "64c0f47e4d8b0e7777777777" }), {}, "lead_cancelled", null],
+    ["cancelled (keeps booked)", lead({ booked: BOOKING, cancelled: "64c0f47e4d8b0e7777777777" }), {}, "lead_cancelled", BOOKING],
     ["duplicate", lead({ duplicate: true }), {}, "duplicate_lead", null],
     ["job held by another booking", lead({}), { jobHolder: OTHER }, "job_number_taken", OTHER],
   ];
@@ -63,8 +63,9 @@ test("Book lead commit rechecks: booked, cancelled, duplicate and taken job numb
 
 test("a duplicate job number from any booking create maps to a conflict, other duplicate keys do not", () => {
   const cases: Array<[unknown, boolean]> = [
-    [{ code: 11000, keyPattern: { normalized_job_no: 1 } }, true],
-    [{ code: 11000, message: "E11000 duplicate key error index: booked_lead_normalized_job_no_unique dup key: { normalized_job_no: \"P1\" }" }, true],
+    [{ code: 11000, keyPattern: { normalized_job_no: 1 }, message: "E11000 duplicate key error collection: x.bookedleads index: booked_lead_normalized_job_no_unique dup key: { normalized_job_no: \"P1\" }" }, true],
+    [{ code: 11000, message: "E11000 duplicate key error collection: x.bookedleads index: normalized_job_no_1 dup key: { normalized_job_no: \"P1\" }" }, true],
+    [{ code: 11000, keyPattern: { provider: 1, normalized_job_no: 1 }, message: "index: granot_record_link_active_job_unique dup key" }, false],
     [{ code: 11000, keyPattern: { idempotency_key: 1 } }, false],
     [{ code: 112 }, false],
     [null, false],
@@ -83,10 +84,7 @@ test("a replayed Book lead returns the booking it created, with its reconciliati
     );
   const linked = await replay(null);
   assert.equal(String(linked?.booking._id), BOOKING);
-  assert.deepEqual(
-    { ...linked, booking: undefined },
-    { booking: undefined, message: "Booking already filed; existing booking returned.", warnings: ["w"], total_binder_amount: 1850, replayed: true },
-  );
+  assert.deepEqual([linked?.replayed, linked?.total_binder_amount, linked?.warnings, "reconciliation_case_id" in (linked ?? {})], [true, 1850, ["w"], false]);
   assert.equal((await replay("64c0f47e4d8b0e5555555555"))?.reconciliation_case_id, "64c0f47e4d8b0e5555555555");
   assert.equal(await replayedFromSourceBooking({ entity_refs: [], warnings: [] }), undefined);
 });

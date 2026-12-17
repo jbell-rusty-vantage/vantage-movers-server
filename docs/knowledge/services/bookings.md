@@ -250,17 +250,17 @@ Helper: `src/services/domainCommands/leadChangeEmission.ts` (before/after diff o
 
 **Upsert vs duplicate:** Second create for the same lead **updates** the booking unless `submission_id` matches — then no-op with the existing doc returned.
 
-**New booking only (`require_unbooked_lead: true`, from-source).** Admin's Book lead flow sends this flag with a fresh `submission_id` for each user intent, and reuses it on retries. Inside the transaction, `assertLeadBookableForNewBooking` (`services/bookings/newBookingGuard.ts`) refuses with **409** `NewBookingRefusedError` instead of upserting when:
+**New booking only (`require_unbooked_lead: true`, from-source).** Admin's Book lead flow sends this flag with a fresh `submission_id` for each user intent, and reuses it on retries. Inside the transaction, `assertLeadBookableForNewBooking` (`services/bookings/newBookingGuard.ts`) refuses with **409** `NewBookingRefusedError` instead of upserting. The rule is also enforced where the upsert is decided: `persistBookedLeadCreateInTransaction` with `refuse_existing_booking` refuses an existing `lead_ref` booking even when the lead's `booked` mirror is missing. It refuses when:
+- the lead's booking was cancelled (`lead_cancelled`, with `existing_booking_id`). This is checked first, because a cancelled lead keeps `booked`;
 - the lead is already booked (`reason: lead_already_booked`, with `existing_booking_id`), unless the booking carries this same `submission_id`;
-- the lead's booking was cancelled (`lead_cancelled`);
 - the lead is a duplicate (`duplicate_lead`);
 - another booking holds the normalized job number (`job_number_taken`, with `existing_booking_id`).
 
-The body is `{ ok: false, code: "app.conflict", error, reason, existing_booking_id }`. Without the flag, the historical upsert is unchanged.
+The body is `{ ok: false, code: "app.conflict", error, reason, existing_booking_id }`. On the Call Lead path, a match that `linkedLeadStillEligible` turns pending because the lead is booked, cancelled or a duplicate also refuses with that reason (no `existing_booking_id`), and so does a held job number. A Call Lead that simply did not match still files leadless with a reconciliation case. Without the flag, the historical upsert is unchanged. A replay whose booking was since deleted answers **409** "The booking filed by this submission no longer exists".
 
 **Replay.** A retry with the same `submission_id` replays the stored command without running it. `runExistingCreateBookedLeadFromSource` then answers with the booking that command created (`replayedFromSourceBooking`): the same shape as the first response, plus `replayed: true` and any `reconciliation_case_id`. A retry with a changed body under the same key is still the idempotency conflict.
 
-**Job number collision on any create path.** A write that hits the unique `normalized_job_no` index, for example a leadless or referral retry after a lost response, answers **409** `{ code: "app.conflict", reason: "job_number_taken" }` from `sendError` instead of a raw 500.
+**Job number collision on any create path.** A write that hits the unique `normalized_job_no` index, for example a leadless or referral retry after a lost response, answers **409** `{ code: "app.conflict", reason: "job_number_taken" }` from `sendError` instead of a raw 500. Only BookedLead's own index (`booked_lead_normalized_job_no_unique` or `normalized_job_no_1`, single key) matches; Granot compound indexes that include `normalized_job_no` do not. No replica test yet proves two simultaneous flagged creates (one 201, one 409); that rests on the transaction write conflict on the lead and on the unique index.
 
 **Unmatched Call Leads:** Best Relocation import (and any other remaining `resolveBookingSourceLead` Call path) may mint `created_on_unmatched: true` when call identity cannot be resolved. [Precise Booking Form](../../../../CONTEXT.md) Call Lead create never mints one. Sheet Sync skips a misleading Calls-tab row for those stubs (`jobPlanner.ts`). Distinct from [No-Sync Lead](../../../../CONTEXT.md).
 

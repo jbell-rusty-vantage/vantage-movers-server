@@ -705,7 +705,7 @@ export async function replayedFromSourceBooking(
   command: Pick<CompatibilityCanonicalCommandResult, "entity_refs" | "warnings">,
   deps: {
     populate?: (id: mongoose.Types.ObjectId) => Promise<{ _id: unknown; total_binder_amount?: unknown }>;
-    findCaseId?: (bookingId: unknown) => Promise<string | null>;
+    findCaseId?: (bookingId: mongoose.Types.ObjectId) => Promise<string | null>;
   } = {},
 ) {
   const ref = command.entity_refs.find((entry) => entry.model === "BookedLead");
@@ -713,15 +713,21 @@ export async function replayedFromSourceBooking(
   const populate = deps.populate ?? populateBookedLead;
   const findCaseId =
     deps.findCaseId ??
-    (async (bookingId: unknown) => {
+    (async (bookingId: mongoose.Types.ObjectId) => {
       const found = await BookingLeadReconciliationCase.findOne({ booking: bookingId })
         .select("_id")
         .lean()
         .exec();
       return found ? String(found._id) : null;
     });
-  const booking = await populate(toObjectId(ref.id));
-  const reconciliationCaseId = await findCaseId(booking._id);
+  const bookingId = toObjectId(ref.id);
+  const booking = await populate(bookingId).catch((error: unknown) => {
+    if (error instanceof mongoose.Error.DocumentNotFoundError) {
+      throw new V1ServiceError("The booking filed by this submission no longer exists", 409);
+    }
+    throw error;
+  });
+  const reconciliationCaseId = await findCaseId(bookingId);
   return {
     booking,
     message: "Booking already filed; existing booking returned.",

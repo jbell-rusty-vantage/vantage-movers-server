@@ -1,5 +1,5 @@
 import type { ClientSession } from "mongoose";
-import { BookedLead } from "../../models/BookedLead";
+import { BOOKED_LEAD_NORMALIZED_JOB_INDEX, BookedLead } from "../../models/BookedLead";
 import { AppError } from "../errors/AppError";
 import { ERROR_CODES } from "../errors/errorCodes";
 import { normalizeJobNo } from "./bookingIdentity";
@@ -76,6 +76,8 @@ export async function assertLeadBookableForNewBooking(input: {
   session?: ClientSession;
 }): Promise<void> {
   const { lead, session } = input;
+  // A cancelled lead keeps `booked` (the cancellation mirror leaves it), so cancelled is checked first.
+  if (idText(lead.cancelled)) throw new NewBookingRefusedError("lead_cancelled", idText(lead.booked));
   const bookedId = idText(lead.booked);
   if (bookedId) {
     const submissionId = input.submissionId?.trim();
@@ -85,7 +87,6 @@ export async function assertLeadBookableForNewBooking(input: {
     if (!sameSubmission) throw new NewBookingRefusedError("lead_already_booked", bookedId);
     return;
   }
-  if (idText(lead.cancelled)) throw new NewBookingRefusedError("lead_cancelled", null);
   const duplicate = typeof lead.get === "function" ? lead.get("duplicate") : lead.duplicate;
   if (duplicate === true) throw new NewBookingRefusedError("duplicate_lead", null);
 
@@ -100,13 +101,18 @@ export async function assertLeadBookableForNewBooking(input: {
   }
 }
 
-/** A booking write that hit the unique `normalized_job_no` index (any create path). */
+/**
+ * A booking write that hit BookedLead's unique `normalized_job_no` index (any create path). Other collections'
+ * compound indexes that include `normalized_job_no` (Granot links and cases) do not match.
+ */
 export function isBookingJobNumberDuplicateKey(error: unknown): boolean {
   if (!error || typeof error !== "object") return false;
   const record = error as { code?: unknown; keyPattern?: unknown; message?: unknown };
   if (record.code !== 11000) return false;
   if (record.keyPattern && typeof record.keyPattern === "object") {
-    return "normalized_job_no" in (record.keyPattern as Record<string, unknown>);
+    const keys = Object.keys(record.keyPattern as Record<string, unknown>);
+    if (keys.length !== 1 || keys[0] !== "normalized_job_no") return false;
   }
-  return typeof record.message === "string" && record.message.includes("normalized_job_no");
+  const message = typeof record.message === "string" ? record.message : "";
+  return BOOKED_LEAD_NORMALIZED_JOB_INDEX.accepted_names.some((name) => message.includes(`index: ${name} `));
 }
