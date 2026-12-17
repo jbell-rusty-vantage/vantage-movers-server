@@ -65,7 +65,8 @@ export type SalesOutreachTeamQuery = z.infer<typeof salesOutreachTeamQuerySchema
 // ---------------------------------------------------------------------------
 
 export const SALES_OUTREACH_COVERAGE_STATES = ["complete", "partial", "unknown"] as const;
-export const SALES_OUTREACH_CAPTURE_FRESHNESS_STATES = ["fresh", "delayed", "not_connected", "unknown"] as const;
+/** `off_hours`: SMS only, outside the SMS safety poll window while capture was current at its close (Dec 17, 2026). */
+export const SALES_OUTREACH_CAPTURE_FRESHNESS_STATES = ["fresh", "delayed", "off_hours", "not_connected", "unknown"] as const;
 export const SALES_OUTREACH_GRANOT_FRESHNESS_STATES = ["observed", "unknown"] as const;
 export const SALES_OUTREACH_CONFIGURATION_STATES = ["uninitialized", "active", "unavailable"] as const;
 

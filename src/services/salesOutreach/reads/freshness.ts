@@ -2,7 +2,8 @@ import type { z } from "zod";
 import type { salesOutreachCoverageSchema, salesOutreachFreshnessSchema } from "../../../validation/v1/salesOutreachReads";
 import { ISYNC_LANE_END_MINUTE, ISYNC_LANE_START_MINUTE, ISYNC_LANE_TIMEZONE } from "../../numberActivity/callLogIsyncLane";
 import type { DeskTiming } from "../config/timing";
-import { businessDateOf, localInstant, minuteOfDay } from "../engine/calendar";
+import { REP_SMS_POLL_END_MINUTE, REP_SMS_POLL_START_MINUTE, REP_SMS_POLL_TIMEZONE, inRepSmsPollWindow } from "../../ringcentral/repSms/gate";
+import { addDays, businessDateOf, localInstant, minuteOfDay } from "../engine/calendar";
 import { newYorkDayBounds } from "./businessDay";
 
 export type SalesOutreachFreshness = z.infer<typeof salesOutreachFreshnessSchema>;
@@ -91,7 +92,29 @@ export function staffedCaptureWindowStart(now: Date): Date | null {
   return new Date(localInstant(today, ISYNC_LANE_START_MINUTE, ISYNC_LANE_TIMEZONE));
 }
 
-/** SMS: fresh while the worst mailbox is known complete within the capture freshness tolerance. */
+/** The most recent 20:30 New York at or before `now`: when the SMS safety poll last stopped (DST-safe). */
+export function lastSmsPollClose(now: Date): Date {
+  const today = businessDateOf(now.getTime(), REP_SMS_POLL_TIMEZONE);
+  const close = localInstant(today, REP_SMS_POLL_END_MINUTE, REP_SMS_POLL_TIMEZONE);
+  return new Date(close <= now.getTime() ? close : localInstant(addDays(today, -1), REP_SMS_POLL_END_MINUTE, REP_SMS_POLL_TIMEZONE));
+}
+
+/**
+ * SMS off hours (Owner-approved, December 17, 2026): outside the safety poll's window [07:45, 20:30) New York,
+ * and for `graceMs` after it opens (the first poll needs up to one slot round). Only webhook-driven syncs run
+ * then, so a quiet mailbox's watermark stops at the close without any capture fault.
+ */
+export function inSmsOffHours(now: Date, graceMs: number): boolean {
+  if (!inRepSmsPollWindow(now)) return true;
+  const opened = localInstant(businessDateOf(now.getTime(), REP_SMS_POLL_TIMEZONE), REP_SMS_POLL_START_MINUTE, REP_SMS_POLL_TIMEZONE);
+  return now.getTime() - opened < graceMs;
+}
+
+/**
+ * SMS: fresh while the worst mailbox is known complete within the capture freshness tolerance. A stale watermark
+ * reads `off_hours` (reason `outside_staffed_hours`), not `delayed`, during SMS off hours when the worst mailbox
+ * was complete within tolerance of the last poll close; a gap that began before the close stays `delayed`.
+ */
 function smsFreshness(
   now: Date,
   knownCompleteThrough: Date | null,
@@ -99,17 +122,29 @@ function smsFreshness(
   reason: string | null,
   timing: DeskTiming,
 ): SalesOutreachFreshness["sms"] {
+  const tolerance = timing.capture_freshness_tolerance_ms;
+  const offHours =
+    !!knownCompleteThrough &&
+    inSmsOffHours(now, tolerance) &&
+    knownCompleteThrough.getTime() >= lastSmsPollClose(now).getTime() - tolerance;
   const state: SalesOutreachFreshness["sms"]["state"] = !knownCompleteThrough
     ? "unknown"
-    : staleAt(now, knownCompleteThrough, timing.capture_freshness_tolerance_ms)
-      ? "delayed"
-      : "fresh";
+    : !staleAt(now, knownCompleteThrough, tolerance)
+      ? "fresh"
+      : offHours
+        ? "off_hours"
+        : "delayed";
   return {
     state,
     last_updated_at: iso(lastUpdatedAt),
     known_complete_through: iso(knownCompleteThrough),
     age_seconds: ageSeconds(now, knownCompleteThrough),
-    reason: state === "fresh" ? null : (reason ?? (state === "unknown" ? "no_capture_state" : "capture_behind")),
+    reason:
+      state === "fresh"
+        ? null
+        : state === "off_hours"
+          ? "outside_staffed_hours"
+          : (reason ?? (state === "unknown" ? "no_capture_state" : "capture_behind")),
     last_confirmation_at: null,
     last_webhook_at: null,
     pending: null,
