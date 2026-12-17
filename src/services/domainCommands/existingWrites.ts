@@ -24,6 +24,7 @@ import {
   deleteBookedLeadInTransaction,
 } from "../bookings/bookedLead.service";
 import { createBookedLeadFromSourceInTransaction } from "../bookings/bookedLeadFromSource.service";
+import { BookingLeadReconciliationCase } from "../../models/BookingLeadReconciliationCase";
 import { createLeadlessBookingInTransaction } from "../bookings/leadlessBooking.service";
 import { createReferralBookingInTransaction } from "../bookings/referralBooking.service";
 import { createCancelledLeadInTransaction } from "../cancellations/cancelledLead.service";
@@ -689,7 +690,46 @@ export async function runExistingCreateBookedLeadFromSource(input: {
       finalized = await pending.finalize();
     },
   });
+  if (command.status === "already_applied" && finalized === undefined) {
+    finalized = await replayedFromSourceBooking(command);
+  }
   return { command, data: finalized };
+}
+
+/**
+ * A retry with the same `submission_id` after a lost response replays the stored command without
+ * running it, so there is no fresh result. Answer with the booking it created, in the same shape as
+ * the first response, so the caller shows that booking instead of an empty success.
+ */
+export async function replayedFromSourceBooking(
+  command: Pick<CompatibilityCanonicalCommandResult, "entity_refs" | "warnings">,
+  deps: {
+    populate?: (id: mongoose.Types.ObjectId) => Promise<{ _id: unknown; total_binder_amount?: unknown }>;
+    findCaseId?: (bookingId: unknown) => Promise<string | null>;
+  } = {},
+) {
+  const ref = command.entity_refs.find((entry) => entry.model === "BookedLead");
+  if (!ref) return undefined;
+  const populate = deps.populate ?? populateBookedLead;
+  const findCaseId =
+    deps.findCaseId ??
+    (async (bookingId: unknown) => {
+      const found = await BookingLeadReconciliationCase.findOne({ booking: bookingId })
+        .select("_id")
+        .lean()
+        .exec();
+      return found ? String(found._id) : null;
+    });
+  const booking = await populate(toObjectId(ref.id));
+  const reconciliationCaseId = await findCaseId(booking._id);
+  return {
+    booking,
+    message: "Booking already filed; existing booking returned.",
+    warnings: [...command.warnings],
+    total_binder_amount: booking.total_binder_amount,
+    replayed: true,
+    ...(reconciliationCaseId ? { reconciliation_case_id: reconciliationCaseId } : {}),
+  };
 }
 
 export async function runExistingDeleteFormLead(input: {

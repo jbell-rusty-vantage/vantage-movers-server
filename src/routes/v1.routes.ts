@@ -8,6 +8,10 @@ import { ZodError, type ZodType } from "zod";
 import { connectMongo } from "../db";
 import { isBookingJobNumberError } from "../services/bookings/bookingJobNumberGuard";
 import { isCancellationAlreadyRecordedError } from "../services/cancellations/cancellationResolver";
+import {
+  isBookingJobNumberDuplicateKey,
+  isNewBookingRefusedError,
+} from "../services/bookings/newBookingGuard";
 import { withRuntimeDomainOverrides } from "../config/domain";
 import { logger as rootLogger } from "../logger";
 import { requireApiSecret } from "../middleware/requireApiSecret";
@@ -2582,6 +2586,17 @@ async function sendError(req: Request, res: Response, error: unknown) {
     });
   }
 
+  // A second booking with a job number another booking holds (unique `normalized_job_no` index),
+  // for example a leadless or referral retry after a lost response. A conflict, not a server fault.
+  if (isBookingJobNumberDuplicateKey(error)) {
+    return res.status(409).json({
+      ok: false,
+      code: "app.conflict",
+      reason: "job_number_taken",
+      error: "Another booking already uses this job number",
+    });
+  }
+
   if (error instanceof mongoose.Error.VersionError) {
     return res.status(409).json({
       ok: false,
@@ -2618,6 +2633,9 @@ async function sendError(req: Request, res: Response, error: unknown) {
       return res.status(error.statusCode).json(error.toHttpBody());
     }
     if (isCancellationAlreadyRecordedError(error)) {
+      return res.status(error.statusCode).json(error.toHttpBody());
+    }
+    if (isNewBookingRefusedError(error)) {
       return res.status(error.statusCode).json(error.toHttpBody());
     }
     return res.status(error.statusCode).json({

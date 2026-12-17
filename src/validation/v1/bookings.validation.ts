@@ -85,6 +85,11 @@ const bookedLeadFromSourceSharedFields = {
   customer_name: optionalString,
   customer_phone: optionalString,
   ingestion_source: z.literal("best_relocation_sheet").optional(),
+  /**
+   * Admin's Book lead flow: refuse (409) instead of overwriting when the lead is already booked,
+   * cancelled or a duplicate, or another booking holds the job number. Omitted: historical upsert.
+   */
+  require_unbooked_lead: z.literal(true).optional(),
 };
 
 export const createBookedLeadFromSourceSchema = z.discriminatedUnion("lead_type", [

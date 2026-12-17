@@ -250,6 +250,18 @@ Helper: `src/services/domainCommands/leadChangeEmission.ts` (before/after diff o
 
 **Upsert vs duplicate:** Second create for the same lead **updates** the booking unless `submission_id` matches — then no-op with the existing doc returned.
 
+**New booking only (`require_unbooked_lead: true`, from-source).** Admin's Book lead flow sends this flag with a fresh `submission_id` for each user intent, and reuses it on retries. Inside the transaction, `assertLeadBookableForNewBooking` (`services/bookings/newBookingGuard.ts`) refuses with **409** `NewBookingRefusedError` instead of upserting when:
+- the lead is already booked (`reason: lead_already_booked`, with `existing_booking_id`), unless the booking carries this same `submission_id`;
+- the lead's booking was cancelled (`lead_cancelled`);
+- the lead is a duplicate (`duplicate_lead`);
+- another booking holds the normalized job number (`job_number_taken`, with `existing_booking_id`).
+
+The body is `{ ok: false, code: "app.conflict", error, reason, existing_booking_id }`. Without the flag, the historical upsert is unchanged.
+
+**Replay.** A retry with the same `submission_id` replays the stored command without running it. `runExistingCreateBookedLeadFromSource` then answers with the booking that command created (`replayedFromSourceBooking`): the same shape as the first response, plus `replayed: true` and any `reconciliation_case_id`. A retry with a changed body under the same key is still the idempotency conflict.
+
+**Job number collision on any create path.** A write that hits the unique `normalized_job_no` index, for example a leadless or referral retry after a lost response, answers **409** `{ code: "app.conflict", reason: "job_number_taken" }` from `sendError` instead of a raw 500.
+
 **Unmatched Call Leads:** Best Relocation import (and any other remaining `resolveBookingSourceLead` Call path) may mint `created_on_unmatched: true` when call identity cannot be resolved. [Precise Booking Form](../../../../CONTEXT.md) Call Lead create never mints one. Sheet Sync skips a misleading Calls-tab row for those stubs (`jobPlanner.ts`). Distinct from [No-Sync Lead](../../../../CONTEXT.md).
 
 ## Job Number validation (Owner rule, 2026-11-20)
