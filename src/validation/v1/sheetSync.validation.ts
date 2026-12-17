@@ -56,6 +56,14 @@ export const sheetSyncJobStatusQuerySchema = z
   })
   .strip();
 
+/**
+ * Canonical delete query option: `sheet_receipt=true` answers `200` with the delete's sheet jobs
+ * (`sheet_sync`) instead of `204`. Anything else keeps the `204`.
+ */
+export const deleteSheetReceiptQuerySchema = z
+  .object({ sheet_receipt: z.enum(["true", "false"]).optional() })
+  .strip();
+
 /** `GET /api/v1/admin/sheet-sync/runs` filters. */
 export const sheetSyncRunsQuerySchema = z
   .object({

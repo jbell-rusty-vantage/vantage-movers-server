@@ -283,9 +283,9 @@ function isSheetModel(model: string | undefined): model is SheetSyncEntityModel 
 }
 
 /**
- * Every record one job writes, in write order, each with its stored tab and row and the tabs it is
- * expected on: a booking chain is the booking and its linked lead; a cancellation chain is the
- * cancellation, its booking and that booking's lead; a lead job is the lead's Master Leads tabs. A delete
+ * Every record one job writes, the saved record first, each with its stored tab and row and the tabs it
+ * is expected on: a booking chain is the booking and its linked lead; a cancellation chain is the
+ * cancellation, its booking and that booking's lead (the worker writes the booking and lead first); a lead job is the lead's Master Leads tabs. A delete
  * job's record is gone, so it is listed as a removal with no rows (tombstone data stays on the server).
  */
 export async function sheetJobRecords(job: { resource: SheetSyncResource; entity_model: SheetSyncEntityModel; entity_id: string }) {

@@ -87,16 +87,24 @@ export function saveSheetSyncReceiptMiddleware(req: Request, res: Response, next
 function answerWithSaveSheetSync(res: Response, read: () => SaveSheetSyncRecords): void {
   const send = res.json.bind(res);
   res.json = ((body: unknown) => {
+    const statusCode = res.statusCode;
     const store = read();
     const jobs = store.jobs;
-    const lookUpReplay = jobs.length === 0 && store.replayRefs.length > 0 && res.statusCode < 300 && isRecord(body) && body.ok === true;
-    if (!lookUpReplay) return send(withSaveSheetSync(body, res.statusCode, jobs));
+    const lookUpReplay = jobs.length === 0 && store.replayRefs.length > 0 && statusCode < 300 && isRecord(body) && body.ok === true;
+    if (!lookUpReplay) return send(withSaveSheetSync(body, statusCode, jobs));
+    // The answer waits for one bounded read. It must never throw out of the chain: by then the handler
+    // may have answered some other way (headers sent), and an unhandled rejection would end the process.
     void replayedSaveSheetSyncJobs(store.replayRefs)
       .catch((error: unknown) => {
         logger.warn({ err: error, msg: "sheet_sync.save_receipt.replay_lookup_failed" });
         return [];
       })
-      .then((found) => send(withSaveSheetSync(body, res.statusCode, found, true)));
+      .then((found) => {
+        if (!res.headersSent) send(withSaveSheetSync(body, statusCode, found, true));
+      })
+      .catch((error: unknown) => {
+        logger.error({ err: error, msg: "sheet_sync.save_receipt.send_failed" });
+      });
     return res;
   }) as Response["json"];
 }

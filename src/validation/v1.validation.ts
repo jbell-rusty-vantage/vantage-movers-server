@@ -175,6 +175,7 @@ export {
   sheetSyncJobsQuerySchema,
   sheetSyncRecordStatusQuerySchema,
   sheetSyncJobStatusQuerySchema,
+  deleteSheetReceiptQuerySchema,
   sheetSyncRunsQuerySchema,
   sheetSyncRetrySchema,
   sheetContainsSchema,

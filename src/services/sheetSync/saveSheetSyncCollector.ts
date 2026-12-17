@@ -61,3 +61,19 @@ export function startSaveSheetSyncCollector(fn: (read: () => SaveSheetSyncRecord
   const store: CollectorStore = { jobs: new Map(), replayRefs: [] };
   collector.run(store, () => fn(() => ({ jobs: [...store.jobs.values()], replayRefs: store.replayRefs })));
 }
+
+/**
+ * For a transaction whose callback may run more than once: returns `beginAttempt`, to call at the start of
+ * each attempt. It puts the collector back to how it was before the first attempt, so a job recorded by an
+ * aborted attempt (which never committed) is never named by the save. No-op outside a collector.
+ */
+export function saveSheetSyncAttemptGuard(): () => void {
+  const store = collector.getStore();
+  if (!store) return () => {};
+  const jobs = new Map(store.jobs);
+  const replayRefs = [...store.replayRefs];
+  return () => {
+    store.jobs = new Map(jobs);
+    store.replayRefs = [...replayRefs];
+  };
+}
