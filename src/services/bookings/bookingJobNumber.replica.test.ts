@@ -386,12 +386,18 @@ test("Book lead on a replica: concurrent creates give one booking, a mirror-less
   };
 
   // 1. Two simultaneous creates for one lead with different submissions: exactly one booking, one refusal.
+  // The second racer uses a different job number (with its reason), so the unique job index cannot settle the
+  // race; only the transaction's write conflict on the lead can.
   const racedJob = uniqueJob();
   const raced = await formLead(racedJob);
+  const racers: Array<[string, string, Record<string, unknown>]> = [
+    ["race-a", racedJob, {}],
+    ["race-b", uniqueJob(), { job_no_override_reason: "Second tab typed the corrected job number" }],
+  ];
   const results = await Promise.allSettled(
-    ["race-a", "race-b"].map((prefix) =>
+    racers.map(([prefix, job, extra]) =>
       runExistingCreateBookedLeadFromSource({
-        data: bookLead(raced._id.toString(), racedJob, { submission_id: `${prefix}-${randomUUID()}` }),
+        data: bookLead(raced._id.toString(), job, { submission_id: `${prefix}-${randomUUID()}`, ...extra }),
         context: context(prefix),
       }),
     ),
@@ -399,7 +405,7 @@ test("Book lead on a replica: concurrent creates give one booking, a mirror-less
   assert.deepEqual(results.map((result) => result.status).sort(), ["fulfilled", "rejected"]);
   const rejected = results.find((result): result is PromiseRejectedResult => result.status === "rejected")!;
   assert.ok(rejected.reason instanceof NewBookingRefusedError, String(rejected.reason));
-  assert.ok(["lead_already_booked", "job_number_taken"].includes(rejected.reason.reason));
+  assert.equal(rejected.reason.reason, "lead_already_booked");
   assert.equal(await BookedLead.countDocuments({ lead_ref: raced._id }), 1);
 
   // 2. A booking already points at the lead but the lead's `booked` mirror is missing: refused, not overwritten.
@@ -411,13 +417,9 @@ test("Book lead on a replica: concurrent creates give one booking, a mirror-less
   );
   assert.equal((await BookedLead.findById(existing._id).lean())?.deposit_amount, 111);
 
-  // 3. A job number different from the lead's: refused without a reason, stored and audited with one.
+  // 3. A job number different from the lead's: the reason is stored on the booking and audited.
   const changedJob = uniqueJob();
   const changed = await formLead(uniqueJob());
-  await assert.rejects(
-    runExistingCreateBookedLeadFromSource({ data: bookLead(changed._id.toString(), changedJob), context: context("changed-none") }),
-    /job_no_override_reason/,
-  );
   const reason = "Granot merged the customer's two quotes";
   const filed = await runExistingCreateBookedLeadFromSource({
     data: bookLead(changed._id.toString(), changedJob, { job_no_override_reason: reason }),
