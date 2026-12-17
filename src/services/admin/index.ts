@@ -9,6 +9,7 @@ export { getAdminFacets, type AdminFacets } from "./adminFacets.service";
 export { globalAdminSearch, type AdminSearchGroup, type AdminSearchItem } from "./adminSearch.service";
 export { getAdminModels, type AdminModels, type AdminResource } from "./adminScope.service";
 export {
+  getRecordSheetStatus,
   getSheetSyncHealth,
   getSheetSyncRunDetail,
   listSheetSyncJobs,

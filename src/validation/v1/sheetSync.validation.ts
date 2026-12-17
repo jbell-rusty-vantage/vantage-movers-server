@@ -28,6 +28,17 @@ export const sheetSyncJobsQuerySchema = z
   })
   .strip();
 
+/**
+ * `GET /api/v1/admin/sheet-sync/record-status` query: one saved record whose
+ * sheet write a receipt follows (created → in process → written).
+ */
+export const sheetSyncRecordStatusQuerySchema = z
+  .object({
+    entity_model: z.enum(SHEET_SYNC_ENTITY_MODELS),
+    entity_id: objectIdSchema,
+  })
+  .strip();
+
 /** `GET /api/v1/admin/sheet-sync/runs` filters. */
 export const sheetSyncRunsQuerySchema = z
   .object({
@@ -62,6 +73,7 @@ export const sheetContainsSchema = z
   .strip();
 
 export type SheetSyncJobsQuery = z.infer<typeof sheetSyncJobsQuerySchema>;
+export type SheetSyncRecordStatusQuery = z.infer<typeof sheetSyncRecordStatusQuerySchema>;
 export type SheetSyncRunsQuery = z.infer<typeof sheetSyncRunsQuerySchema>;
 export type SheetSyncRetryInput = z.infer<typeof sheetSyncRetrySchema>;
 export type SheetContainsInput = z.infer<typeof sheetContainsSchema>;
