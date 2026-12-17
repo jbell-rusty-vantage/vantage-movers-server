@@ -26,6 +26,7 @@ import {
 import { requireBestRelocationImportSource } from "./bestRelocationImportGuard";
 import { createLeadlessBookingInTransaction } from "./leadlessBooking.service";
 import { finalizeSheetSync } from "../sheetSync";
+import { assertLeadBookableForNewBooking } from "./newBookingGuard";
 import {
   evaluateOwnerCallLeadMatch,
   isBestRelocationFromSource,
@@ -127,6 +128,14 @@ export async function createBookedLeadFromSourceInTransaction(
     return persistOwnerFromSourcePendingInTransaction(input, plan, tx);
   }
   const { lead, leadModel, jobNo, bookingOrigin } = plan;
+  if (input.require_unbooked_lead) {
+    await assertLeadBookableForNewBooking({
+      lead,
+      jobNo,
+      submissionId: input.submission_id,
+      session: tx.session,
+    });
+  }
   const overrideSource = input.source_company?.trim();
   const overrideResolution = overrideSource
     ? await resolveLeadSourceAssignment({
