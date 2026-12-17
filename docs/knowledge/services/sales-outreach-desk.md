@@ -51,6 +51,18 @@ Tags such as "olr B6", "olr C2c" or "outreach lifecycle repair A2" name the Outr
 
 ## Known limits and decisions
 
+### SMS chip reads "Delayed" for long stretches — investigation, December 17, 2026
+
+The Owner reported that the Desk's RingCentral SMS chip had read **Delayed** for a long time. Read-only evidence from Production runtime logs, deployment `dpl_CNMUuoo3…`:
+
+- **Daytime capture is healthy.** On December 16, between 12:45 and 01:30 UTC (the staffed window), the 9 current rep mailboxes each logged `sales_outreach.rep_sms_sync.completed` about every 5 minutes, all `ISync` with `errorCode: null`. No `rep_sms` warning or error was logged in that window.
+- **Outside the staffed window, "Delayed" is the designed result, not a fault.** `runRepSmsSafetyPoll` returns `outside_staffed_hours` before 07:45 and from 20:30 New York time (`repSms/gate.ts`). After 20:30 only webhook-driven syncs run, for mailboxes that actually change. `known_complete_through` therefore stops advancing on quiet mailboxes. About 10 minutes later (`capture_freshness_tolerance_minutes`), `smsFreshness` in `reads/freshness.ts` reads the worst mailbox as `delayed`, and it stays amber until the first morning poll. Calls freshness handles the same off-hours gap explicitly ("outside the staffed window only the reconcile confirms calls"); SMS has no equivalent.
+- **December 15 outage.** From 12:16 ET until the new JWT was deployed, the expired `RC_JWT` stopped rep SMS sync, so the chip was genuinely delayed.
+
+**Not yet confirmed:** whether the chip also reads Delayed during staffed hours on a normal day. RingCentral documents `syncInfo.syncTime` as the time of the sync, so a quiet mailbox should stay fresh. Confirming this needs the served `freshness.sms` value during the day, for example from `pnpm outreach:desk-state` (rep SMS mailbox lag) or a signed Desk read.
+
+**Proposed fix (not implemented; needs the Owner's approval because it changes a locked capture contract):** outside the staffed window, report SMS as a neutral off-hours state ("Complete through 8:30 PM · off hours") instead of `delayed`, mirroring calls. Keep `delayed` for a real gap during staffed hours.
+
 ### Rep performance — October 16, 2026
 
 Owner/Manager `GET /api/v1/admin/sales-outreach/performance?week_start=YYYY-MM-DD` composes one New York Monday–Sunday report. It requires `team_reads`; Reps and generic Admin cannot read it. Calls use the existing all-outbound rep-day counts and frozen historical goal snapshots; completion is closed resolved days at goal / eligible days. Today's work enters after the configured closing time and verified coverage. Historical goals remain readable if goal metrics are later disabled. Calls and Texts have separate exact-fraction rankings, weekly-volume tie-breakers and explicit pending/provisional states. No separate total-call rank or new goals/policies.
