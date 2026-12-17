@@ -90,7 +90,7 @@ finalizeSheetSync → syncCancellationChainById
 `getBookedLeadForCancellation` also enforces:
 
 - **404** when booking missing
-- **409** when `booking.cancelled` already set
+- **409** when `booking.cancelled` already set. The body is `CancellationAlreadyRecordedError.toHttpBody()`: `{ ok: false, code: "app.conflict", error: "Booked lead is already cancelled", booked_lead_id, existing_cancellation_id }`. The create route has no replay key, so this is what a repeat submit after a lost response gets. Admin shows the named cancellation instead of an error, but only when `booked_lead_id` equals the `booked_lead` it sent. The 409 does not prove that the earlier write came from the same caller or carried the same values. On the `lead_id` path the 409 is thrown before the lead/booking match checks, so a caller using `lead_id` must not treat it as its own save (test: `a repeat cancellation answers 409 naming the existing cancellation`).
 - **409** `Standalone booking cancellation is not supported yet` for **Referral Bookings**, unauthorized leadless bookings, or bookings missing `lead_ref`/`lead_model` that are not leadless
 
 Leadless cancel is allowed only when the caller passes `allowLeadless: true`. Public create sets that flag when `ingestion_source === "best_relocation_sheet"` (test: `getBookedLeadForCancellation allows explicitly authorized imported leadless booking`). Ordinary public cancel of leadless or referral stays 409.
