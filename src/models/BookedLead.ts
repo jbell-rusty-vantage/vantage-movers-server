@@ -31,6 +31,11 @@ const BookedLeadSchema = new Schema(
     book_date: { type: Date, required: true },
     job_no: { type: String, trim: true },
     normalized_job_no: { type: String, trim: true },
+    /**
+     * Book lead (Owner, 2026-12-17): why staff filed this booking under a job number different from the
+     * linked lead's. 10–500 trimmed characters; written once at create and kept in the change history.
+     */
+    job_no_override_reason: { type: String, trim: true, maxlength: 500 },
     customer: {
       type: Schema.Types.ObjectId,
       ref: "Customer",

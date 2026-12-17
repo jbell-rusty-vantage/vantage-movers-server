@@ -10,7 +10,10 @@ import { getLeadSourceCompanyModel } from "../../models/LeadSourceCompany";
 import { getLeadSourceGranularityModel } from "../../models/LeadSourceGranularity";
 import { Merchant } from "../../models/Merchant";
 import { createVantageApiSecretActor } from "../domainCommands/existingWriteContext";
+import { NewBookingRefusedError } from "./newBookingGuard";
+import { EntityChange } from "../../models/EntityChange";
 import {
+  runExistingCreateBookedLeadFromSource,
   runExistingCreateBookingFromLead,
   runExistingCreateLeadlessBooking,
   runExistingCreateReferralBooking,
@@ -36,7 +39,8 @@ import {
 
 /**
  * Booking Job Number validation on a real replica: the model hook, its transaction behaviour and the
- * canonical write commands in both modes. Opt-in: GRANOT_LIFECYCLE_REPLICA_TESTS=true, TEST_MODE=true,
+ * canonical write commands in both modes. Also Book lead's commit-time refusals (`require_unbooked_lead`):
+ * concurrent creates, a booking whose lead mirror is missing, and the stored job number reason. Opt-in: GRANOT_LIFECYCLE_REPLICA_TESTS=true, TEST_MODE=true,
  * TEST_MONGO_DATABASE_NAME=testvantagemovers_<suffix>, MONGO_URI=<loopback replica>. The isolated
  * database is dropped afterwards.
  */
@@ -366,4 +370,61 @@ test("normalization invariant: counts missing or disagreeing keys, stores the re
   assert.deepEqual(await runBookingJobNormalizationInvariant(db(), new Date(now.getTime() + 10 * 60_000)), { skipped: true });
   await raw.deleteMany({ _id: { $in: [missing, stale] } });
   assert.deepEqual(await runBookingJobNormalizationInvariant(db(), new Date(now.getTime() + 60 * 60_000)), { skipped: false, drift_count: 0 });
+});
+
+test("Book lead on a replica: concurrent creates give one booking, a mirror-less booking is refused, a changed job stores its reason", async (t) => {
+  if (!skipUnlessReady(t)) return;
+  await setMode(null);
+  const bookLead = (leadId: string, job_no: string, extra: Record<string, unknown> = {}) => ({
+    lead_type: "FormLead", form_lead_id: leadId, job_no, book_date: "2026-12-17", agent: AGENT,
+    binder_amount: 1850.01, deposit_amount: 650, merchant: MERCHANT, require_unbooked_lead: true, ...extra,
+  });
+  const refusal = (reason: string) => (error: unknown) => {
+    assert.ok(error instanceof NewBookingRefusedError, String(error));
+    assert.equal(error.reason, reason);
+    return true;
+  };
+
+  // 1. Two simultaneous creates for one lead with different submissions: exactly one booking, one refusal.
+  const racedJob = uniqueJob();
+  const raced = await formLead(racedJob);
+  const results = await Promise.allSettled(
+    ["race-a", "race-b"].map((prefix) =>
+      runExistingCreateBookedLeadFromSource({
+        data: bookLead(raced._id.toString(), racedJob, { submission_id: `${prefix}-${randomUUID()}` }),
+        context: context(prefix),
+      }),
+    ),
+  );
+  assert.deepEqual(results.map((result) => result.status).sort(), ["fulfilled", "rejected"]);
+  const rejected = results.find((result): result is PromiseRejectedResult => result.status === "rejected")!;
+  assert.ok(rejected.reason instanceof NewBookingRefusedError, String(rejected.reason));
+  assert.ok(["lead_already_booked", "job_number_taken"].includes(rejected.reason.reason));
+  assert.equal(await BookedLead.countDocuments({ lead_ref: raced._id }), 1);
+
+  // 2. A booking already points at the lead but the lead's `booked` mirror is missing: refused, not overwritten.
+  const mirrorless = await formLead(uniqueJob());
+  const existing = await bookingDoc(uniqueJob(), { is_leadless_booking: false, lead_ref: mirrorless._id, lead_model: "FormLead", deposit_amount: 111 }).save();
+  await assert.rejects(
+    runExistingCreateBookedLeadFromSource({ data: bookLead(mirrorless._id.toString(), String(mirrorless.job_no)), context: context("mirrorless") }),
+    refusal("lead_already_booked"),
+  );
+  assert.equal((await BookedLead.findById(existing._id).lean())?.deposit_amount, 111);
+
+  // 3. A job number different from the lead's: refused without a reason, stored and audited with one.
+  const changedJob = uniqueJob();
+  const changed = await formLead(uniqueJob());
+  await assert.rejects(
+    runExistingCreateBookedLeadFromSource({ data: bookLead(changed._id.toString(), changedJob), context: context("changed-none") }),
+    /job_no_override_reason/,
+  );
+  const reason = "Granot merged the customer's two quotes";
+  const filed = await runExistingCreateBookedLeadFromSource({
+    data: bookLead(changed._id.toString(), changedJob, { job_no_override_reason: reason }),
+    context: context("changed-ok"),
+  });
+  const bookingId = filed.command.entity_refs.find((ref) => ref.model === "BookedLead")!.id;
+  assert.equal((await BookedLead.findById(bookingId).lean())?.job_no_override_reason, reason);
+  const audit = await EntityChange.findOne({ "entity.model": "BookedLead", "entity.id": bookingId }).lean();
+  assert.ok(audit?.changed_paths.includes("job_no_override_reason"), "the reason is in the booking's change history");
 });
