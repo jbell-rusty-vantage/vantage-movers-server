@@ -2589,6 +2589,7 @@ async function sendError(req: Request, res: Response, error: unknown) {
   // A second booking with a job number another booking holds (unique `normalized_job_no` index),
   // for example a leadless or referral retry after a lost response. A conflict, not a server fault.
   if (isBookingJobNumberDuplicateKey(error)) {
+    log.warn({ requestId: rid, ...routeFailureLogFields(req, 409), reason: "job_number_taken" }, "Booking job number already held");
     return res.status(409).json({
       ok: false,
       code: "app.conflict",
