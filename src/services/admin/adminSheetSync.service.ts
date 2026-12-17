@@ -11,7 +11,10 @@ import { CancelledLead } from "../../models/CancelledLead";
 import { FormLead } from "../../models/FormLead";
 import { runSheetSyncDrain } from "../sheetSync";
 import { V1ServiceError } from "../v1ServiceError";
+import { planExpectedSheetTabs, type SheetContainsRecordFlags } from "../googleSheets/expectedSheetTabs";
+import { isDeleteResource, type SheetSyncEntityModel, type SheetSyncResource } from "../../config/domain";
 import type {
+  SheetSyncJobStatusQuery,
   SheetSyncJobsQuery,
   SheetSyncRecordStatusQuery,
   SheetSyncRunsQuery,
@@ -235,6 +238,123 @@ export async function getRecordSheetStatus(query: SheetSyncRecordStatusQuery) {
         }
       : null,
     targets: [...receiptTargets("self", doc.sheet_sync), ...receiptTargets("booking", booking?.sheet_sync)],
+  };
+}
+
+type JobRecordKind = "lead" | "booking" | "cancellation";
+const RECORD_KIND: Record<SheetSyncEntityModel, JobRecordKind> = {
+  FormLead: "lead",
+  CallLead: "lead",
+  BookedLead: "booking",
+  CancelledLead: "cancellation",
+};
+
+/** Fields `planExpectedSheetTabs` reads to decide a lead's tabs, plus the links a chain follows. */
+const JOB_RECORD_FIELDS = {
+  sheet_sync: 1, lead_ref: 1, lead_model: 1, booked_lead: 1,
+  ringcentral: 1, external_call_admission: 1, source_company: 1, lead_source_company: 1, source_granularity_id: 1,
+  timestamp: 1, form_fill: 1, external_sheet_review: 1, duplicate: 1, bad_lead: 1, created_on_unmatched: 1, no_sync: 1,
+} as const;
+
+type JobRecordDoc = SheetContainsRecordFlags & {
+  sheet_sync?: SheetSyncTargetLike[];
+  lead_ref?: mongoose.Types.ObjectId;
+  lead_model?: string;
+  booked_lead?: mongoose.Types.ObjectId;
+};
+
+function sheetRows(entries: SheetSyncTargetLike[] | undefined) {
+  return (entries ?? []).map((entry) => ({
+    target: entry.target ?? null,
+    tab_name: entry.tab_name ?? null,
+    status: entry.status ?? null,
+    row_number: entry.row_number ?? null,
+    last_synced_at: entry.last_synced_at ?? null,
+  }));
+}
+
+async function loadJobRecord(model: SheetSyncEntityModel, id: string): Promise<JobRecordDoc | null> {
+  if (!mongoose.isValidObjectId(id)) return null;
+  return RECORD_MODELS[model].findById(id).select(JOB_RECORD_FIELDS).lean<JobRecordDoc>();
+}
+
+function isSheetModel(model: string | undefined): model is SheetSyncEntityModel {
+  return model !== undefined && model in RECORD_KIND;
+}
+
+/**
+ * Every record one job writes, in write order, each with its stored tab and row and the tabs it is
+ * expected on: a booking chain is the booking and its linked lead; a cancellation chain is the
+ * cancellation, its booking and that booking's lead; a lead job is the lead's Master Leads tabs. A delete
+ * job's record is gone, so it is listed as a removal with no rows (tombstone data stays on the server).
+ */
+export async function sheetJobRecords(job: { resource: SheetSyncResource; entity_model: SheetSyncEntityModel; entity_id: string }) {
+  const project = (model: SheetSyncEntityModel, id: string, doc: JobRecordDoc | null) => {
+    const plan = doc ? planExpectedSheetTabs(model, { ...doc, _id: id }) : null;
+    return {
+      record: RECORD_KIND[model],
+      entity_model: model,
+      entity_id: id,
+      found: doc !== null,
+      removal: false,
+      expected_tabs: plan ? plan.expected.map((tab) => tab.tabName) : [],
+      skip_reason: plan?.skipReason ?? null,
+      rows: sheetRows(doc?.sheet_sync),
+    };
+  };
+  if (isDeleteResource(job.resource)) {
+    return [{ record: RECORD_KIND[job.entity_model], entity_model: job.entity_model, entity_id: job.entity_id, found: false, removal: true, expected_tabs: [], skip_reason: null, rows: [] }];
+  }
+  const self = await loadJobRecord(job.entity_model, job.entity_id);
+  const records = [project(job.entity_model, job.entity_id, self)];
+  if (job.resource === "source_lead" || job.resource === "booked_lead") return records;
+
+  const bookingId = job.resource === "cancellation_chain" ? self?.booked_lead?.toString() : job.entity_id;
+  const booking = job.resource === "cancellation_chain" && bookingId ? await loadJobRecord("BookedLead", bookingId) : self;
+  if (job.resource === "cancellation_chain" && bookingId) records.push(project("BookedLead", bookingId, booking));
+  const leadId = booking?.lead_ref?.toString();
+  if (leadId && isSheetModel(booking?.lead_model)) {
+    records.push(project(booking.lead_model, leadId, await loadJobRecord(booking.lead_model, leadId)));
+  }
+  return records;
+}
+
+const JOB_STATUS_FIELDS = { ...RECEIPT_JOB_FIELDS, entity_model: 1, entity_id: 1 } as const;
+
+/**
+ * Sanitized status of the jobs a save answered with (`sheet_sync.jobs`), for its receipt: each job's stage
+ * and every record it writes. Ids no longer in the outbox come back in `missing`; a retired job is normal,
+ * and the receipt then reads the record's stored rows. Read-only; no error text, lease owner, tombstone or
+ * spreadsheet id leaves the server.
+ */
+export async function getSheetSyncJobStatuses(query: SheetSyncJobStatusQuery) {
+  const ids = [...new Set(query.ids)];
+  const jobs = await SheetSyncJob.find({ _id: { $in: ids.map((id) => toObjectId(id)) } })
+    .select(JOB_STATUS_FIELDS)
+    .lean<Array<{
+      _id: mongoose.Types.ObjectId; status: string; resource: SheetSyncResource; entity_model: SheetSyncEntityModel; entity_id: string;
+      attempts?: number; createdAt?: Date; updatedAt?: Date; last_error_at?: Date;
+    }>>();
+  const mode = getSheetSyncMode();
+  const byId = new Map(jobs.map((job) => [job._id.toString(), job]));
+  const found = ids.filter((id) => byId.has(id)).map((id) => byId.get(id)!);
+  return {
+    mode,
+    jobs: await Promise.all(found.map(async (job) => ({
+      id: job._id.toString(),
+      status: job.status,
+      // Only queued mode writes a job per save (see getRecordSheetStatus).
+      stage: mode === "queued" ? recordSheetStage(job.status) : ("not_tracked" as RecordSheetStage),
+      resource: job.resource,
+      entity_model: job.entity_model,
+      entity_id: job.entity_id,
+      attempts: job.attempts ?? 0,
+      created_at: job.createdAt ?? null,
+      updated_at: job.updatedAt ?? null,
+      last_error_at: job.last_error_at ?? null,
+      records: await sheetJobRecords(job),
+    }))),
+    missing: ids.filter((id) => !byId.has(id)),
   };
 }
 

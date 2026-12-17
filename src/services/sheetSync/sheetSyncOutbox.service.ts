@@ -11,6 +11,7 @@ import {
 import { logger } from "../../logger";
 import { SheetSyncJob, type SheetSyncJobDocument } from "../../models/SheetSyncJob";
 import type { FullSheetSyncJob } from "./sheetSyncJobs";
+import { recordSaveSheetSyncJob, type SaveSheetSyncJobRef } from "./saveSheetSyncCollector";
 
 /**
  * Statuses that a new domain write may coalesce onto. We deliberately exclude
@@ -48,6 +49,34 @@ function describeJob(job: FullSheetSyncJob): JobDescriptor {
   }
 }
 
+/**
+ * Creates or joins the active job for one coalescing key and records it for the save receipt. `coalesced`
+ * is true when the save joined a job that was already pending or retrying.
+ */
+async function upsertAndRecord(
+  filter: Record<string, unknown>,
+  update: Record<string, unknown>,
+  session: ClientSession | undefined,
+): Promise<{ job: SheetSyncJobDocument; ref: SaveSheetSyncJobRef }> {
+  const result = await SheetSyncJob.findOneAndUpdate(filter, update, {
+    returnDocument: "after",
+    upsert: true,
+    setDefaultsOnInsert: true,
+    session,
+    includeResultMetadata: true,
+  });
+  const job = result.value as SheetSyncJobDocument;
+  const ref: SaveSheetSyncJobRef = {
+    job_id: job._id.toString(),
+    resource: job.resource as SaveSheetSyncJobRef["resource"],
+    entity_model: job.entity_model as SaveSheetSyncJobRef["entity_model"],
+    entity_id: job.entity_id,
+    coalesced: result.lastErrorObject?.updatedExisting === true,
+  };
+  recordSaveSheetSyncJob(ref);
+  return { job, ref };
+}
+
 export type EnqueueSheetSyncJobOptions = {
   session?: ClientSession;
   createdBy?: SheetSyncCreatedBy;
@@ -67,6 +96,14 @@ export async function enqueueSheetSyncJob(
   job: FullSheetSyncJob,
   options: EnqueueSheetSyncJobOptions = {},
 ): Promise<SheetSyncJobDocument> {
+  return (await enqueueSheetSyncJobWithRef(job, options)).job;
+}
+
+/** `enqueueSheetSyncJob`, also returning the receipt reference (created or joined). */
+export async function enqueueSheetSyncJobWithRef(
+  job: FullSheetSyncJob,
+  options: EnqueueSheetSyncJobOptions = {},
+): Promise<{ job: SheetSyncJobDocument; ref: SaveSheetSyncJobRef }> {
   const { resource, entityModel, entityId } = describeJob(job);
   return upsertActiveJob({
     resource,
@@ -83,14 +120,14 @@ async function upsertActiveJob(args: {
   entityId: string;
   operation: string;
   options: EnqueueSheetSyncJobOptions;
-}): Promise<SheetSyncJobDocument> {
+}): Promise<{ job: SheetSyncJobDocument; ref: SaveSheetSyncJobRef }> {
   const { resource, entityModel, entityId, operation, options } = args;
   const coalescingKey = buildCoalescingKey({ resource, entityId, entityModel });
   const priority = priorityForJob(resource, operation);
   const guardrails = getSheetSyncDrainGuardrails();
   const dueAt = options.dueAt ?? new Date(Date.now() + guardrails.debounceWindowMs);
 
-  const job = await SheetSyncJob.findOneAndUpdate(
+  const { job, ref } = await upsertAndRecord(
     { coalescing_key: coalescingKey, status: { $in: COALESCE_STATUSES } },
     {
       $set: {
@@ -109,12 +146,7 @@ async function upsertActiveJob(args: {
         created_by: options.createdBy ?? "api",
       },
     },
-    {
-      returnDocument: "after",
-      upsert: true,
-      setDefaultsOnInsert: true,
-      session: options.session,
-    },
+    options.session,
   );
 
   logger.info({
@@ -125,9 +157,10 @@ async function upsertActiveJob(args: {
     jobId: job._id.toString(),
     dueAt: job.due_at,
     priority: job.priority,
+    coalesced: ref.coalesced,
   });
 
-  return job;
+  return { job, ref };
 }
 
 type SheetSyncEntryLike = {
@@ -211,7 +244,7 @@ export async function enqueueSheetSyncTombstone(
     }
   }
 
-  const job = await SheetSyncJob.findOneAndUpdate(
+  const { job } = await upsertAndRecord(
     { coalescing_key: coalescingKey, status: { $in: COALESCE_STATUSES } },
     {
       $set: {
@@ -231,12 +264,7 @@ export async function enqueueSheetSyncTombstone(
         created_by: options.createdBy ?? "api",
       },
     },
-    {
-      returnDocument: "after",
-      upsert: true,
-      setDefaultsOnInsert: true,
-      session: options.session,
-    },
+    options.session,
   );
 
   logger.info({

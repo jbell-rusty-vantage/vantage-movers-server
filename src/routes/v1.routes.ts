@@ -173,6 +173,7 @@ import {
   movingCarrierUpdateSchema,
   sheetSyncJobsQuerySchema,
   sheetSyncRecordStatusQuerySchema,
+  sheetSyncJobStatusQuerySchema,
   sheetSyncRunsQuerySchema,
   sheetSyncRetrySchema,
   sheetContainsSchema,
@@ -215,6 +216,7 @@ import {
   getAdminFacets,
   getAdminResourceDetail,
   getRecordSheetStatus,
+  getSheetSyncJobStatuses,
   getSheetSyncHealth,
   getSheetSyncRunDetail,
   globalAdminSearch,
@@ -472,6 +474,7 @@ router.get(
 );
 router.get("/api/v1/admin/sheet-sync/jobs", handleSheetSyncJobs);
 router.get("/api/v1/admin/sheet-sync/record-status", handleSheetSyncRecordStatus);
+router.get("/api/v1/admin/sheet-sync/job-status", handleSheetSyncJobStatus);
 router.get("/api/v1/admin/sheet-sync/runs", handleSheetSyncRuns);
 router.get("/api/v1/admin/sheet-sync/runs/:id", handleSheetSyncRunDetail);
 router.post("/api/v1/admin/sheet-sync/retry", handleSheetSyncRetry);
@@ -1693,6 +1696,19 @@ async function handleSheetSyncRecordStatus(req: Request, res: Response) {
   }
 }
 
+/** Status of the jobs a save answered with (`sheet_sync.jobs`). Signed Owner or Admin dashboard actor only. */
+async function handleSheetSyncJobStatus(req: Request, res: Response) {
+  try {
+    requireRegistryReadActor(req, getVantageAuth(req));
+    const parsed = sheetSyncJobStatusQuerySchema.parse(req.query);
+    await connectMongo();
+    const data = await getSheetSyncJobStatuses(parsed);
+    return res.json({ ok: true, data });
+  } catch (error) {
+    return sendError(req, res, error);
+  }
+}
+
 async function handleSheetSyncRuns(req: Request, res: Response) {
   try {
     await connectMongo();
@@ -1925,6 +1941,10 @@ function handleCanonicalDelete(
           resource_id: id,
         }),
       );
+      // Opt-in for the dashboard receipt: a JSON answer can carry the delete's sheet jobs (`sheet_sync`).
+      if (req.query.sheet_receipt === "true") {
+        return res.status(200).json({ ok: true, data: { deleted: true, id } });
+      }
       return res.status(204).send();
     } catch (error) {
       return sendError(req, res, error);

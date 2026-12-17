@@ -40,6 +40,22 @@ export const sheetSyncRecordStatusQuerySchema = z
   })
   .strip();
 
+/** Most jobs one save receipt follows in a single read. */
+export const SHEET_SYNC_JOB_STATUS_MAX_IDS = 10;
+
+/**
+ * `GET /api/v1/admin/sheet-sync/job-status?ids=a,b` query: the jobs a save answered with
+ * (`sheet_sync.jobs`), read by id for the receipt.
+ */
+export const sheetSyncJobStatusQuerySchema = z
+  .object({
+    ids: z.preprocess(
+      (value) => (typeof value === "string" ? value.split(",").filter((id) => id.trim() !== "") : value),
+      z.array(objectIdSchema.transform((id) => id.toLowerCase())).min(1).max(SHEET_SYNC_JOB_STATUS_MAX_IDS),
+    ),
+  })
+  .strip();
+
 /** `GET /api/v1/admin/sheet-sync/runs` filters. */
 export const sheetSyncRunsQuerySchema = z
   .object({
@@ -76,5 +92,6 @@ export const sheetContainsSchema = z
 export type SheetSyncJobsQuery = z.infer<typeof sheetSyncJobsQuerySchema>;
 export type SheetSyncRecordStatusQuery = z.infer<typeof sheetSyncRecordStatusQuerySchema>;
 export type SheetSyncRunsQuery = z.infer<typeof sheetSyncRunsQuerySchema>;
+export type SheetSyncJobStatusQuery = z.infer<typeof sheetSyncJobStatusQuerySchema>;
 export type SheetSyncRetryInput = z.infer<typeof sheetSyncRetrySchema>;
 export type SheetContainsInput = z.infer<typeof sheetContainsSchema>;

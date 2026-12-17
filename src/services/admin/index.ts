@@ -10,6 +10,7 @@ export { globalAdminSearch, type AdminSearchGroup, type AdminSearchItem } from "
 export { getAdminModels, type AdminModels, type AdminResource } from "./adminScope.service";
 export {
   getRecordSheetStatus,
+  getSheetSyncJobStatuses,
   getSheetSyncHealth,
   getSheetSyncRunDetail,
   listSheetSyncJobs,

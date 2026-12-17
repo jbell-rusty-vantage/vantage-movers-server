@@ -164,7 +164,7 @@ test("beginFormLeadRemoval tombstones queued Sheet Sync with the Duplicate Lead 
     update: { $set?: { tombstone?: { duplicate?: boolean; mongo_id?: string } } },
   ) => {
     tombstone = update.$set?.tombstone;
-    return { _id: { toString: () => "job-1" } };
+    return { value: { _id: { toString: () => "job-1" } }, lastErrorObject: { updatedExisting: false } };
   }) as typeof SheetSyncJob.findOneAndUpdate;
   stubFindById({
     _id: { toString: () => LEAD_ID },
