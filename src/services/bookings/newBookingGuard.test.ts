@@ -63,14 +63,15 @@ test("Book lead commit rechecks: booked, cancelled, duplicate and taken job numb
 
 test("a duplicate job number from any booking create maps to a conflict, other duplicate keys do not", () => {
   const cases: Array<[unknown, boolean]> = [
-    [{ code: 11000, keyPattern: { normalized_job_no: 1 }, message: "E11000 duplicate key error collection: x.bookedleads index: booked_lead_normalized_job_no_unique dup key: { normalized_job_no: \"P1\" }" }, true],
-    [{ code: 11000, message: "E11000 duplicate key error collection: x.bookedleads index: normalized_job_no_1 dup key: { normalized_job_no: \"P1\" }" }, true],
-    [{ code: 11000, keyPattern: { normalized_job_no: 1 }, message: "E11000 duplicate key error collection: x.callleads index: normalized_job_no_1 dup key" }, false],
+    [{ code: 11000, keyPattern: { normalized_job_no: 1 }, message: `E11000 duplicate key error collection: x.${BookedLead.collection.collectionName} index: booked_lead_normalized_job_no_unique dup key: { normalized_job_no: "P1" }` }, true],
+    [{ code: 11000, message: `E11000 duplicate key error collection: x.${BookedLead.collection.collectionName} index: normalized_job_no_1 dup key: { normalized_job_no: "P1" }` }, true],
+    [{ code: 11000, keyPattern: { normalized_job_no: 1 }, message: "E11000 duplicate key error collection: x.call_leads index: normalized_job_no_1 dup key" }, false],
     [{ code: 11000, keyPattern: { provider: 1, normalized_job_no: 1 }, message: "index: granot_record_link_active_job_unique dup key" }, false],
     [{ code: 11000, keyPattern: { idempotency_key: 1 } }, false],
     [{ code: 112 }, false],
     [null, false],
   ];
+  assert.equal(BookedLead.collection.collectionName, "booked_leads", "the real collection name the message carries");
   for (const [error, expected] of cases) assert.equal(isBookingJobNumberDuplicateKey(error), expected, JSON.stringify(error));
 });
 

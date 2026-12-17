@@ -114,6 +114,7 @@ export function isBookingJobNumberDuplicateKey(error: unknown): boolean {
     if (keys.length !== 1 || keys[0] !== "normalized_job_no") return false;
   }
   const message = typeof record.message === "string" ? record.message : "";
-  // The collection is checked too: CallLead has a non-unique index with the default name `normalized_job_no_1`.
-  return BOOKED_LEAD_NORMALIZED_JOB_INDEX.accepted_names.some((name) => message.includes(`.bookedleads index: ${name} `));
+  // The collection (from the model, `booked_leads`) is checked too: CallLead has an index with the same default name.
+  const collection = BookedLead.collection.collectionName;
+  return BOOKED_LEAD_NORMALIZED_JOB_INDEX.accepted_names.some((name) => message.includes(`.${collection} index: ${name} `));
 }
