@@ -175,6 +175,7 @@ import {
   sheetSyncRecordStatusQuerySchema,
   sheetSyncJobStatusQuerySchema,
   deleteSheetReceiptQuerySchema,
+  sheetSyncQueueQuerySchema,
   sheetSyncRunsQuerySchema,
   sheetSyncRetrySchema,
   sheetContainsSchema,
@@ -218,6 +219,7 @@ import {
   getAdminResourceDetail,
   getRecordSheetStatus,
   getSheetSyncJobStatuses,
+  getSheetSyncQueue,
   getSheetSyncHealth,
   getSheetSyncRunDetail,
   globalAdminSearch,
@@ -476,6 +478,7 @@ router.get(
 router.get("/api/v1/admin/sheet-sync/jobs", handleSheetSyncJobs);
 router.get("/api/v1/admin/sheet-sync/record-status", handleSheetSyncRecordStatus);
 router.get("/api/v1/admin/sheet-sync/job-status", handleSheetSyncJobStatus);
+router.get("/api/v1/admin/sheet-sync/queue", handleSheetSyncQueue);
 router.get("/api/v1/admin/sheet-sync/runs", handleSheetSyncRuns);
 router.get("/api/v1/admin/sheet-sync/runs/:id", handleSheetSyncRunDetail);
 router.post("/api/v1/admin/sheet-sync/retry", handleSheetSyncRetry);
@@ -1704,6 +1707,19 @@ async function handleSheetSyncJobStatus(req: Request, res: Response) {
     const parsed = sheetSyncJobStatusQuerySchema.parse(req.query);
     await connectMongo();
     const data = await getSheetSyncJobStatuses(parsed);
+    return res.json({ ok: true, data });
+  } catch (error) {
+    return sendError(req, res, error);
+  }
+}
+
+/** The read-only Sheet queue tab (sanitized). Signed Owner or Admin dashboard actor only. */
+async function handleSheetSyncQueue(req: Request, res: Response) {
+  try {
+    requireRegistryReadActor(req, getVantageAuth(req));
+    const parsed = sheetSyncQueueQuerySchema.parse(req.query);
+    await connectMongo();
+    const data = await getSheetSyncQueue(parsed);
     return res.json({ ok: true, data });
   } catch (error) {
     return sendError(req, res, error);

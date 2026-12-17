@@ -15,6 +15,7 @@ import { planExpectedSheetTabs, type SheetContainsRecordFlags } from "../googleS
 import { isDeleteResource, type SheetSyncEntityModel, type SheetSyncResource } from "../../config/domain";
 import type {
   SheetSyncJobStatusQuery,
+  SheetSyncQueueQuery,
   SheetSyncJobsQuery,
   SheetSyncRecordStatusQuery,
   SheetSyncRunsQuery,
@@ -355,6 +356,61 @@ export async function getSheetSyncJobStatuses(query: SheetSyncJobStatusQuery) {
       records: await sheetJobRecords(job),
     }))),
     missing: ids.filter((id) => !byId.has(id)),
+  };
+}
+
+const QUEUE_VIEW_STATUSES: Record<SheetSyncQueueQuery["view"], Array<"pending" | "retrying" | "processing" | "failed" | "synced">> = {
+  awaiting: ["pending", "retrying", "processing"],
+  failed: ["failed"],
+  synced: ["synced"],
+};
+const QUEUE_JOB_FIELDS = {
+  status: 1, resource: 1, operation: 1, entity_model: 1, entity_id: 1, attempts: 1,
+  due_at: 1, createdAt: 1, updatedAt: 1, last_error_at: 1,
+} as const;
+
+/**
+ * The read-only Sheet queue tab (Owner, December 17: UI experience, no granular control): counts per view and one
+ * bounded page of jobs, newest due first (served by the `{status, due_at, …}` index). Each job names the record it
+ * writes and its stage. No error text, lease owner, tombstone, coalescing key or spreadsheet id leaves the server;
+ * a failure is a state. Retry stays automatic, and the Owner-gated retry belongs to the security upgrade.
+ */
+export async function getSheetSyncQueue(query: SheetSyncQueueQuery) {
+  const views = Object.keys(QUEUE_VIEW_STATUSES) as Array<SheetSyncQueueQuery["view"]>;
+  const [counts, jobs] = await Promise.all([
+    Promise.all(views.map((view) => SheetSyncJob.countDocuments({ status: { $in: QUEUE_VIEW_STATUSES[view] } }))),
+    SheetSyncJob.find({ status: { $in: QUEUE_VIEW_STATUSES[query.view] } })
+      .sort({ due_at: -1, _id: -1 })
+      .skip((query.page - 1) * query.limit)
+      .limit(query.limit + 1)
+      .select(QUEUE_JOB_FIELDS)
+      .lean<Array<{
+        _id: mongoose.Types.ObjectId; status: string; resource: SheetSyncResource; operation?: string; entity_model: SheetSyncEntityModel;
+        entity_id: string; attempts?: number; due_at?: Date; createdAt?: Date; updatedAt?: Date; last_error_at?: Date;
+      }>>(),
+  ]);
+  const mode = getSheetSyncMode();
+  return {
+    mode,
+    view: query.view,
+    counts: Object.fromEntries(views.map((view, index) => [view, counts[index]])) as Record<SheetSyncQueueQuery["view"], number>,
+    page: query.page,
+    has_next_page: jobs.length > query.limit,
+    items: jobs.slice(0, query.limit).map((job) => ({
+      id: job._id.toString(),
+      status: job.status,
+      stage: mode === "queued" ? recordSheetStage(job.status) : ("not_tracked" as RecordSheetStage),
+      resource: job.resource,
+      removal: isDeleteResource(job.resource),
+      operation: job.operation ?? null,
+      entity_model: job.entity_model,
+      entity_id: job.entity_id,
+      attempts: job.attempts ?? 0,
+      due_at: job.due_at ?? null,
+      created_at: job.createdAt ?? null,
+      updated_at: job.updatedAt ?? null,
+      last_error_at: job.last_error_at ?? null,
+    })),
   };
 }
 

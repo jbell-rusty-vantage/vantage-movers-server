@@ -64,6 +64,22 @@ export const deleteSheetReceiptQuerySchema = z
   .object({ sheet_receipt: z.enum(["true", "false"]).optional() })
   .strip();
 
+/** The Sheet queue tab's views: awaiting (pending, retrying, processing), failed, synced. */
+export const SHEET_SYNC_QUEUE_VIEWS = ["awaiting", "failed", "synced"] as const;
+export type SheetSyncQueueView = (typeof SHEET_SYNC_QUEUE_VIEWS)[number];
+
+/**
+ * `GET /api/v1/admin/sheet-sync/queue` query: the read-only Sheet queue tab. Pages are bounded (deep skips on the
+ * large synced set are refused rather than scanned).
+ */
+export const sheetSyncQueueQuerySchema = z
+  .object({
+    view: z.enum(SHEET_SYNC_QUEUE_VIEWS).default("awaiting"),
+    limit: z.coerce.number().int().min(1).max(50).default(25),
+    page: z.coerce.number().int().min(1).max(40).default(1),
+  })
+  .strip();
+
 /** `GET /api/v1/admin/sheet-sync/runs` filters. */
 export const sheetSyncRunsQuerySchema = z
   .object({
@@ -101,5 +117,6 @@ export type SheetSyncJobsQuery = z.infer<typeof sheetSyncJobsQuerySchema>;
 export type SheetSyncRecordStatusQuery = z.infer<typeof sheetSyncRecordStatusQuerySchema>;
 export type SheetSyncRunsQuery = z.infer<typeof sheetSyncRunsQuerySchema>;
 export type SheetSyncJobStatusQuery = z.infer<typeof sheetSyncJobStatusQuerySchema>;
+export type SheetSyncQueueQuery = z.infer<typeof sheetSyncQueueQuerySchema>;
 export type SheetSyncRetryInput = z.infer<typeof sheetSyncRetrySchema>;
 export type SheetContainsInput = z.infer<typeof sheetContainsSchema>;

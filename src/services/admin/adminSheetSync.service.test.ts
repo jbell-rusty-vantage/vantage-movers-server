@@ -5,7 +5,7 @@ import { SheetSyncJob } from "../../models/SheetSyncJob";
 import { BookedLead } from "../../models/BookedLead";
 import { CancelledLead } from "../../models/CancelledLead";
 import { FormLead } from "../../models/FormLead";
-import { getRecordSheetStatus, getSheetSyncJobStatuses, receiptJob, recordSheetStage, retrySheetSyncJobs } from "./adminSheetSync.service";
+import { getRecordSheetStatus, getSheetSyncJobStatuses, getSheetSyncQueue, receiptJob, recordSheetStage, retrySheetSyncJobs } from "./adminSheetSync.service";
 
 const original: Record<string, unknown> = {
   find: SheetSyncJob.find,
@@ -187,6 +187,40 @@ test("getSheetSyncJobStatuses lists every record each job writes, sanitized, and
     (BookedLead as any).findById = originals.booked;
     (CancelledLead as any).findById = originals.cancelled;
     (FormLead as any).findById = originals.form;
+    restoreEnv("SHEET_SYNC_MODE", originals.mode);
+  }
+});
+
+test("getSheetSyncQueue pages one view newest due first, counts every view and never leaks error or lease data", async () => {
+  const filters: unknown[] = [];
+  const counted: unknown[] = [];
+  const job = (status: string, resource = "booking_chain") => ({
+    _id: new mongoose.Types.ObjectId(), status, resource, operation: "booked_lead.update", entity_model: "BookedLead", entity_id: "b".repeat(24),
+    attempts: 2, last_error: "secret detail", lease_owner: "worker-1", tombstone: { previous_targets: [{ spreadsheet_id: "sheet-secret-id" }] }, coalescing_key: "booking_chain:x",
+  });
+  const originals = { find: SheetSyncJob.find, count: SheetSyncJob.countDocuments, mode: process.env.SHEET_SYNC_MODE };
+  (SheetSyncJob as any).countDocuments = (filter: unknown) => {
+    counted.push(filter);
+    return Promise.resolve(counted.length * 10);
+  };
+  (SheetSyncJob as any).find = (filter: unknown) => {
+    filters.push(filter);
+    return chain([job("failed"), job("failed", "delete_booked_lead"), job("failed")]);
+  };
+  try {
+    process.env.SHEET_SYNC_MODE = "queued";
+    const queue = await getSheetSyncQueue({ view: "failed", limit: 2, page: 1 });
+    assert.deepEqual(filters[0], { status: { $in: ["failed"] } });
+    assert.deepEqual(counted, [{ status: { $in: ["pending", "retrying", "processing"] } }, { status: { $in: ["failed"] } }, { status: { $in: ["synced"] } }]);
+    assert.deepEqual(queue.counts, { awaiting: 10, failed: 20, synced: 30 });
+    assert.equal(queue.has_next_page, true, "a third job means another page");
+    assert.deepEqual(queue.items.map((item) => [item.stage, item.removal]), [["failed", false], ["failed", true]]);
+    assert.doesNotMatch(JSON.stringify(queue), /secret detail|worker-1|sheet-secret-id|coalescing|tombstone/);
+    process.env.SHEET_SYNC_MODE = "legacy";
+    assert.equal((await getSheetSyncQueue({ view: "failed", limit: 2, page: 1 })).items[0]!.stage, "not_tracked");
+  } finally {
+    (SheetSyncJob as any).find = originals.find;
+    (SheetSyncJob as any).countDocuments = originals.count;
     restoreEnv("SHEET_SYNC_MODE", originals.mode);
   }
 });

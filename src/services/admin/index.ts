@@ -11,6 +11,7 @@ export { getAdminModels, type AdminModels, type AdminResource } from "./adminSco
 export {
   getRecordSheetStatus,
   getSheetSyncJobStatuses,
+  getSheetSyncQueue,
   getSheetSyncHealth,
   getSheetSyncRunDetail,
   listSheetSyncJobs,
