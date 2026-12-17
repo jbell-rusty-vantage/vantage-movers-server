@@ -4,7 +4,7 @@ import mongoose from "mongoose";
 import { SheetSyncJob } from "../../models/SheetSyncJob";
 import { BookedLead } from "../../models/BookedLead";
 import { CancelledLead } from "../../models/CancelledLead";
-import { getRecordSheetStatus, recordSheetStage, retrySheetSyncJobs } from "./adminSheetSync.service";
+import { getRecordSheetStatus, receiptJob, recordSheetStage, retrySheetSyncJobs } from "./adminSheetSync.service";
 
 const original: Record<string, unknown> = {
   find: SheetSyncJob.find,
@@ -82,33 +82,63 @@ test("recordSheetStage maps outbox statuses to the receipt stages", () => {
   }
 });
 
-test("getRecordSheetStatus returns a sanitized receipt with the cancelled booking's rows", async () => {
+test("getRecordSheetStatus returns a sanitized receipt from the job that holds the latest save", async () => {
   const cancellationId = new mongoose.Types.ObjectId();
   const bookingId = new mongoose.Types.ObjectId();
-  const jobId = new mongoose.Types.ObjectId();
+  const olderActive = new mongoose.Types.ObjectId();
+  const newerSynced = new mongoose.Types.ObjectId();
   const originals = {
     cancelled: CancelledLead.findById,
     booked: BookedLead.findById,
+    find: SheetSyncJob.find,
     findOne: SheetSyncJob.findOne,
+    mode: process.env.SHEET_SYNC_MODE,
   };
   (CancelledLead as any).findById = () =>
-    chain({ booked_lead: bookingId, sheet_sync: [{ target: "cancelled_deals", tab_name: "Cancelled Deals", status: "synced", row_number: 514 }] });
+    chain({
+      booked_lead: bookingId,
+      sheet_sync: [{ target: "cancelled_deals", spreadsheet_id: "sheet-secret-id", tab_name: "Cancelled Deals", status: "synced", row_number: 514 }],
+    });
   (BookedLead as any).findById = () =>
-    chain({ sheet_sync: [{ target: "booked_deals", tab_name: "Booked Deals", status: "pending" }] });
-  (SheetSyncJob as any).findOne = () =>
-    chain({ _id: jobId, status: "processing", resource: "cancellation_chain", attempts: 1, last_error: "secret detail", lease_owner: "worker-1" });
+    chain({ sheet_sync: [{ target: "booked_deals", spreadsheet_id: "sheet-secret-id", tab_name: "Booked Deals", status: "pending" }] });
+  // A newer job already synced, but the latest save coalesced onto an older job that is retrying.
+  (SheetSyncJob as any).find = () =>
+    chain([{ _id: olderActive, status: "retrying", resource: "cancellation_chain", attempts: 1, last_error: "secret detail", lease_owner: "worker-1" }]);
+  (SheetSyncJob as any).findOne = () => chain({ _id: newerSynced, status: "synced", resource: "cancellation_chain", attempts: 1 });
   try {
-    const receipt = await getRecordSheetStatus({ entity_model: "CancelledLead", entity_id: cancellationId.toString() });
+    const query = { entity_model: "CancelledLead" as const, entity_id: cancellationId.toString() };
+    process.env.SHEET_SYNC_MODE = "queued";
+    const receipt = await getRecordSheetStatus(query);
     assert.equal(receipt.stage, "in_process");
+    assert.equal(receipt.job!.id, olderActive.toString());
     assert.deepEqual(Object.keys(receipt.job!).sort(), ["attempts", "created_at", "id", "last_error_at", "resource", "status", "updated_at"]);
-    assert.doesNotMatch(JSON.stringify(receipt), /secret detail|worker-1/);
+    assert.doesNotMatch(JSON.stringify(receipt), /secret detail|worker-1|sheet-secret-id/);
     assert.deepEqual(receipt.targets.map((t) => [t.record, t.tab_name, t.row_number]), [
       ["self", "Cancelled Deals", 514],
       ["booking", "Booked Deals", null],
     ]);
+    // Outside queued mode a save writes no job, so an older job must not speak for it.
+    process.env.SHEET_SYNC_MODE = "legacy";
+    assert.equal((await getRecordSheetStatus(query)).stage, "not_tracked");
   } finally {
     (CancelledLead as any).findById = originals.cancelled;
     (BookedLead as any).findById = originals.booked;
+    (SheetSyncJob as any).find = originals.find;
     (SheetSyncJob as any).findOne = originals.findOne;
+    restoreEnv("SHEET_SYNC_MODE", originals.mode);
+  }
+});
+
+test("receiptJob prefers an active job, processing or retrying first, over the latest finished one", () => {
+  const job = (id: string, status: string) => ({ _id: new mongoose.Types.ObjectId(id.padStart(24, "0")), status });
+  const synced = job("9", "synced");
+  const cases: Array<[Array<ReturnType<typeof job>>, ReturnType<typeof job> | null, string | null]> = [
+    [[], synced, "synced"],
+    [[job("1", "pending")], synced, "pending"],
+    [[job("2", "pending"), job("1", "processing")], synced, "processing"],
+    [[], null, null],
+  ];
+  for (const [active, latest, expected] of cases) {
+    assert.equal(receiptJob(active, latest)?.status ?? null, expected);
   }
 });

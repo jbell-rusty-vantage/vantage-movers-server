@@ -35,7 +35,8 @@ export const sheetSyncJobsQuerySchema = z
 export const sheetSyncRecordStatusQuerySchema = z
   .object({
     entity_model: z.enum(SHEET_SYNC_ENTITY_MODELS),
-    entity_id: objectIdSchema,
+    // Outbox jobs store `entity_id` as a lowercase hex string.
+    entity_id: objectIdSchema.transform((id) => id.toLowerCase()),
   })
   .strip();
 

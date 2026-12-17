@@ -169,9 +169,25 @@ function receiptTargets(record: "self" | "booking", entries: SheetSyncTargetLike
   }));
 }
 
+const ACTIVE_RECEIPT_STATUSES = ["pending", "retrying", "processing"] as const;
+const RECEIPT_JOB_FIELDS = { status: 1, resource: 1, attempts: 1, createdAt: 1, updatedAt: 1, last_error_at: 1 } as const;
+
+type ReceiptJob = { _id: mongoose.Types.ObjectId; status: string };
+
 /**
- * Sanitized write receipt for one saved record: the newest outbox job (reads
- * the `{entity_model, entity_id, status}` index) and the record's stored
+ * The job that speaks for the record's latest save. Any still-active job wins over a finished one:
+ * a new save can coalesce onto an older `pending`/`retrying` job (keeping its old `createdAt`) after a
+ * newer job already synced, and a booking can hold jobs under two coalescing keys (`booked_lead`,
+ * `booking_chain`). Among active jobs a `processing` or `retrying` one is shown first; with none active,
+ * the most recently updated job.
+ */
+export function receiptJob<J extends ReceiptJob>(active: readonly J[], latest: J | null): J | null {
+  return active.find((job) => job.status === "processing" || job.status === "retrying") ?? active[0] ?? latest;
+}
+
+/**
+ * Sanitized write receipt for one saved record: its active outbox job, else the
+ * most recently updated one (`receiptJob`; reads the `{entity_model, entity_id, status}` index) and the record's stored
  * sheet targets. A cancellation also carries its booking's targets because the
  * cancellation chain rewrites the Booked Deals row. Read-only; no error text,
  * lease owner or tombstone data leaves the server.
@@ -186,21 +202,27 @@ export async function getRecordSheetStatus(query: SheetSyncRecordStatusQuery) {
     throw new V1ServiceError("Record not found", 404);
   }
 
-  const [job, booking] = await Promise.all([
-    SheetSyncJob.findOne({ entity_model: query.entity_model, entity_id: query.entity_id })
-      .sort({ createdAt: -1 })
-      .select({ status: 1, resource: 1, attempts: 1, createdAt: 1, updatedAt: 1, last_error_at: 1 })
+  const entity = { entity_model: query.entity_model, entity_id: query.entity_id };
+  const [active, latest, booking] = await Promise.all([
+    SheetSyncJob.find({ ...entity, status: { $in: ACTIVE_RECEIPT_STATUSES } })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(10)
+      .select(RECEIPT_JOB_FIELDS)
       .lean(),
+    SheetSyncJob.findOne(entity).sort({ updatedAt: -1, _id: -1 }).select(RECEIPT_JOB_FIELDS).lean(),
     query.entity_model === "CancelledLead" && doc.booked_lead
       ? BookedLead.findById(doc.booked_lead).select({ sheet_sync: 1 }).lean<{ sheet_sync?: SheetSyncTargetLike[] }>()
       : Promise.resolve(null),
   ]);
 
+  const mode = getSheetSyncMode();
+  const job = receiptJob(active, latest);
   return {
     entity_model: query.entity_model,
     entity_id: query.entity_id,
-    mode: getSheetSyncMode(),
-    stage: recordSheetStage(job?.status),
+    mode,
+    // Only queued mode writes a job per save; in legacy/disabled mode an older job says nothing about this one.
+    stage: mode === "queued" ? recordSheetStage(job?.status) : "not_tracked",
     job: job
       ? {
           id: job._id.toString(),
