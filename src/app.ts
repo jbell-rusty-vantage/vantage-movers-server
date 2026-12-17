@@ -33,6 +33,7 @@ import salesIntelligenceCronRoutes from "./routes/sales-intelligence-cron.routes
 import salesOutreachRoutes from "./routes/sales-outreach.routes";
 import salesOutreachCronRoutes from "./routes/sales-outreach-cron.routes";
 import salesOutreachContactCronRoutes from "./routes/sales-outreach-contact-cron.routes";
+import { saveSheetSyncReceiptMiddleware } from "./services/sheetSync/saveSheetSyncReceipt";
 
 
 const app = express();
@@ -55,6 +56,8 @@ app.use(httpLogger);
 app.use(cors(corsOptions));
 app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ extended: true, limit: "5mb" }));
+// Signed dashboard writes answer with the sheet jobs they queued (`sheet_sync`); see saveSheetSyncReceipt.ts.
+app.use(saveSheetSyncReceiptMiddleware);
 app.use(ringCentralWebhookRoutes);
 app.use(granotWebhookRoutes);
 app.use(ringCentralWebhookLocalRoutes);

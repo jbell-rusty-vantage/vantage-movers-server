@@ -3,7 +3,8 @@ import type { ClientSession } from "mongoose";
 import { getSheetSyncMode } from "../../config/domain";
 import { connectMongo, withTransaction } from "../../db";
 import { logger } from "../../logger";
-import { enqueueSheetSyncJob } from "./sheetSyncOutbox.service";
+import { enqueueSheetSyncJob, enqueueSheetSyncJobWithRef } from "./sheetSyncOutbox.service";
+import type { SaveSheetSyncJobRef } from "./saveSheetSyncCollector";
 import { publishSheetSyncWakeup } from "./sheetSyncQueue.service";
 import { sheetSyncLogContext, type FullSheetSyncJob } from "./sheetSyncJobs";
 import {
@@ -101,15 +102,18 @@ export async function runSheetSyncWrite<T>(
  * Only acts in `queued` mode. In `legacy`/`disabled` mode it is a no-op; those
  * modes rely on `finalizeSheetSync` (called after commit) to schedule or skip
  * the sync.
+ *
+ * Returns the job the save created or joined (`coalesced`), or null when nothing
+ * was queued. The same reference is recorded for the save receipt.
  */
 export async function persistSheetSyncIntent(
   job: FullSheetSyncJob,
   session?: ClientSession,
-): Promise<void> {
+): Promise<SaveSheetSyncJobRef | null> {
   if (getSheetSyncMode() !== "queued") {
-    return;
+    return null;
   }
-  await enqueueSheetSyncJob(job, { session, createdBy: "api" });
+  return (await enqueueSheetSyncJobWithRef(job, { session, createdBy: "api" })).ref;
 }
 
 /**

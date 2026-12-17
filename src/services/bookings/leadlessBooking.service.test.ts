@@ -84,7 +84,7 @@ test("Owner leadless create opens owner_booking case and sets booking_origin", a
     prepared,
     { now: new Date("2026-05-21T12:00:00.000Z") },
     undefined,
-    { persistSheetSyncIntent: async () => undefined },
+    { persistSheetSyncIntent: async () => null },
   );
 
   assert.equal(savedBooking!.booking_origin, "owner_booking");
@@ -116,7 +116,7 @@ test("Best Relocation import leadless keeps external_sheet_ingestion and no book
     { ...prepared, isBestRelocationImport: true },
     { now: new Date("2026-05-21T12:00:00.000Z") },
     undefined,
-    { persistSheetSyncIntent: async () => undefined },
+    { persistSheetSyncIntent: async () => null },
   );
 
   assert.equal(savedBooking!.booking_origin, undefined);

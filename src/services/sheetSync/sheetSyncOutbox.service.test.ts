@@ -7,6 +7,8 @@ import {
   enqueueSheetSyncTombstone,
 } from "./sheetSyncOutbox.service";
 import { persistSheetSyncIntent } from "./sheetSyncCoordinator";
+import { collectSaveSheetSyncJobs } from "./saveSheetSyncCollector";
+import { withSaveSheetSync } from "./saveSheetSyncReceipt";
 
 type FindOneAndUpdateCall = { filter: any; update: any; options: any };
 
@@ -24,14 +26,21 @@ afterEach(() => {
   }
 });
 
-function stubFindOneAndUpdate(): FindOneAndUpdateCall[] {
+/** Stubs the upsert; `joinsExisting` makes it report that an active job was already there. */
+function stubFindOneAndUpdate(joinsExisting = false): FindOneAndUpdateCall[] {
   const calls: FindOneAndUpdateCall[] = [];
   (SheetSyncJob as any).findOneAndUpdate = (filter: any, update: any, options: any) => {
     calls.push({ filter, update, options });
     return Promise.resolve({
-      _id: new mongoose.Types.ObjectId(),
-      due_at: update.$min?.due_at ?? new Date(),
-      priority: update.$max?.priority ?? 0,
+      value: {
+        _id: new mongoose.Types.ObjectId(),
+        resource: update.$set.resource,
+        entity_model: update.$set.entity_model,
+        entity_id: update.$set.entity_id,
+        due_at: update.$min?.due_at ?? new Date(),
+        priority: update.$max?.priority ?? 0,
+      },
+      lastErrorObject: { updatedExisting: joinsExisting },
     });
   };
   return calls;
@@ -84,25 +93,52 @@ test("enqueueSheetSyncTombstone cancels the superseded upsert then writes the de
   assert.ok(findCalls[0].update.$min.due_at instanceof Date);
 });
 
-test("persistSheetSyncIntent only writes the outbox in queued mode", async () => {
-  const calls = stubFindOneAndUpdate();
+test("persistSheetSyncIntent returns and records the job each save created or joined, or none", async () => {
   const job = {
     resource: "source_lead" as const,
     operation: "call_lead.update",
     leadModel: "CallLead" as const,
     leadId: "lead-9",
   };
+  const cases: Array<[mode: string, joinsExisting: boolean, expected: null | { coalesced: boolean }]> = [
+    ["legacy", false, null],
+    ["disabled", false, null],
+    ["queued", false, { coalesced: false }],
+    ["queued", true, { coalesced: true }],
+  ];
+  for (const [mode, joinsExisting, expected] of cases) {
+    const calls = stubFindOneAndUpdate(joinsExisting);
+    process.env.SHEET_SYNC_MODE = mode;
+    const { result: ref, jobs } = await collectSaveSheetSyncJobs(() => persistSheetSyncIntent(job));
+    assert.equal(calls.length, expected ? 1 : 0, `${mode}: outbox writes`);
+    if (!expected) {
+      assert.equal(ref, null, `${mode}: no job`);
+      assert.deepEqual(jobs, [], `${mode}: nothing recorded`);
+      continue;
+    }
+    assert.equal(calls[0].filter.coalescing_key, "source_lead:CallLead:lead-9");
+    assert.equal(calls[0].options.includeResultMetadata, true);
+    assert.deepEqual(
+      { entity_model: ref!.entity_model, entity_id: ref!.entity_id, resource: ref!.resource, coalesced: ref!.coalesced },
+      { entity_model: "CallLead", entity_id: "lead-9", resource: "source_lead", coalesced: expected.coalesced },
+    );
+    assert.deepEqual(jobs, [ref], "the save receipt names the same job");
+  }
+});
 
-  process.env.SHEET_SYNC_MODE = "legacy";
-  await persistSheetSyncIntent(job);
-  assert.equal(calls.length, 0, "legacy mode must not write an outbox job");
-
-  process.env.SHEET_SYNC_MODE = "disabled";
-  await persistSheetSyncIntent(job);
-  assert.equal(calls.length, 0, "disabled mode must not write an outbox job");
-
+test("withSaveSheetSync adds the jobs only to a successful envelope and flags an unnamed replay", () => {
   process.env.SHEET_SYNC_MODE = "queued";
-  await persistSheetSyncIntent(job);
-  assert.equal(calls.length, 1, "queued mode writes exactly one outbox job");
-  assert.equal(calls[0].filter.coalescing_key, "source_lead:CallLead:lead-9");
+  const ref = { job_id: "a".repeat(24), resource: "booking_chain" as const, entity_model: "BookedLead" as const, entity_id: "b".repeat(24), coalesced: false };
+  const cases: Array<[body: unknown, status: number, jobs: typeof ref[], replayed: boolean, expected: unknown]> = [
+    [{ ok: true, data: { _id: "x" } }, 201, [ref], false, { mode: "queued", jobs: [ref] }],
+    [{ ok: true, data: {} }, 200, [], false, { mode: "queued", jobs: [] }],
+    [{ ok: true, data: { replayed: true } }, 200, [], false, { mode: "queued", jobs: [], replayed: true }],
+    [{ ok: true, data: {} }, 200, [], true, { mode: "queued", jobs: [], replayed: true }],
+    [{ ok: false, error: "no" }, 409, [ref], false, undefined],
+    [{ ok: true, data: {} }, 409, [ref], false, undefined],
+  ];
+  for (const [body, status, jobs, replayed, expected] of cases) {
+    const answer = withSaveSheetSync(body, status, jobs, replayed) as Record<string, unknown>;
+    assert.deepEqual(answer.sheet_sync, expected);
+  }
 });

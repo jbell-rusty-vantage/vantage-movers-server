@@ -10,6 +10,7 @@ import type { GranotLifecycleOfficialBookingDetails } from "../../validation/v1/
 import type { CreateLeadFromGranotInput } from "../granotLifecycle/createLeadFromGranot";
 import type { SynchronizeLeadExecution } from "../granotLifecycle/synchronizeLeadTypes";
 import type { ObservationChannel } from "../granotLifecycle/types";
+import { recordSaveSheetSyncReplay } from "../sheetSync/saveSheetSyncCollector";
 import type { DurableActor } from "../durableWork";
 import type { CorrectRecordLinkInput, DiscrepancyNoActionInput, DiscrepancyOwnerCommandResult, ReEvaluateDiscrepancyInput } from "../granotLifecycle/discrepancyOwnerCommands";
 import type {
@@ -201,6 +202,8 @@ export function assertOwnerCommandIdempotencyKey(value: string): void {
 export function toCompatibilityCanonicalCommandResult(
   outcome: CanonicalCommandExecutionOutcome,
 ): CompatibilityCanonicalCommandResult {
+  // A replay queues no sheet job; the save receipt names the jobs the original command queued.
+  if (outcome.replayed) recordSaveSheetSyncReplay(outcome.result.entity_refs);
   return {
     status: outcome.replayed ? "already_applied" : "applied",
     entity_refs: outcome.result.entity_refs,

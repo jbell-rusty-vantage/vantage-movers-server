@@ -4,7 +4,8 @@ import mongoose from "mongoose";
 import { SheetSyncJob } from "../../models/SheetSyncJob";
 import { BookedLead } from "../../models/BookedLead";
 import { CancelledLead } from "../../models/CancelledLead";
-import { getRecordSheetStatus, receiptJob, recordSheetStage, retrySheetSyncJobs } from "./adminSheetSync.service";
+import { FormLead } from "../../models/FormLead";
+import { getRecordSheetStatus, getSheetSyncJobStatuses, receiptJob, recordSheetStage, retrySheetSyncJobs } from "./adminSheetSync.service";
 
 const original: Record<string, unknown> = {
   find: SheetSyncJob.find,
@@ -140,5 +141,52 @@ test("receiptJob prefers an active job, processing or retrying first, over the l
   ];
   for (const [active, latest, expected] of cases) {
     assert.equal(receiptJob(active, latest)?.status ?? null, expected);
+  }
+});
+
+test("getSheetSyncJobStatuses lists every record each job writes, sanitized, and names retired ids", async () => {
+  const oid = () => new mongoose.Types.ObjectId().toString();
+  const [bookingId, leadId, cancellationId] = [oid(), oid(), oid()];
+  const [chainJob, cancelJob, leadJob, deleteJob, retired] = [oid(), oid(), oid(), oid(), oid()];
+  const secretRow = (tab: string, row?: number) => ({ target: tab, spreadsheet_id: "sheet-secret-id", tab_name: tab, status: row ? "synced" : "pending", row_number: row });
+  const docs: Record<string, unknown> = {
+    [bookingId]: { lead_ref: new mongoose.Types.ObjectId(leadId), lead_model: "FormLead", sheet_sync: [secretRow("Booked Deals", 812)] },
+    [leadId]: { duplicate: false, source_company: "tbm_leads", sheet_sync: [secretRow("Forms")] },
+    [cancellationId]: { booked_lead: new mongoose.Types.ObjectId(bookingId), sheet_sync: [secretRow("Cancelled Deals", 40)] },
+  };
+  const job = (id: string, resource: string, entity_model: string, entity_id: string, status: string) =>
+    ({ _id: new mongoose.Types.ObjectId(id), resource, entity_model, entity_id, status, attempts: 1, last_error: "secret detail", lease_owner: "worker-1", tombstone: { previous_targets: [secretRow("Booked Deals", 9)] } });
+  const originals = { find: SheetSyncJob.find, booked: BookedLead.findById, cancelled: CancelledLead.findById, form: FormLead.findById, mode: process.env.SHEET_SYNC_MODE };
+  (SheetSyncJob as any).find = () => chain([
+    job(chainJob, "booking_chain", "BookedLead", bookingId, "synced"),
+    job(cancelJob, "cancellation_chain", "CancelledLead", cancellationId, "processing"),
+    job(leadJob, "source_lead", "FormLead", leadId, "pending"),
+    job(deleteJob, "delete_booked_lead", "BookedLead", oid(), "failed"),
+  ]);
+  for (const model of [BookedLead, CancelledLead, FormLead] as any[]) model.findById = (id: string) => chain(docs[id] ?? null);
+  try {
+    process.env.SHEET_SYNC_MODE = "queued";
+    const status = await getSheetSyncJobStatuses({ ids: [chainJob, cancelJob, leadJob, deleteJob, retired] });
+    const summary = status.jobs.map((entry) => [
+      entry.stage,
+      entry.records.map((record) => `${record.record}:${record.expected_tabs.join("+")}:${record.rows.map((row) => `${row.tab_name}@${row.row_number ?? "-"}`).join("+")}${record.removal ? ":removal" : ""}`),
+    ]);
+    assert.deepEqual(summary, [
+      ["written", ["booking:Booked Deals:Booked Deals@812", "lead:Forms:Forms@-"]],
+      ["in_process", ["cancellation:Cancelled Deals:Cancelled Deals@40", "booking:Booked Deals:Booked Deals@812", "lead:Forms:Forms@-"]],
+      ["created", ["lead:Forms:Forms@-"]],
+      ["failed", ["booking:::removal"]],
+    ]);
+    assert.deepEqual(status.missing, [retired], "a retired job is reported, not an error");
+    assert.doesNotMatch(JSON.stringify(status), /secret detail|worker-1|sheet-secret-id|previous_targets/);
+    process.env.SHEET_SYNC_MODE = "legacy";
+    const legacy = await getSheetSyncJobStatuses({ ids: [chainJob] });
+    assert.equal(legacy.jobs[0].stage, "not_tracked", "outside queued mode a job never reads written");
+  } finally {
+    (SheetSyncJob as any).find = originals.find;
+    (BookedLead as any).findById = originals.booked;
+    (CancelledLead as any).findById = originals.cancelled;
+    (FormLead as any).findById = originals.form;
+    restoreEnv("SHEET_SYNC_MODE", originals.mode);
   }
 });
