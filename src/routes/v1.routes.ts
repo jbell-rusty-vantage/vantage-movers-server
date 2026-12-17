@@ -167,6 +167,7 @@ import {
   movingCarrierImportSchema,
   movingCarrierUpdateSchema,
   sheetSyncJobsQuerySchema,
+  sheetSyncRecordStatusQuerySchema,
   sheetSyncRunsQuerySchema,
   sheetSyncRetrySchema,
   sheetContainsSchema,
@@ -208,6 +209,7 @@ import {
   exportAdminResourceCsv,
   getAdminFacets,
   getAdminResourceDetail,
+  getRecordSheetStatus,
   getSheetSyncHealth,
   getSheetSyncRunDetail,
   globalAdminSearch,
@@ -464,6 +466,7 @@ router.get(
   handleGoogleMapsGeocodingHealth,
 );
 router.get("/api/v1/admin/sheet-sync/jobs", handleSheetSyncJobs);
+router.get("/api/v1/admin/sheet-sync/record-status", handleSheetSyncRecordStatus);
 router.get("/api/v1/admin/sheet-sync/runs", handleSheetSyncRuns);
 router.get("/api/v1/admin/sheet-sync/runs/:id", handleSheetSyncRunDetail);
 router.post("/api/v1/admin/sheet-sync/retry", handleSheetSyncRetry);
@@ -1666,6 +1669,19 @@ async function handleSheetSyncJobs(req: Request, res: Response) {
     await connectMongo();
     const parsed = sheetSyncJobsQuerySchema.parse(req.query);
     const data = await listSheetSyncJobs(parsed);
+    return res.json({ ok: true, data });
+  } catch (error) {
+    return sendError(req, res, error);
+  }
+}
+
+/** Write receipt for one saved record. Signed Owner or Admin dashboard actor only. */
+async function handleSheetSyncRecordStatus(req: Request, res: Response) {
+  try {
+    requireRegistryReadActor(req, getVantageAuth(req));
+    const parsed = sheetSyncRecordStatusQuerySchema.parse(req.query);
+    await connectMongo();
+    const data = await getRecordSheetStatus(parsed);
     return res.json({ ok: true, data });
   } catch (error) {
     return sendError(req, res, error);

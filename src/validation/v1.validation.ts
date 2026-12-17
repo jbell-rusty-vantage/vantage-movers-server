@@ -173,10 +173,12 @@ export {
 
 export {
   sheetSyncJobsQuerySchema,
+  sheetSyncRecordStatusQuerySchema,
   sheetSyncRunsQuerySchema,
   sheetSyncRetrySchema,
   sheetContainsSchema,
   type SheetSyncJobsQuery,
+  type SheetSyncRecordStatusQuery,
   type SheetSyncRunsQuery,
   type SheetSyncRetryInput,
   type SheetContainsInput,

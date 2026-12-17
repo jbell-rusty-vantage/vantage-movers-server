@@ -5,10 +5,15 @@ import { logger } from "../../logger";
 import { SheetSyncAttempt } from "../../models/SheetSyncAttempt";
 import { SheetSyncJob } from "../../models/SheetSyncJob";
 import { SheetSyncRun } from "../../models/SheetSyncRun";
+import { BookedLead } from "../../models/BookedLead";
+import { CallLead } from "../../models/CallLead";
+import { CancelledLead } from "../../models/CancelledLead";
+import { FormLead } from "../../models/FormLead";
 import { runSheetSyncDrain } from "../sheetSync";
 import { V1ServiceError } from "../v1ServiceError";
 import type {
   SheetSyncJobsQuery,
+  SheetSyncRecordStatusQuery,
   SheetSyncRunsQuery,
   SheetSyncRetryInput,
 } from "../../validation/v1.validation";
@@ -111,6 +116,104 @@ export async function getSheetSyncRunDetail(id: string) {
   }
   const attempts = await SheetSyncAttempt.find({ run_id: id }).sort({ createdAt: 1 }).lean();
   return { run, attempts: attempts.map(attempt => ({ ...attempt, google_reasons: attempt.google_reasons ?? [] })) };
+}
+
+/** Receipt stage a filer sees for one saved record's sheet write. */
+export type RecordSheetStage = "created" | "in_process" | "written" | "failed" | "not_tracked";
+
+/**
+ * Maps the record's newest outbox job to the receipt stage. "written" means the
+ * worker finished the write; it does not prove the row's values (that is the
+ * separate Owner contains check). A cancelled job was superseded by a delete
+ * tombstone and no longer tracks this record's write.
+ */
+export function recordSheetStage(status: string | null | undefined): RecordSheetStage {
+  switch (status) {
+    case "pending":
+      return "created";
+    case "processing":
+    case "retrying":
+      return "in_process";
+    case "synced":
+      return "written";
+    case "failed":
+      return "failed";
+    default:
+      return "not_tracked";
+  }
+}
+
+type SheetSyncTargetLike = {
+  target?: string;
+  tab_name?: string;
+  row_number?: number;
+  status?: string;
+  last_synced_at?: Date;
+};
+
+const RECORD_MODELS: Record<SheetSyncRecordStatusQuery["entity_model"], mongoose.Model<any>> = {
+  FormLead,
+  CallLead,
+  BookedLead,
+  CancelledLead,
+};
+
+function receiptTargets(record: "self" | "booking", entries: SheetSyncTargetLike[] | undefined) {
+  return (entries ?? []).map((entry) => ({
+    record,
+    target: entry.target ?? null,
+    tab_name: entry.tab_name ?? null,
+    status: entry.status ?? null,
+    row_number: entry.row_number ?? null,
+    last_synced_at: entry.last_synced_at ?? null,
+  }));
+}
+
+/**
+ * Sanitized write receipt for one saved record: the newest outbox job (reads
+ * the `{entity_model, entity_id, status}` index) and the record's stored
+ * sheet targets. A cancellation also carries its booking's targets because the
+ * cancellation chain rewrites the Booked Deals row. Read-only; no error text,
+ * lease owner or tombstone data leaves the server.
+ */
+export async function getRecordSheetStatus(query: SheetSyncRecordStatusQuery) {
+  const model = RECORD_MODELS[query.entity_model];
+  const doc = await model
+    .findById(query.entity_id)
+    .select({ sheet_sync: 1, booked_lead: 1 })
+    .lean<{ sheet_sync?: SheetSyncTargetLike[]; booked_lead?: mongoose.Types.ObjectId }>();
+  if (!doc) {
+    throw new V1ServiceError("Record not found", 404);
+  }
+
+  const [job, booking] = await Promise.all([
+    SheetSyncJob.findOne({ entity_model: query.entity_model, entity_id: query.entity_id })
+      .sort({ createdAt: -1 })
+      .select({ status: 1, resource: 1, attempts: 1, createdAt: 1, updatedAt: 1, last_error_at: 1 })
+      .lean(),
+    query.entity_model === "CancelledLead" && doc.booked_lead
+      ? BookedLead.findById(doc.booked_lead).select({ sheet_sync: 1 }).lean<{ sheet_sync?: SheetSyncTargetLike[] }>()
+      : Promise.resolve(null),
+  ]);
+
+  return {
+    entity_model: query.entity_model,
+    entity_id: query.entity_id,
+    mode: getSheetSyncMode(),
+    stage: recordSheetStage(job?.status),
+    job: job
+      ? {
+          id: job._id.toString(),
+          status: job.status,
+          resource: job.resource,
+          attempts: job.attempts ?? 0,
+          created_at: job.createdAt ?? null,
+          updated_at: job.updatedAt ?? null,
+          last_error_at: job.last_error_at ?? null,
+        }
+      : null,
+    targets: [...receiptTargets("self", doc.sheet_sync), ...receiptTargets("booking", booking?.sheet_sync)],
+  };
 }
 
 /**
