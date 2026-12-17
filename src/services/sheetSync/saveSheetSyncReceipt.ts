@@ -104,6 +104,12 @@ function answerWithSaveSheetSync(res: Response, read: () => SaveSheetSyncRecords
       })
       .catch((error: unknown) => {
         logger.error({ err: error, msg: "sheet_sync.save_receipt.send_failed" });
+        // Answer without the receipt rather than leave the request hanging.
+        try {
+          if (!res.headersSent) send(body);
+        } catch (sendError) {
+          logger.error({ err: sendError, msg: "sheet_sync.save_receipt.fallback_send_failed" });
+        }
       });
     return res;
   }) as Response["json"];

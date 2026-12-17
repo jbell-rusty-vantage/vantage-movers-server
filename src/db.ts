@@ -101,14 +101,21 @@ export async function withTransaction<T>(
   try {
     let result: T | undefined;
     let assigned = false;
-    // Each attempt starts from the save receipt as it was before the transaction (an aborted attempt's
-    // outbox jobs never committed).
+    // Each attempt, and a failed transaction, puts the save receipt back to how it was before the
+    // transaction: an aborted attempt's outbox jobs never committed.
     const beginAttempt = saveSheetSyncAttemptGuard();
-    await session.withTransaction(async () => {
+    try {
+      await session.withTransaction(async () => {
+        beginAttempt();
+        result = await fn(session);
+        assigned = true;
+      });
+    } catch (error) {
+      // Nothing committed: a caller that turns this error into an answer (e.g. an idempotent replay)
+      // must not name the failed attempt's jobs.
       beginAttempt();
-      result = await fn(session);
-      assigned = true;
-    });
+      throw error;
+    }
     if (!assigned) {
       // Should be unreachable: withTransaction throws on failure.
       throw new Error("Transaction completed without producing a result");
