@@ -113,7 +113,9 @@ export function inSmsOffHours(now: Date, graceMs: number): boolean {
 /**
  * SMS: fresh while the worst mailbox is known complete within the capture freshness tolerance. A stale watermark
  * reads `off_hours` (reason `outside_staffed_hours`), not `delayed`, during SMS off hours when the worst mailbox
- * was complete within tolerance of the last poll close; a gap that began before the close stays `delayed`.
+ * was complete within one tolerance of the last poll close and no current mailbox's latest sync failed
+ * (`mailboxError`). A gap that began more than one tolerance before the close, or a failing mailbox (an expired
+ * credential at night), stays `delayed`, with the failing mailbox's error code as the reason.
  */
 function smsFreshness(
   now: Date,
@@ -121,10 +123,12 @@ function smsFreshness(
   lastUpdatedAt: Date | null,
   reason: string | null,
   timing: DeskTiming,
+  mailboxError: string | null = null,
 ): SalesOutreachFreshness["sms"] {
   const tolerance = timing.capture_freshness_tolerance_ms;
   const offHours =
     !!knownCompleteThrough &&
+    !mailboxError &&
     inSmsOffHours(now, tolerance) &&
     knownCompleteThrough.getTime() >= lastSmsPollClose(now).getTime() - tolerance;
   const state: SalesOutreachFreshness["sms"]["state"] = !knownCompleteThrough
@@ -144,7 +148,7 @@ function smsFreshness(
         ? null
         : state === "off_hours"
           ? "outside_staffed_hours"
-          : (reason ?? (state === "unknown" ? "no_capture_state" : "capture_behind")),
+          : (reason ?? mailboxError ?? (state === "unknown" ? "no_capture_state" : "capture_behind")),
     last_confirmation_at: null,
     last_webhook_at: null,
     pending: null,
@@ -249,7 +253,11 @@ export function composeFreshness(input: {
       (min, row) => (row.last_finished_at && (!min || row.last_finished_at < min) ? row.last_finished_at : min),
       null,
     );
-    sms = { ...smsFreshness(now, worst, lastUpdated, missing ? "mailbox_without_coverage" : null, timing), pending: smsPendingOf(input.sms_mailboxes) };
+    const mailboxError = input.sms_mailboxes.find((row) => row.last_error_code)?.last_error_code ?? null;
+    sms = {
+      ...smsFreshness(now, worst, lastUpdated, missing ? "mailbox_without_coverage" : null, timing, mailboxError),
+      pending: smsPendingOf(input.sms_mailboxes),
+    };
   }
   return {
     calls: callsFreshness(now, input.calls, input.last_call_webhook_at, timing),
