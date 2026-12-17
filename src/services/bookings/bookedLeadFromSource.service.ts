@@ -26,7 +26,7 @@ import {
 import { requireBestRelocationImportSource } from "./bestRelocationImportGuard";
 import { createLeadlessBookingInTransaction } from "./leadlessBooking.service";
 import { finalizeSheetSync } from "../sheetSync";
-import { assertLeadBookableForNewBooking } from "./newBookingGuard";
+import { assertLeadBookableForNewBooking, NewBookingRefusedError } from "./newBookingGuard";
 import {
   evaluateOwnerCallLeadMatch,
   isBestRelocationFromSource,
@@ -125,6 +125,7 @@ export async function createBookedLeadFromSourceInTransaction(
   const input = createBookedLeadFromSourceSchema.parse(rawInput);
   const plan = await resolveFromSourceAttach(input, tx.session);
   if (plan.kind === "owner_pending") {
+    if (input.require_unbooked_lead) await refuseUnbookableCallLead(plan, tx.session);
     return persistOwnerFromSourcePendingInTransaction(input, plan, tx);
   }
   const { lead, leadModel, jobNo, bookingOrigin } = plan;
@@ -202,6 +203,7 @@ export async function createBookedLeadFromSourceInTransaction(
       submission_id: input.submission_id,
       customer_name: input.customer_name,
       customer_phone: input.customer_phone,
+      refuse_existing_booking: input.require_unbooked_lead === true,
       allow_inactive_agents: isBestRelocationImport,
       set_primary_agent_as_receiver: isBestRelocationImport,
       receiver_agent_source_value: isBestRelocationImport
@@ -485,4 +487,20 @@ async function persistOwnerFromSourcePending(
     total_binder_amount: booking.total_binder_amount,
     reconciliation_case_id: pending.reconciliation_case_id,
   };
+}
+
+/**
+ * Book lead on a Call Lead (`require_unbooked_lead`): the matched lead turned out booked, cancelled or a duplicate,
+ * or the job number is held. Refuse instead of filing a leadless booking with a reconciliation case. A Call Lead
+ * that simply did not match keeps the pending-case path.
+ */
+async function refuseUnbookableCallLead(
+  plan: Extract<FromSourceAttachPlan, { kind: "owner_pending" }>,
+  session?: ClientSession,
+) {
+  const reason = plan.extras.reason;
+  if (reason === "lead_already_booked" || reason === "lead_cancelled" || reason === "duplicate_lead") {
+    throw new NewBookingRefusedError(reason, null);
+  }
+  await assertLeadBookableForNewBooking({ lead: { _id: "pending" }, jobNo: plan.jobNo, session });
 }
