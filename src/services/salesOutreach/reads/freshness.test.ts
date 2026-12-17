@@ -133,22 +133,24 @@ test("row coverage can only lower capture coverage; unrecognized coverage counts
 
 test("SMS reads off_hours, not delayed, outside the poll window when capture was current at the 20:30 close", () => {
   // December: New York is UTC-5. The poll window is [07:45, 20:30) New York, close 01:30Z.
-  const cases: Array<[string, string, string, string | null]> = [
+  const cases: Array<[string, string, string, string | null, string?]> = [
     ["2026-12-16T23:00:00Z", "2026-12-16T22:45:00Z", "delayed", "capture_behind"], // 18:00, 15 min behind in hours
     ["2026-12-17T03:00:00Z", "2026-12-17T02:58:00Z", "fresh", null], // 22:00, a webhook sync just ran
     ["2026-12-17T03:00:00Z", "2026-12-17T01:28:00Z", "off_hours", "outside_staffed_hours"], // 22:00, current at close
     ["2026-12-17T03:00:00Z", "2026-12-17T00:00:00Z", "delayed", "capture_behind"], // 22:00, gap began at 19:00
     ["2026-12-17T12:50:00Z", "2026-12-17T01:28:00Z", "off_hours", "outside_staffed_hours"], // 07:50, first poll pending
     ["2026-12-17T13:05:00Z", "2026-12-17T01:28:00Z", "delayed", "capture_behind"], // 08:05, past the grace
+    ["2026-12-18T03:00:00Z", "2026-12-17T01:28:00Z", "delayed", "capture_behind"], // a night later: the close moved on
+    ["2026-12-17T03:00:00Z", "2026-12-17T01:28:00Z", "delayed", "provider_request_failed", "provider_request_failed"], // night sync failing
   ];
-  for (const [now, through, state, reason] of cases) {
+  for (const [now, through, state, reason, error] of cases) {
     const freshness = composeFreshness({
       now: new Date(now),
       timing: DEFAULTS,
       calls: null,
       last_call_webhook_at: null,
       sms_capture_enabled: true,
-      sms_mailboxes: [row("rep_sms:101", through)],
+      sms_mailboxes: [row("rep_sms:101", through, null, error ?? null)],
       granot_last_observed_at: null,
     });
     salesOutreachFreshnessSchema.parse(freshness);
