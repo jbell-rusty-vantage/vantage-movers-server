@@ -364,6 +364,8 @@ const QUEUE_VIEW_STATUSES: Record<SheetSyncQueueQuery["view"], Array<"pending" |
   failed: ["failed"],
   synced: ["synced"],
 };
+/** `{status: 1, due_at: 1, priority: -1, createdAt: 1}` read backwards: newest due first, served by the index. */
+export const QUEUE_SORT = { due_at: -1, priority: 1, createdAt: -1 } as const;
 const QUEUE_JOB_FIELDS = {
   status: 1, resource: 1, operation: 1, entity_model: 1, entity_id: 1, attempts: 1,
   due_at: 1, createdAt: 1, updatedAt: 1, last_error_at: 1,
@@ -371,16 +373,23 @@ const QUEUE_JOB_FIELDS = {
 
 /**
  * The read-only Sheet queue tab (Owner, December 17: UI experience, no granular control): counts per view and one
- * bounded page of jobs, newest due first (served by the `{status, due_at, …}` index). Each job names the record it
- * writes and its stage. No error text, lease owner, tombstone, coalescing key or spreadsheet id leaves the server;
- * a failure is a state. Retry stays automatic, and the Owner-gated retry belongs to the security upgrade.
+ * bounded page of jobs, newest due first. Each job names the record it writes and its stage. No error text, lease
+ * owner, tombstone, coalescing key or spreadsheet id leaves the server; a failure is a state. Retry stays automatic,
+ * and the Owner-gated retry belongs to the security upgrade.
+ *
+ * Cost: the sort is the `{status, due_at, priority: -1, createdAt}` index read backwards, so a page is an index walk
+ * with no in-memory sort, even on the ~170k synced jobs. Awaiting and failed are counted exactly (small sets); the
+ * synced count is the collection estimate minus the other statuses, flagged approximate, so no page load walks the
+ * synced keys. `cancelled` jobs belong to no view.
  */
 export async function getSheetSyncQueue(query: SheetSyncQueueQuery) {
-  const views = Object.keys(QUEUE_VIEW_STATUSES) as Array<SheetSyncQueueQuery["view"]>;
-  const [counts, jobs] = await Promise.all([
-    Promise.all(views.map((view) => SheetSyncJob.countDocuments({ status: { $in: QUEUE_VIEW_STATUSES[view] } }))),
+  const [awaiting, failed, cancelled, total, jobs] = await Promise.all([
+    SheetSyncJob.countDocuments({ status: { $in: QUEUE_VIEW_STATUSES.awaiting } }),
+    SheetSyncJob.countDocuments({ status: { $in: QUEUE_VIEW_STATUSES.failed } }),
+    SheetSyncJob.countDocuments({ status: "cancelled" }),
+    SheetSyncJob.estimatedDocumentCount(),
     SheetSyncJob.find({ status: { $in: QUEUE_VIEW_STATUSES[query.view] } })
-      .sort({ due_at: -1, _id: -1 })
+      .sort(QUEUE_SORT)
       .skip((query.page - 1) * query.limit)
       .limit(query.limit + 1)
       .select(QUEUE_JOB_FIELDS)
@@ -393,7 +402,9 @@ export async function getSheetSyncQueue(query: SheetSyncQueueQuery) {
   return {
     mode,
     view: query.view,
-    counts: Object.fromEntries(views.map((view, index) => [view, counts[index]])) as Record<SheetSyncQueueQuery["view"], number>,
+    counts: { awaiting, failed, synced: Math.max(0, total - awaiting - failed - cancelled) },
+    /** Views whose count is an estimate (the collection's metadata count, not a scan). */
+    approximate_counts: ["synced"] as const,
     page: query.page,
     has_next_page: jobs.length > query.limit,
     items: jobs.slice(0, query.limit).map((job) => ({

@@ -27,11 +27,11 @@ afterEach(() => {
 });
 
 /** Minimal chainable query stub that resolves to `result` on await/.lean(). */
-function chain(result: unknown) {
+function chain(result: unknown, calls: Record<string, unknown> = {}) {
   const q: any = {
-    sort: () => q,
-    skip: () => q,
-    limit: () => q,
+    sort: (value: unknown) => ((calls.sort = value), q),
+    skip: (value: unknown) => ((calls.skip = value), q),
+    limit: (value: unknown) => ((calls.limit = value), q),
     select: () => q,
     lean: () => Promise.resolve(result),
     then: (resolve: (v: unknown) => void) => resolve(result),
@@ -191,36 +191,42 @@ test("getSheetSyncJobStatuses lists every record each job writes, sanitized, and
   }
 });
 
-test("getSheetSyncQueue pages one view newest due first, counts every view and never leaks error or lease data", async () => {
+test("getSheetSyncQueue walks the status index newest due first, pages, counts without scanning synced, and never leaks error or lease data", async () => {
   const filters: unknown[] = [];
   const counted: unknown[] = [];
+  const calls: Record<string, unknown> = {};
   const job = (status: string, resource = "booking_chain") => ({
     _id: new mongoose.Types.ObjectId(), status, resource, operation: "booked_lead.update", entity_model: "BookedLead", entity_id: "b".repeat(24),
     attempts: 2, last_error: "secret detail", lease_owner: "worker-1", tombstone: { previous_targets: [{ spreadsheet_id: "sheet-secret-id" }] }, coalescing_key: "booking_chain:x",
   });
-  const originals = { find: SheetSyncJob.find, count: SheetSyncJob.countDocuments, mode: process.env.SHEET_SYNC_MODE };
+  const originals = { find: SheetSyncJob.find, count: SheetSyncJob.countDocuments, estimate: SheetSyncJob.estimatedDocumentCount, mode: process.env.SHEET_SYNC_MODE };
+  const counts = [3, 2, 5];
   (SheetSyncJob as any).countDocuments = (filter: unknown) => {
     counted.push(filter);
-    return Promise.resolve(counted.length * 10);
+    return Promise.resolve(counts[counted.length - 1]);
   };
+  (SheetSyncJob as any).estimatedDocumentCount = () => Promise.resolve(1000);
   (SheetSyncJob as any).find = (filter: unknown) => {
     filters.push(filter);
-    return chain([job("failed"), job("failed", "delete_booked_lead"), job("failed")]);
+    return chain([job("failed"), job("failed", "delete_booked_lead"), job("failed")], calls);
   };
   try {
     process.env.SHEET_SYNC_MODE = "queued";
-    const queue = await getSheetSyncQueue({ view: "failed", limit: 2, page: 1 });
+    const queue = await getSheetSyncQueue({ view: "failed", limit: 2, page: 2 });
     assert.deepEqual(filters[0], { status: { $in: ["failed"] } });
-    assert.deepEqual(counted, [{ status: { $in: ["pending", "retrying", "processing"] } }, { status: { $in: ["failed"] } }, { status: { $in: ["synced"] } }]);
-    assert.deepEqual(queue.counts, { awaiting: 10, failed: 20, synced: 30 });
-    assert.equal(queue.has_next_page, true, "a third job means another page");
+    assert.deepEqual(calls, { sort: { due_at: -1, priority: 1, createdAt: -1 }, skip: 2, limit: 3 }, "the index read backwards; page 2 skips one page, one extra row means another page");
+    assert.deepEqual(counted, [{ status: { $in: ["pending", "retrying", "processing"] } }, { status: { $in: ["failed"] } }, { status: "cancelled" }], "synced is never counted by scan");
+    assert.deepEqual([queue.counts, queue.approximate_counts], [{ awaiting: 3, failed: 2, synced: 990 }, ["synced"]]);
+    assert.equal(queue.has_next_page, true);
     assert.deepEqual(queue.items.map((item) => [item.stage, item.removal]), [["failed", false], ["failed", true]]);
     assert.doesNotMatch(JSON.stringify(queue), /secret detail|worker-1|sheet-secret-id|coalescing|tombstone/);
     process.env.SHEET_SYNC_MODE = "legacy";
+    counted.length = 0;
     assert.equal((await getSheetSyncQueue({ view: "failed", limit: 2, page: 1 })).items[0]!.stage, "not_tracked");
   } finally {
     (SheetSyncJob as any).find = originals.find;
     (SheetSyncJob as any).countDocuments = originals.count;
+    (SheetSyncJob as any).estimatedDocumentCount = originals.estimate;
     restoreEnv("SHEET_SYNC_MODE", originals.mode);
   }
 });

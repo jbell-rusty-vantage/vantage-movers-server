@@ -69,8 +69,8 @@ export const SHEET_SYNC_QUEUE_VIEWS = ["awaiting", "failed", "synced"] as const;
 export type SheetSyncQueueView = (typeof SHEET_SYNC_QUEUE_VIEWS)[number];
 
 /**
- * `GET /api/v1/admin/sheet-sync/queue` query: the read-only Sheet queue tab. Pages are bounded (deep skips on the
- * large synced set are refused rather than scanned).
+ * `GET /api/v1/admin/sheet-sync/queue` query: the read-only Sheet queue tab. Pages walk the status index, and the
+ * page cap bounds how far one request skips along it.
  */
 export const sheetSyncQueueQuerySchema = z
   .object({
