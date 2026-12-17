@@ -7,8 +7,14 @@ import {
   enqueueSheetSyncTombstone,
 } from "./sheetSyncOutbox.service";
 import { persistSheetSyncIntent } from "./sheetSyncCoordinator";
-import { collectSaveSheetSyncJobs } from "./saveSheetSyncCollector";
-import { withSaveSheetSync } from "./saveSheetSyncReceipt";
+import express from "express";
+import {
+  collectSaveSheetSyncJobs,
+  recordSaveSheetSyncJob,
+  recordSaveSheetSyncReplay,
+  saveSheetSyncAttemptGuard,
+} from "./saveSheetSyncCollector";
+import { saveSheetSyncReceiptMiddleware } from "./saveSheetSyncReceipt";
 
 type FindOneAndUpdateCall = { filter: any; update: any; options: any };
 
@@ -126,19 +132,59 @@ test("persistSheetSyncIntent returns and records the job each save created or jo
   }
 });
 
-test("withSaveSheetSync adds the jobs only to a successful envelope and flags an unnamed replay", () => {
+test("dashboard writes answer with the jobs they recorded; everything else is left as it was", async () => {
   process.env.SHEET_SYNC_MODE = "queued";
-  const ref = { job_id: "a".repeat(24), resource: "booking_chain" as const, entity_model: "BookedLead" as const, entity_id: "b".repeat(24), coalesced: false };
-  const cases: Array<[body: unknown, status: number, jobs: typeof ref[], replayed: boolean, expected: unknown]> = [
-    [{ ok: true, data: { _id: "x" } }, 201, [ref], false, { mode: "queued", jobs: [ref] }],
-    [{ ok: true, data: {} }, 200, [], false, { mode: "queued", jobs: [] }],
-    [{ ok: true, data: { replayed: true } }, 200, [], false, { mode: "queued", jobs: [], replayed: true }],
-    [{ ok: true, data: {} }, 200, [], true, { mode: "queued", jobs: [], replayed: true }],
-    [{ ok: false, error: "no" }, 409, [ref], false, undefined],
-    [{ ok: true, data: {} }, 409, [ref], false, undefined],
-  ];
-  for (const [body, status, jobs, replayed, expected] of cases) {
-    const answer = withSaveSheetSync(body, status, jobs, replayed) as Record<string, unknown>;
-    assert.deepEqual(answer.sheet_sync, expected);
+  const ref = (id: string) => ({ job_id: id.repeat(24), resource: "booking_chain" as const, entity_model: "BookedLead" as const, entity_id: "b".repeat(24), coalesced: false });
+  const originalFind = SheetSyncJob.find;
+  (SheetSyncJob as any).find = () => ({
+    sort: () => ({ limit: () => ({ select: () => ({ lean: async () => [{ _id: "c".repeat(24), status: "synced", resource: "booking_chain", entity_model: "BookedLead", entity_id: "b".repeat(24) }] }) }) }),
+  });
+  const app = express();
+  app.use(saveSheetSyncReceiptMiddleware);
+  app.post("/api/v1/save", async (_req, res) => {
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    recordSaveSheetSyncJob(ref("a"));
+    return res.status(201).json({ ok: true, data: { id: 1 } });
+  });
+  app.post("/api/v1/retried", async (_req, res) => {
+    const beginAttempt = saveSheetSyncAttemptGuard();
+    beginAttempt();
+    recordSaveSheetSyncJob(ref("a")); // aborted attempt: never committed
+    beginAttempt();
+    return res.json({ ok: true, data: {} });
+  });
+  app.post("/api/v1/replay", async (_req, res) => {
+    recordSaveSheetSyncReplay([{ model: "BookedLead", id: "b".repeat(24) }, { model: "Customer", id: "d".repeat(24) }]);
+    return res.json({ ok: true, data: {} });
+  });
+  app.post("/api/v1/granot-replay", (_req, res) => res.json({ ok: true, data: { replayed: true } }));
+  app.post("/api/v1/refused", async (_req, res) => {
+    recordSaveSheetSyncJob(ref("a"));
+    return res.status(409).json({ ok: false, error: "no" });
+  });
+  app.delete("/api/v1/gone", (_req, res) => res.status(204).send());
+  const server = app.listen(0);
+  const port = (server.address() as { port: number }).port;
+  const call = async (method: string, path: string, signed = true) => {
+    const response = await fetch(`http://127.0.0.1:${port}${path}`, { method, headers: signed ? { "x-vantage-admin-user-id": "u1" } : {} });
+    const text = await response.text();
+    return [response.status, text ? (JSON.parse(text) as Record<string, unknown>).sheet_sync : "empty"];
+  };
+  try {
+    const cases: Array<[method: string, path: string, signed: boolean, expected: [number, unknown]]> = [
+      ["POST", "/api/v1/save", true, [201, { mode: "queued", jobs: [ref("a")] }]],
+      ["POST", "/api/v1/save", false, [201, undefined]],
+      ["POST", "/api/v1/retried", true, [200, { mode: "queued", jobs: [] }]],
+      ["POST", "/api/v1/replay", true, [200, { mode: "queued", jobs: [{ ...ref("c"), replayed: true }] }]],
+      ["POST", "/api/v1/granot-replay", true, [200, { mode: "queued", jobs: [], replayed: true }]],
+      ["POST", "/api/v1/refused", true, [409, undefined]],
+      ["DELETE", "/api/v1/gone", true, [204, "empty"]],
+    ];
+    for (const [method, path, signed, expected] of cases) {
+      assert.deepEqual(await call(method, path, signed), expected, `${method} ${path} signed=${signed}`);
+    }
+  } finally {
+    server.close();
+    (SheetSyncJob as any).find = originalFind;
   }
 });

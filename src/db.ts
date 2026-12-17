@@ -3,6 +3,7 @@ import mongoose, { type ClientSession } from "mongoose";
 import { MONGO_DATABASE_NAME } from "./config/domain";
 import { ServiceUnavailableError } from "./services/errors";
 import { logger } from "./logger";
+import { saveSheetSyncAttemptGuard } from "./services/sheetSync/saveSheetSyncCollector";
 
 interface MongooseCache {
   conn: typeof mongoose | null;
@@ -100,7 +101,11 @@ export async function withTransaction<T>(
   try {
     let result: T | undefined;
     let assigned = false;
+    // Each attempt starts from the save receipt as it was before the transaction (an aborted attempt's
+    // outbox jobs never committed).
+    const beginAttempt = saveSheetSyncAttemptGuard();
     await session.withTransaction(async () => {
+      beginAttempt();
       result = await fn(session);
       assigned = true;
     });

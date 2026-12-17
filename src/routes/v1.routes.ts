@@ -174,6 +174,7 @@ import {
   sheetSyncJobsQuerySchema,
   sheetSyncRecordStatusQuerySchema,
   sheetSyncJobStatusQuerySchema,
+  deleteSheetReceiptQuerySchema,
   sheetSyncRunsQuerySchema,
   sheetSyncRetrySchema,
   sheetContainsSchema,
@@ -1931,6 +1932,9 @@ function handleCanonicalDelete(
       const id = getValidObjectId(req);
       await connectMongo();
       const cascade = req.query.cascade === "true";
+      // Opt-in for the dashboard receipt (validated before the delete runs): a JSON answer can carry the
+      // delete's sheet jobs (`sheet_sync`).
+      const { sheet_receipt } = deleteSheetReceiptQuerySchema.parse(req.query);
       await remove(
         id,
         cascade,
@@ -1941,8 +1945,7 @@ function handleCanonicalDelete(
           resource_id: id,
         }),
       );
-      // Opt-in for the dashboard receipt: a JSON answer can carry the delete's sheet jobs (`sheet_sync`).
-      if (req.query.sheet_receipt === "true") {
+      if (sheet_receipt === "true") {
         return res.status(200).json({ ok: true, data: { deleted: true, id } });
       }
       return res.status(204).send();
