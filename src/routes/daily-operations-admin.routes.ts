@@ -22,6 +22,7 @@ import {
   rebuildOpenDailyOperationsDay,
 } from "../services/dailyOperations/rebuild";
 import { getDailyOperationsSnapshot } from "../services/dailyOperations/snapshot";
+import { getTodaySummary } from "../services/today/todaySummary";
 
 export type DailyOperationsAdminRouteDeps = {
   connect?: typeof connectMongo;
@@ -29,6 +30,7 @@ export type DailyOperationsAdminRouteDeps = {
   getBoard?: typeof getDailyOperationsBoard;
   getGoalSummary?: typeof getDailyOperationsGoalSummary;
   getLeadSpend?: typeof getDailyOperationsLeadSpend;
+  getTodaySummary?: () => ReturnType<typeof getTodaySummary>;
   listEvents?: typeof listDailyOperationsEvents;
   rebuild?: typeof rebuildOpenDailyOperationsDay;
   findLiveEventById?: DailyOperationsLiveSseDeps["findEventById"];
@@ -91,6 +93,16 @@ export function createDailyOperationsAdminRouter(
       await connect();
       res.setHeader("Cache-Control", "private, no-store");
       return res.status(200).json({ ok: true, data: await (deps.getLeadSpend ?? getDailyOperationsLeadSpend)() });
+    } catch (error) { return sendReadViewError(res, error, requestId(req)); }
+  });
+
+  // Owner Today › Pulse totals no other read gives (exact-time comparisons, source rows, bookings per rep, callbacks).
+  router.get("/api/v1/admin/today/summary", async (req, res) => {
+    try {
+      requireRegistryOwnerActor(req, auth(req));
+      await connect();
+      res.setHeader("Cache-Control", "private, no-store");
+      return res.status(200).json({ ok: true, data: await (deps.getTodaySummary ?? (() => getTodaySummary()))() });
     } catch (error) { return sendReadViewError(res, error, requestId(req)); }
   });
 

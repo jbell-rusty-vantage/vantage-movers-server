@@ -70,11 +70,24 @@ Admin reads the board through `app/api/daily-operations-board/route.ts` and one 
 | `GET /api/v1/admin/daily-operations/goal-summary` | Owner or signed Manager | Five-minute view |
 | `GET /api/v1/admin/daily-operations/lead-spend-summary` | Owner | Five-minute view |
 | `GET /api/v1/admin/daily-operations/events` | Owner or signed Manager | Cursor page for one day, optional `lane` |
+| `GET /api/v1/admin/today/summary` | Owner | Owner Today › Pulse totals no other read gives. In-memory per instance for 60 s; writes nothing. See below |
 | `GET /api/v1/admin/daily-operations/live` | Owner or signed Manager | Retired. Returns HTTP 204. No Redis client, no Mongo tail |
 | `POST /api/v1/admin/daily-operations/rebuild` | Owner | Rebuild the open day's counters |
 | `ALL /api/cron/daily-operations-close` | `CRON_SECRET` | Hourly at minute 5 UTC. Closes every open day before today in New York |
 
 Generic Admin and Rep are denied. Reads do not mutate business records. A board read can write only its own read-view document.
+
+## Owner Today summary (Today T1, December 2026)
+
+`GET /api/v1/admin/today/summary` ([`todaySummary.ts`](../../../src/services/today/todaySummary.ts)) answers `{ ok, data }` with `as_of`, `time_zone`, `day`, `comparison_as_of` and five independent sections, each with `status: "ok" | "unavailable"`:
+
+- `totals`: leads, bookings, cancellations and texts as `{ today, yesterday_same_time }`. Both sides count this collection's facts by `metric_touches` (`leads.total`, `bookings.total`, `cancellations.total`, `messages.successful`), so they agree with the board's day document. Yesterday stops at the same New York wall-clock time (`sameTimeYesterday`; a spring-forward gap falls back to 24 hours). The hourly buckets are not used because they include the whole current hour. `yesterday_same_time` is `null` when yesterday has no day document.
+- `spend`: `today_cents`, `yesterday_same_time_cents` (same minute) and `unpriced_today`, from Insights lead facts (eligible leads only, integer cents).
+- `sources`: per Source Company: eligible leads, spend, unpriced leads, and official bookings entered today (this collection's `booking.created` / `booking.employee_pending` facts → BookedLead → the company of its lead). `unknown` is unattributed; `no_lead` and `referral` hold bookings without a lead. A company priced at $0 is free (spend 0, unpriced 0).
+- `rep_bookings`: the same bookings counted once per rep in their allocations (`agent_id` is the Agent id the Desk roster uses).
+- `callbacks_due`: active Desk callback plans with an appointment before the end of today in New York (`sales_outreach_followup_schedules`, walked through its partial active-plan index).
+
+A booking whose Daily Operations fact is missing (the known replay-skips-finalize gap) is absent from both the board and this summary. Reads use bounded indexed queries (`{ day, … occurred_at }` and `dailyops_day_kind_order`); nothing is stored.
 
 ## Redis is retired
 
