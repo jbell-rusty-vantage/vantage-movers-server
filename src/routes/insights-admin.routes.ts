@@ -18,7 +18,11 @@ import {
   InsightsPeriodError,
   moneySpendQuerySchema,
 } from "../services/insights";
-import { isRegistryError, requireRegistryOwnerActor } from "../services/operationsRegistry";
+import { createReport, loadReport, reportId, reportInput, revisionFor } from "../services/insights/reports";
+import { mongoTodaySummaryLoaders } from "../services/today/todaySummary";
+import { websiteMetrics } from "../services/insights/websites";
+import { getWorkspaceWindow, workspaceQuery } from "../services/insights/workspace";
+import { isRegistryError, requireRegistryReadActor, requireRegistryOwnerActor } from "../services/operationsRegistry";
 
 export type InsightsAdminRouteDeps = {
   connect?: typeof connectMongo;
@@ -65,6 +69,21 @@ export function createInsightsAdminRouter(deps: InsightsAdminRouteDeps = {}): Ro
     }
   };
 
+  router.post("/api/v1/admin/insights/reports", read(req=>createReport(reportInput.parse(req.body)), true));
+  router.get("/api/v1/admin/insights/reports/:id", read(req=>loadReport(reportId.parse(req.params.id)), true));
+  router.get("/api/v1/admin/insights/websites", read(async req => {
+    requireRegistryReadActor(req, auth(req));
+    return websiteMetrics(workspaceQuery.parse(req.query));
+  }, false));
+  router.get("/api/v1/admin/insights/window", read(async req => {
+    const actor = requireRegistryReadActor(req, auth(req));
+    const window = await getWorkspaceWindow(workspaceQuery.parse(req.query));
+    const r = window.current.range;
+    const pulse = actor.actorRole === "owner" && window.unit === "day" && r.partial
+      ? await mongoTodaySummaryLoaders.countTotals(r.start, new Date(r.cutoff)).catch(() => null)
+      : null;
+    return {...window, pulse, revision: revisionFor(window)};
+  }, false));
   router.get(
     "/api/v1/admin/insights/analytics",
     read((req) => (deps.analytics ?? getInsightsAnalytics)(insightsQuerySchema.parse(req.query)), false),

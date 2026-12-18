@@ -1,3 +1,4 @@
+import { STUCK_AFTER_MS } from "../systems/readers";
 import mongoose from "mongoose";
 import { waitUntil } from "@vercel/functions";
 import { getSheetSyncMode } from "../../config/domain";
@@ -360,6 +361,7 @@ export async function getSheetSyncJobStatuses(query: SheetSyncJobStatusQuery) {
 }
 
 const QUEUE_VIEW_STATUSES: Record<SheetSyncQueueQuery["view"], Array<"pending" | "retrying" | "processing" | "failed" | "synced">> = {
+  stuck: ["processing"],
   awaiting: ["pending", "retrying", "processing"],
   failed: ["failed"],
   synced: ["synced"],
@@ -383,12 +385,13 @@ const QUEUE_JOB_FIELDS = {
  * synced keys. `cancelled` jobs belong to no view.
  */
 export async function getSheetSyncQueue(query: SheetSyncQueueQuery) {
-  const [awaiting, failed, cancelled, total, jobs] = await Promise.all([
+  const stuckFilter = { status: "processing" as const, updatedAt: { $lt: new Date(Date.now()-STUCK_AFTER_MS) } };
+  const [awaiting, failed, cancelled, total, jobs, stuck] = await Promise.all([
     SheetSyncJob.countDocuments({ status: { $in: QUEUE_VIEW_STATUSES.awaiting } }),
     SheetSyncJob.countDocuments({ status: { $in: QUEUE_VIEW_STATUSES.failed } }),
     SheetSyncJob.countDocuments({ status: "cancelled" }),
     SheetSyncJob.estimatedDocumentCount(),
-    SheetSyncJob.find({ status: { $in: QUEUE_VIEW_STATUSES[query.view] } })
+    SheetSyncJob.find(query.view === "stuck" ? stuckFilter : { status: { $in: QUEUE_VIEW_STATUSES[query.view] } })
       .sort(QUEUE_SORT)
       .skip((query.page - 1) * query.limit)
       .limit(query.limit + 1)
@@ -397,12 +400,13 @@ export async function getSheetSyncQueue(query: SheetSyncQueueQuery) {
         _id: mongoose.Types.ObjectId; status: string; resource: SheetSyncResource; operation?: string; entity_model: SheetSyncEntityModel;
         entity_id: string; attempts?: number; due_at?: Date; createdAt?: Date; updatedAt?: Date; last_error_at?: Date;
       }>>(),
+    SheetSyncJob.countDocuments(stuckFilter),
   ]);
   const mode = getSheetSyncMode();
   return {
     mode,
     view: query.view,
-    counts: { awaiting, failed, synced: Math.max(0, total - awaiting - failed - cancelled) },
+    counts: { awaiting, failed, stuck, synced: Math.max(0, total - awaiting - failed - cancelled) },
     /** Views whose count is an estimate (the collection's metadata count, not a scan). */
     approximate_counts: ["synced"] as const,
     page: query.page,

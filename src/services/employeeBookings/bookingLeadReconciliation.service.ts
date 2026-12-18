@@ -60,6 +60,11 @@ import {
   CALL_LEAD_CONTACT_PHONE_PATHS,
 } from "../search/leadBrowseShared";
 
+/** Owner handoff inventory. This read never returns submissions or changes a pending case. */
+export async function pendingBookingCaseCount() {
+  return { total: await BookingLeadReconciliationCase.countDocuments({ status: "pending" }).maxTimeMS(5000) };
+}
+
 export async function listBookingLeadReconciliationCases(
   query: BookingLeadReconciliationListQuery,
 ) {

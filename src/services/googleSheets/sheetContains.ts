@@ -269,6 +269,7 @@ async function loadSheetContainsRecords(
 }
 
 type LeanContainsDoc = {
+  lead_model?: "FormLead" | "CallLead"; booked?: unknown; booked_lead?: unknown; cancelled?: unknown; lead_ref?: unknown; book_date?: Date; cancel_date?: Date; refund_amount?: number;
   _id: { toString(): string };
   name?: string | null;
   job_no?: string | null;
@@ -289,7 +290,7 @@ type LeanContainsDoc = {
   sheet_sync?: SheetSyncEntry[];
 };
 
-async function loadDocuments(
+export async function loadDocuments(
   entityModel: SheetContainsEntityModel,
   ids: string[],
 ): Promise<LeanContainsDoc[]> {

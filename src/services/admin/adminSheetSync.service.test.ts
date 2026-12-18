@@ -200,7 +200,7 @@ test("getSheetSyncQueue walks the status index newest due first, pages, counts w
     attempts: 2, last_error: "secret detail", lease_owner: "worker-1", tombstone: { previous_targets: [{ spreadsheet_id: "sheet-secret-id" }] }, coalescing_key: "booking_chain:x",
   });
   const originals = { find: SheetSyncJob.find, count: SheetSyncJob.countDocuments, estimate: SheetSyncJob.estimatedDocumentCount, mode: process.env.SHEET_SYNC_MODE };
-  const counts = [3, 2, 5];
+  const counts = [3, 2, 5, 1];
   (SheetSyncJob as any).countDocuments = (filter: unknown) => {
     counted.push(filter);
     return Promise.resolve(counts[counted.length - 1]);
@@ -215,8 +215,8 @@ test("getSheetSyncQueue walks the status index newest due first, pages, counts w
     const queue = await getSheetSyncQueue({ view: "failed", limit: 2, page: 2 });
     assert.deepEqual(filters[0], { status: { $in: ["failed"] } });
     assert.deepEqual(calls, { sort: { due_at: -1, priority: 1, createdAt: -1 }, skip: 2, limit: 3 }, "the index read backwards; page 2 skips one page, one extra row means another page");
-    assert.deepEqual(counted, [{ status: { $in: ["pending", "retrying", "processing"] } }, { status: { $in: ["failed"] } }, { status: "cancelled" }], "synced is never counted by scan");
-    assert.deepEqual([queue.counts, queue.approximate_counts], [{ awaiting: 3, failed: 2, synced: 990 }, ["synced"]]);
+    assert.deepEqual(counted.slice(0,3), [{ status: { $in: ["pending", "retrying", "processing"] } }, { status: { $in: ["failed"] } }, { status: "cancelled" }], "synced is never counted by scan");
+    assert.deepEqual([queue.counts, queue.approximate_counts], [{ awaiting: 3, failed: 2, stuck:1, synced: 990 }, ["synced"]]);
     assert.equal(queue.has_next_page, true);
     assert.deepEqual(queue.items.map((item) => [item.stage, item.removal]), [["failed", false], ["failed", true]]);
     assert.doesNotMatch(JSON.stringify(queue), /secret detail|worker-1|sheet-secret-id|coalescing|tombstone/);

@@ -24,6 +24,8 @@ export type LeadFact = {
   hour: number;
   /** Minute of the New York day (0–1439) of the real arrival, for exact same-time comparisons. */
   minute?: number;
+  arrivedAt?: Date;
+  site?: string;
   duplicate: boolean;
   billable?: boolean;
   bad_call?: boolean;
@@ -41,6 +43,7 @@ export type LeadFact = {
 export type BookingAllocation = { agent_id: string | null; agent_name: string; binder: number };
 
 export type BookingFact = {
+  enteredAt?: Date;
   id: string;
   day: string;
   binder: number;
@@ -58,6 +61,8 @@ export type BookingFact = {
 };
 
 export type CancellationFact = {
+  enteredAt?: Date;
+  refundKnown?: boolean;
   id: string;
   day: string;
   refund: number;
@@ -84,6 +89,7 @@ const num = (value: unknown): number => {
 };
 
 const LEAD_PROJECTION = {
+  source_company_site: 1,
   timestamp: 1,
   createdAt: 1,
   ingestion_origin: 1,
@@ -150,6 +156,8 @@ export function toLeadFact(catalog: InsightsCatalog, kind: "form" | "call", doc:
     day: at.day,
     hour: at.hour,
     minute: at.minute,
+    arrivedAt: leadInstant({ timestamp: doc.timestamp, createdAt: doc.createdAt, ingestion_origin: doc.ingestion_origin }) ?? undefined,
+    site: str(doc.source_company_site),
     duplicate,
     billable,
     bad_call: decision?.disposition === "bad_call_leads",
@@ -182,6 +190,7 @@ export function toBookingFact(catalog: InsightsCatalog, doc: Document, lead: Doc
     : [];
   return {
     id: str(doc._id),
+    enteredAt: doc.createdAt,
     day: doc.book_date.toISOString().slice(0, 10),
     binder: num(doc.total_binder_amount),
     deposit: num(doc.deposit_amount),
@@ -211,6 +220,7 @@ async function findLeadsByIds(ids: string[]): Promise<Map<string, Document>> {
 }
 
 const BOOKING_PROJECTION = {
+  createdAt: 1,
   book_date: 1,
   total_binder_amount: 1,
   deposit_amount: 1,
@@ -259,7 +269,7 @@ export async function loadPeriodFacts(catalog: InsightsCatalog, range: RangeLike
     loadLeadFacts(catalog, range),
     insightsCollection("booked_leads").find({ book_date: storedRange(range) }, { projection: BOOKING_PROJECTION }).toArray(),
     insightsCollection("cancelled_leads")
-      .find({ cancel_date: storedRange(range) }, { projection: { cancel_date: 1, refund_amount: 1, reason: 1, booked_lead: 1, agent: 1, book_date: 1 } })
+      .find({ cancel_date: storedRange(range) }, { projection: { createdAt: 1, cancel_date: 1, refund_amount: 1, reason: 1, booked_lead: 1, agent: 1, book_date: 1 } })
       .toArray(),
   ]);
   const bookings = await bookingFacts(catalog, bookingDocs);
@@ -285,6 +295,8 @@ export async function loadPeriodFacts(catalog: InsightsCatalog, range: RangeLike
     const booking = anyBooking.get(str(doc.booked_lead));
     cancellations.push({
       id: str(doc._id),
+      enteredAt: doc.createdAt,
+      refundKnown: doc.refund_amount != null,
       day: doc.cancel_date.toISOString().slice(0, 10),
       refund: num(doc.refund_amount),
       reason: str(doc.reason).trim() || "No reason given",

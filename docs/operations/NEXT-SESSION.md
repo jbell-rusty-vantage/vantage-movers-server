@@ -1,5 +1,7 @@
 # Resume the server optimization sprint from main
 
+**December 18 Admin integration.** [Workspace contracts and configuration](grouped-workspaces.md) cover linked field checks, Registry images, pending-case inventory and Insights. The separate optimization sequence and employee backend retirement remain unchanged.
+
 For implementation lookup across Lead-to-Booking, Granot, GCS retirement and Sheets, start at the [workflow implementation map](implementation-map.md).
 
 For questions about repeat callers, Form Fill, bad leads or the December 7 backfill, use the [current routing table and retrieval commands](../knowledge/lead-lifecycle/README.md).
