@@ -208,7 +208,8 @@ async function applyConfirmation(input: {
   assertStableCausalEvidence(caseRow, input.causal);
   const attachment = resolveConfirmAttachment({
     selected_lead: input.input.selected_lead,
-    suggested_lead: caseRow.suggested_lead
+    // A manually named customer is an explicit No lead choice.
+    suggested_lead: !input.input.customer_name && caseRow.suggested_lead
       ? {
           lead_ref: {
             model: caseRow.suggested_lead.lead_ref.model,
@@ -405,6 +406,7 @@ async function persistLeadlessConfirmation(input: {
       existingByJob.lead_ref ||
       existingByJob.lead_model ||
       existingByJob.is_referral_booking === true ||
+      (input.input.input.customer_name && existingByJob.customer_name !== input.input.input.customer_name) ||
       !sameOfficialBooking(existingByJob, input.input.input, catalogs.merchant_name) ||
       !activeLink || String(activeLink.booking_ref ?? "") !== String(existingByJob._id) ||
       activeLink.lead_ref
@@ -427,12 +429,13 @@ async function persistLeadlessConfirmation(input: {
 
   const observation = await readCaseObservation(toObjectId(input.input.causal.observation_id), input.input.session);
   const contact = observation?.contact;
-  const customerName = contact?.display_name
+  const manualName = input.input.input.customer_name;
+  const customerName = manualName || contact?.display_name
     || [contact?.first_name, contact?.last_name].filter(Boolean).join(" ")
     || undefined;
   const customer = customerName
     ? await upsertCustomerFromBookingContact(
-        { customer_name: customerName, customer_phone: contact?.phone_raw },
+        { customer_name: customerName, customer_phone: manualName ? undefined : contact?.phone_raw },
         input.input.session,
       )
     : undefined;
@@ -695,6 +698,7 @@ async function updateLeadForBooking(
 function commandBody(input: ConfirmBookingInput): GranotLifecycleConfirmBookingCommandInput {
   return {
     expected_case_revision: input.expected_case_revision,
+    ...(input.customer_name ? { customer_name: input.customer_name } : {}),
     ...(input.selected_lead ? { selected_lead: input.selected_lead } : {}),
     ...(input.out_of_scope_override_reason ? { out_of_scope_override_reason: input.out_of_scope_override_reason.trim() } : {}),
     official_booking_details: input.official_booking_details,

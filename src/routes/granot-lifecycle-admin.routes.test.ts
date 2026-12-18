@@ -402,9 +402,10 @@ test("[AC-21] [AC-24] Owner update route is strict, idempotent-envelope only, an
   assert.equal(lastUpdate, null);
 });
 
-test("[AC-28] Owner Referral create route accepts only revision plus official fields", async () => {
+test("[AC-28] Owner Referral create route accepts a customer name and rejects job overrides", async () => {
   const path = `/api/v1/admin/granot-lifecycle/booking-cases/${receiptId}/create-referral-booking`;
   const body = {
+    customer_name: "  Taylor Reed  ",
     expected_case_revision: 1,
     official_booking_details: confirmBody.official_booking_details,
   };
@@ -414,6 +415,7 @@ test("[AC-28] Owner Referral create route accepts only revision plus official fi
     body: JSON.stringify(body),
   });
   assert.equal(response.status, 201);
+  assert.equal(lastReferralCreate?.customer_name, "Taylor Reed");
   assert.equal(lastReferralCreate?.case_id, receiptId);
   assert.equal(lastReferralCreate?.idempotency_key, "unit28-referral-1");
   assert.equal("job_no" in (lastReferralCreate ?? {}), false);

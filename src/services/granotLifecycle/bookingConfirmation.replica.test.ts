@@ -497,6 +497,34 @@ function confirmOwner(caseId: mongoose.Types.ObjectId, suffix: string) {
   };
 }
 
+test("Manual customer name creates a customer without a lead even with a high suggestion", async (t) => {
+  if (!(await replicaReady(t))) return;
+  const fixture = await seed();
+  const customer_name = "Manual Customer " + fixture.caseId;
+  const customers = mongoose.connection.collection("customers");
+  t.after(async () => { await customers.deleteOne({ full_name: customer_name }); });
+  await stampSuggestion(fixture.caseId, fixture.leadId, "high", "form_ref_no_exact");
+  const result = await confirmBooking({
+    case_id: String(fixture.caseId),
+    customer_name,
+    expected_case_revision: 1,
+    official_booking_details: {
+      book_date: "2026-08-20",
+      primary_agent_id: String(fixture.agentId),
+      total_binder_amount: 10,
+      deposit_amount: 20,
+      merchant_id: String(fixture.merchantId),
+    },
+    idempotency_key: `bila02-high-auto-${fixture.caseId}`,
+    owner: confirmOwner(fixture.caseId, "high-auto"),
+  }, { flags: { ...GRANOT_LIFECYCLE_FLAG_DEFAULTS, booking_commands_enabled: true } });
+  const booking = await BookedLead.findById(result.booking_ref!.id).lean().exec();
+  assert.equal(booking?.customer_name, customer_name);
+  assert.equal(booking?.lead_ref, undefined);
+  assert.ok(booking?.customer);
+  assert.equal((await customers.findOne({ _id: booking.customer }))?.full_name, customer_name);
+});
+
 test("Confirm omit selected_lead with unique high suggestion attaches and queues booking_chain", async (t) => {
   if (!(await replicaReady(t))) return;
   const fixture = await seed();
