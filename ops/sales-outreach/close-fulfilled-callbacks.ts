@@ -35,7 +35,7 @@ async function page(after: string | undefined, approved?: Set<string>) {
           proof.eventId !== callback.fulfilled_by_event_id || current.result.callback?.outcome !== callback.outcome) return false;
       const key = JSON.stringify([proof.plan.id, proof.plan.revision, proof.eventId, proof.endedAt]);
       if (approved && !approved.has(key)) return false;
-      if (approved && !await mongoEvaluationStore.fulfillCallback(proof.plan, proof.endedAt, session)) throw new Error("Plan changed");
+      if (approved && !await mongoEvaluationStore.setCallbackFulfillment(proof.plan, proof.endedAt, session)) throw new Error("Plan changed");
       return key;
     });
     if (candidate === false) unproven++;

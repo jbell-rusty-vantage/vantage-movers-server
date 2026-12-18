@@ -117,14 +117,17 @@ export async function prepareSubjectEvaluation(
     || restrictions.length >= EVALUATION_LIMITS.restrictions || changes.length >= EVALUATION_LIMITS.assignment_changes
     || events.length >= EVALUATION_LIMITS.contact_events || links.length >= 1000;
   const callback = result.callback;
-  const plan = callback && plans.find(p => p.kind === "callback" && p.status === "active" && p.id === callback.plan_id);
-  const credit = callback && result.obligations.find(o => o.kind === "callback" && o.plan_id === callback.plan_id);
+  const plan = callback && plans.find(p => p.kind === "callback" && p.id === callback.plan_id);
+  const credit = callback && ordinary.obligations.find(o => o.kind === "callback" && o.plan_id === callback.plan_id);
   const through = input.coverage.call.complete_through;
   // Only the engine assigns credit (confirmed, unrestricted Call Log evidence). Wait for both watermarks.
-  const fulfillment = !capped && plan && callback && (callback.outcome === "fulfilled" || callback.outcome === "fulfilled_late")
+  const fulfillment = !capped && plan?.status === "active" && callback && (callback.outcome === "fulfilled" || callback.outcome === "fulfilled_late")
     && callback.fulfilled_by_event_id?.startsWith("call:") && credit?.fulfilled_at && through && credit.fulfilled_at <= through
     ? { plan, endedAt: new Date(credit.fulfilled_at), eventId: callback.fulfilled_by_event_id } : null;
-  return { subject, input, ordinary, result, doc, capped, coverage, fulfillment };
+  // A duplicate merge can withdraw credit. Never revive a prior plan over a later command.
+  const reopen = !capped && plan?.status === "fulfilled" && plan.ended_at && plan.ended_at <= asOf
+    && plans.at(-1) === plan && callback && ["open", "pending", "overdue"].includes(callback.outcome) ? plan : null;
+  return { subject, input, ordinary, result, doc, capped, coverage, fulfillment, reopen };
 }
 
 /** Evaluates one subject at `asOf` and persists the projection and retained performance facts. */
@@ -169,7 +172,8 @@ export async function persistSubjectEvaluation(
   }
   // Also handle a previously published result whose call has since reached coverage.
   const proof = prepared.fulfillment;
-  if (proof && !(await store.fulfillCallback(proof.plan, proof.endedAt, session))) throw new CsiError("REVISION_CONFLICT");
+  if (proof && !(await store.setCallbackFulfillment(proof.plan, proof.endedAt, session))) throw new CsiError("REVISION_CONFLICT");
+  if (prepared.reopen && !(await store.setCallbackFulfillment(prepared.reopen, null, session))) throw new CsiError("REVISION_CONFLICT");
   const head = await store.readProjection(subject.id, session);
   if (head && head.result_fingerprint === doc.result_fingerprint)
     return { outcome: "unchanged", subject_id: subject.id, publication_revision: head.publication_revision, next_evaluation_at: result.next_evaluation_at };

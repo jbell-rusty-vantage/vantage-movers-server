@@ -34,18 +34,20 @@ export function poolResultOf(base: EvaluateSubjectResult, shared: Pick<PoolDuty,
     oldest_actionable_due_at: overdue ? due : null, status: done ? "completed" : blocked ? "blocked" : !required ? "not_required" : +now < window.start ? "scheduled" : "due",
     completion_kind: winner ? "fulfilled_in_window" : null,
     blocked_reason: blocked ? "contact_restriction" : null };
+  // Pool replaces private routine work but retains the appointment and its coverage wake.
+  const wait = [pending ? due : null, base.callback ? base.coverage_wait.call : null].filter((t): t is string => !!t).sort()[0] ?? null;
   const result: EvaluateSubjectResult = { ...base, state: "active", workflow: "none", schedule_day: null,
     requirements: { call, sms: empty }, initial_response: null,
     oldest_actionable_due_at: overdue ? due : null,
     next_action_due_at: required > done && !blocked ? due : null,
     next_evaluation_at: new Date(Math.min(+poolNextDateAt(base.business_date), window.due > +now ? window.due + 1 : Infinity)).toISOString(),
-    coverage_wait: { call: pending ? due : null, sms: null }, obligations: [],
+    coverage_wait: { call: wait, sms: null }, obligations: [],
     flags: { ...base.flags, needs_contact: required > done && !blocked, overdue, blocked, pending,
       inherited_overdue: false, review: false },
   };
   // The stored wake is part of the row: an unchanged result must not leave a passed `next_evaluation_at` behind,
   // because its completed `due:` job fences the sweep and the row would never wake again.
   result.fingerprint = createHash("sha256").update(JSON.stringify({ date: base.business_date, required, done, winner: winner?.id ?? null,
-    blocked, pending, overdue, due, next_evaluation_at: result.next_evaluation_at, policy: configuration.value.pool })).digest("hex");
+    blocked, pending, overdue, due, ...(base.callback ? { callback: base.callback, wait } : {}), next_evaluation_at: result.next_evaluation_at, policy: configuration.value.pool })).digest("hex");
   return result;
 }

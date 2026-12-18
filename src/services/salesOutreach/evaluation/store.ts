@@ -123,7 +123,7 @@ export type EvaluationStore = {
   loadSubject(subjectId: string, session: ReadSession): Promise<DeskSubjectRow | null>;
   loadPeriods(subjectId: string, session: ReadSession): Promise<DeskPeriodRow[]>;
   loadPlans(subjectId: string, session: ReadSession): Promise<DeskPlanRow[]>;
-  fulfillCallback(plan: DeskPlanRow, endedAt: Date, session: ClientSession): Promise<boolean>;
+  setCallbackFulfillment(plan: DeskPlanRow, endedAt: Date | null, session: ClientSession): Promise<boolean>;
   loadRestrictions(contactNumberIds: readonly string[], session: ReadSession): Promise<DeskRestrictionRow[]>;
   loadAssignmentChanges(lead: DeskLeadRef, session: ReadSession): Promise<AssignmentChangeRow[]>;
   loadRepLinks(agentIds: readonly string[], session: ReadSession): Promise<RepLinkPeriod[]>;
@@ -224,10 +224,10 @@ export const mongoEvaluationStore: EvaluationStore = {
     return (rows as unknown as Array<Record<string, unknown>>).map(toPlanRow);
   },
 
-  async fulfillCallback(plan, endedAt, session) {
+  async setCallbackFulfillment(plan, endedAt, session) {
     const result = await getSalesOutreachFollowupScheduleModel().updateOne(
-      { _id: oid(plan.id), subject_id: oid(plan.subject_id), revision: plan.revision, status: "active", kind: "callback" },
-      { $set: { status: "fulfilled", ended_at: endedAt }, $inc: { revision: 1 } },
+      { _id: oid(plan.id), subject_id: oid(plan.subject_id), revision: plan.revision, status: endedAt ? "active" : "fulfilled", kind: "callback" },
+      { $set: { status: endedAt ? "fulfilled" : "active", ended_at: endedAt }, $inc: { revision: 1 } },
       { session, runValidators: true },
     );
     return result.modifiedCount === 1;
