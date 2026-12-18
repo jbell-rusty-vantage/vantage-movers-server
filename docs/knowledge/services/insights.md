@@ -1,7 +1,7 @@
 ---
 type: Service
 title: Insights
-description: Insights › Analytics (period vs comparison, rankings with rank change, five tabs), Reviews, the Outreach Desk's lead cost per rep, the live Daily Operations lead spend and Today's Money tab. Every lead is priced live from the Operations Registry lead-cost schedule.
+description: Insights › Analytics (period vs comparison, rankings with rank change, five tabs), Reviews, the Outreach Desk's lead cost per rep, the live Daily Operations lead spend and Today’s Finance tab. Every lead is priced live from the Operations Registry lead-cost schedule.
 tags: [analytics, insights, cpl, owner-dashboard]
 status: draft
 stale_after: 2027-01-06
@@ -27,10 +27,10 @@ generated:
   by: agent:claude-code
   at: 2026-10-06T23:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)
+**Platform glossary** · [Shared glossary snapshot](../../operations/shared-glossary.md)
 **Design:** workspace `dashboard-redesign-proposal/09-analytics-redesign.md` (Owner request 2026-10-06: live lead cost,
 comparisons first, live daily spend, lead cost per rep on the Desk).
-**Domain terms used:** [CPL](../../../../CONTEXT.md), [Source Company](../../../../CONTEXT.md), [Source Granularity](../../../../CONTEXT.md), [Agent Allocation](../../../../CONTEXT.md), [Receiver Agent](../../../../CONTEXT.md)
+**Domain terms used:** [CPL](../../operations/shared-glossary.md), [Source Company](../../operations/shared-glossary.md), [Source Granularity](../../operations/shared-glossary.md), [Agent Allocation](../../operations/shared-glossary.md), [Receiver Agent](../../operations/shared-glossary.md)
 
 # Insights
 
@@ -91,9 +91,13 @@ good for the business (`better`: up / down / none). Below `INSIGHTS_MIN_BASE` (2
 | `GET /api/v1/admin/insights/reviews?period&compare&from&to` | `InsightsReviewsReport` (published testimonials: averages, star histogram, monthly, newest three, `last_ingested_at`, `stale` after 14 days) | Owner, Admin |
 | `GET /api/v1/admin/insights/allocation-cost?period&compare` | `InsightsAllocationReport`: per receiver agent (the Desk's assignment) leads, allocated spend, share, by source company and feed, booked, cost per booked; every active rep and an Unassigned row | Owner (signed actor) |
 | `GET /api/v1/admin/daily-operations/lead-spend` | `InsightsLeadSpendDay`: spend today / yesterday / day before (and by this hour), hourly, by company with rate labels | Owner (signed actor) |
-| `GET /api/v1/admin/money/spend?range=today\|yesterday\|this_week\|this_month` | Today › Money (SERVER-WORK T1); `rep_cost` null + `compensation_missing` until rep pay is recorded (T3) | Owner (signed actor) |
+| `GET /api/v1/admin/money/spend?range=today\|yesterday\|this_week\|this_month` | Today › Finance uses the Money read. `rep_cost` remains null with `compensation_missing` until rep pay is recorded | Owner (signed actor) |
 
 `sources` is a comma list of Source Company slugs; it narrows leads, bookings and cancellations together.
+
+### Desk cost access
+
+[`insights-admin.routes.ts`](../../../src/routes/insights-admin.routes.ts) registers `/api/v1/admin/insights/allocation-cost` with `read(handler, true)`. Its `requireOwner` invokes `requireRegistryOwnerActor`. [Role tests](../../../src/routes/insights-admin.routes.test.ts) distinguish this Owner-only allocation from general analytics. A Manager may read [weekly Desk performance](../../operations/implementation-map.md#role-identity-and-command-boundaries) but cannot request allocation cost or full Desk configuration. Rep binder is a separate `rep-metrics` read. Owner Pulse spend comes from [Today summary](daily-operations.md#owner-today-summary-today-t1-december-2026).
 
 ## Invariants
 
