@@ -626,3 +626,11 @@ Cursors and leases live in `sales_intelligence_sync_state` (unique `scope`): `ou
 - The Pool summary's `episodes: {$elemMatch}` read has no index and scans `sales_outreach_pool_work`.
 - Queue pages pass `allowDiskUse(true)`, so a plan that falls back to a blocking sort still succeeds. Only the replica proofs check for blocking sorts.
 - `sales_outreach_refresh_requests` rows never expire. The collection grows with the number of distinct subjects ever nominated.
+
+## Callback completion and priority changes (December 18, 2026)
+
+When a priority change starts a new period, open routine calls are superseded without a miss. The old catch-up ends permanently. Earlier misses stay in history. Qualifying calls already credited that New York day reduce the new quota. The live cadence.priority_map controls the workflow. The approved ordinary map assigns 0 to New, 1 to Quoted, 2 and 3 to daily, and 5, 7 and 8 to closure. Codes 4, 6 and 9 are unmapped in ordinary cadence. Pool policy is separate.
+
+The evaluator closes the active callback in the projection transaction only for fulfilled or fulfilled_late with confirmed Call Log credit and cadence coverage through the call. It records the credit time and increments the revision. The existing coverage sweep retries lagging evidence. Pending and overdue appointments stay active until fulfilled, cancelled or replaced. Replay derives outcomes from events and preserves the original suspension interval. A nonterminal priority change preserves the appointment.
+
+For historical rows run `node --env-file=.env --import tsx ops/sales-outreach/close-fulfilled-callbacks.ts --target=vantagemovers` from the deployed checkout. The default reads up to 50 active callbacks and compares stored projection credit with a fresh read-only evaluation. Continue with `--after=<next>` when present. Only after Owner approval for a specific dry run, repeat its arguments with `--apply=<digest>`. The deployment guard runs before writes. Verify by repeating the dry run from the beginning. Investigate any unproven rows separately. No new collections or indexes.

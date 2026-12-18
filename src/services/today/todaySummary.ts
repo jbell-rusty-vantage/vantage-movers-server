@@ -14,9 +14,9 @@
  *   leads are `unknown`; bookings without a lead are `no_lead` or `referral`.
  * - **Bookings per rep.** The same bookings entered today, counted once per rep in the booking's allocations; a
  *   booking with no identified rep is counted in an `unknown` row so the rows add up to the total.
- * - **Callbacks due.** Desk callbacks with an appointment in the last 30 days through the end of today whose evaluated outcome
+ * - **Callbacks due.** Desk callbacks with an appointment through the end of today whose evaluated outcome
  *   (the Desk projection's `detail.callback`) is still scheduled, open, overdue or pending, on subjects that are not
- *   closed. A stored plan stays `active` after it is fulfilled, so the plan alone would overcount.
+ *   closed. The projection excludes completed calls still waiting for settlement or historical cleanup.
  *
  * Every section fails on its own (`status: "unavailable"`), so one failed read never blanks the others, and a missing
  * comparison is `null`, never 0.
@@ -34,8 +34,6 @@ import { isBillableLeadFact, loadBookingFactsByIds, loadRecentLeadFacts, type Bo
 export const TODAY_SUMMARY_CACHE_MS = 60_000;
 /** A build with an unavailable section is kept only briefly, so a passing failure clears soon without a rebuild per poll. */
 export const TODAY_SUMMARY_FAILED_CACHE_MS = 15_000;
-/** Callbacks older than this are not counted as due (a stored plan stays `active` after it is fulfilled). */
-export const CALLBACK_LOOKBACK_DAYS = 30;
 
 const TOTAL_TOUCHES = {
   leads: "leads.total",
@@ -213,8 +211,8 @@ export type TodaySummaryLoaders = {
   catalog(): Promise<InsightsCatalog>;
   recentLeads(catalog: InsightsCatalog, today: string): Promise<LeadFact[]>;
   bookingFacts(catalog: InsightsCatalog, ids: readonly string[]): Promise<BookingFact[]>;
-  /** Callbacks still needing a call with an appointment in `[start, end)`. */
-  callbacksDueBetween(start: Date, end: Date): Promise<number>;
+  /** Callbacks still needing a call with an appointment before `end`. */
+  callbacksDueBefore(end: Date): Promise<number>;
 };
 
 const eventModel = () => getDailyOperationsEventModel();
@@ -250,10 +248,10 @@ export const mongoTodaySummaryLoaders: TodaySummaryLoaders = {
   catalog: () => loadInsightsCatalog(),
   recentLeads: (catalog, today) => loadRecentLeadFacts(catalog, today),
   bookingFacts: (catalog, ids) => loadBookingFactsByIds(catalog, ids),
-  async callbacksDueBetween(start, end) {
+  async callbacksDueBefore(end) {
     // Active plans only (one per subject at most), walked through the partial unique index that holds exactly them.
     const plans = await getSalesOutreachFollowupScheduleModel()
-      .find({ status: "active", kind: "callback", appointment_at: { $gte: start, $lt: end } }, { _id: 1, subject_id: 1 })
+      .find({ status: "active", kind: "callback", appointment_at: { $lt: end } }, { _id: 1, subject_id: 1 })
       .hint("sod_followup_active_unique")
       .limit(TODAY_SUMMARY_LIMITS.callbackPlans + 1)
       .maxTimeMS(4000)
@@ -295,7 +293,7 @@ export async function buildTodaySummary(now: Date, loaders: TodaySummaryLoaders 
     settle(() => loaders.countTotals(yesterday, comparisonAt)),
     settle(() => loaders.catalog()),
     settle(() => loaders.bookingIdsOn(day)),
-    settle(() => loaders.callbacksDueBetween(new Date(endOfToday.getTime() - (CALLBACK_LOOKBACK_DAYS + 1) * 86_400_000), endOfToday)),
+    settle(() => loaders.callbacksDueBefore(endOfToday)),
   ]);
   const known = yesterdayKnown.ok && yesterdayKnown.value;
   const [leads, bookings] = catalog.ok

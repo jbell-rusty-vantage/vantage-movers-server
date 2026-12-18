@@ -42,6 +42,12 @@ export class MemoryEvaluationStore implements EvaluationStore {
   async loadPlans(subjectId: string) {
     return this.plans.filter((p) => p.subject_id === subjectId);
   }
+  async fulfillCallback(plan: DeskPlanRow, endedAt: Date) {
+    const i = this.plans.findIndex(p => p.id === plan.id && p.status === "active" && p.revision === plan.revision);
+    if (i < 0) return false;
+    this.plans[i] = { ...plan, status: "fulfilled", ended_at: endedAt, revision: plan.revision + 1 };
+    return true;
+  }
   async loadRestrictions(ids: readonly string[]) {
     return this.restrictions.filter((r) => ids.includes(r.contact_number_id));
   }

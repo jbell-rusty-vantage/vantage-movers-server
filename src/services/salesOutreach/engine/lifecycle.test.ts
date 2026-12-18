@@ -238,3 +238,18 @@ describe("olr A4 — closed and dateless review subjects are quiet (no midnight 
     assert.ok(Date.parse(r.next_evaluation_at!) <= Date.parse(ny("2026-10-06", "15:00")));
   });
 });
+
+test("priority changes supersede open calls and catch-up but preserve New York day credit", () => {
+  const day = "2026-10-05";
+  const start = ny("2026-10-04", "08:00");
+  for (const [calls, remaining] of [[0, 2], [1, 1], [2, 0]] as const) {
+    const events = ["09:00", "10:30"].slice(0, calls).map(time => outbound(ny(day, time)));
+    const input = scenario({ periods: periods(["a", "new", start, "intake"], ["b", "quoted", ny(day, "11:00"), "transition"],
+      ["c", "new", ny(day, "13:00"), "transition"]), events });
+    const r = evaluate(input, ny(day, "13:01"));
+    const rows = obligationsOn(r, day, "call");
+    assert.equal(rows.filter(o => o.period_id === "c" && o.outcome !== "fulfilled").length, remaining);
+    assert.equal(rows.filter(o => o.period_id === "a" && o.outcome === "superseded" && !o.deadline_missed).length, 2 - calls);
+    assert.equal(r.requirements.call.catch_up.outstanding, false);
+  }
+});
