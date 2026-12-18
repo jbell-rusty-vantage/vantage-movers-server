@@ -419,7 +419,7 @@ test("W2: refresh database failure retains partial accounting in the shared lega
 });
 
 test("callback closure requires the active appointment, confirmed call and coverage, and replays unchanged", async () => {
-  for (const name of ["on time", "late", "priority change", "pending merged away", "lag", "cancelled", "replaced", "overdue", "conflict"]) {
+  for (const name of ["on time", "late", "merged", "successor", "priority change", "pending merged away", "lag", "cancelled", "replaced", "overdue", "conflict"]) {
     const { store, subject } = seeded();
     const instant = (time: string) => at(`2026-10-05T${time}:00.000Z`);
     const ended = name === "cancelled" || name === "replaced";
@@ -444,7 +444,7 @@ test("callback closure requires the active appointment, confirmed call and cover
     const doc = () => store.projections.get(subject.id)!.doc;
     const outcome = () => (doc().detail as { callback: { outcome: string } }).callback.outcome;
     if (name === "conflict") {
-      store.fulfillCallback = async () => false;
+      store.setCallbackFulfillment = async () => false;
       await assert.rejects(run, { code: "REVISION_CONFLICT" });
       assert.equal(store.projections.size, 0);
       continue;
@@ -472,5 +472,18 @@ test("callback closure requires the active appointment, confirmed call and cover
     assert.deepEqual(store.plans[0]!.ended_at, event_at);
     assert.equal((await run()).outcome, "unchanged", name);
     assert.equal(store.plans[0]!.revision, 2);
+    if (name === "merged" || name === "successor") {
+      store.events[0] = { ...store.events[0]!, verification: "excluded", exclusion_reason: "merged_duplicate" };
+      if (name === "successor") {
+        store.plans.push({ ...store.plans[0]!, id: "next", revision: 3, status: "active", ended_at: null,
+          effective_at: instant("14:40"), appointment_at: instant("14:50"), due_at: instant("15:05") });
+        store.events.push({ ...store.events[0]!, id: "other", source_id: "other", event_at: instant("14:51"),
+          verification: "confirmed", exclusion_reason: null });
+      }
+      await run();
+      assert.equal(outcome(), name === "merged" ? "overdue" : "fulfilled");
+      assert.equal(store.plans[0]!.status, name === "merged" ? "active" : "fulfilled");
+      assert.equal(store.plans.at(-1)!.revision, name === "merged" ? 3 : 4);
+    }
   }
 });

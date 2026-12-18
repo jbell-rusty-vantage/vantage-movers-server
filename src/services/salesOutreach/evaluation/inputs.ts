@@ -73,7 +73,12 @@ export function buildEngineInput(rows: EvaluationRows, timing: DeskTiming): Eval
       started_at: iso(p.started_at),
       ended_at: p.ended_at ? iso(p.ended_at) : null,
     })),
-    human_plans: rows.plans.flatMap(toEnginePlan),
+    human_plans: rows.plans.flatMap((plan, i) => {
+      // A later command bounds replay if a merge subsequently revokes the original credit.
+      const next = rows.plans[i + 1];
+      return toEnginePlan(plan.status === "fulfilled" && next
+        ? { ...plan, status: "replaced", ended_at: next.effective_at } : plan);
+    }),
     restrictions: rows.restrictions.map(toEngineRestriction),
     assignments: assignmentIntervals(subject, rows.assignment_changes, rows.rep_links),
     contact_events: rows.contact_events.map(toEngineEvent),
