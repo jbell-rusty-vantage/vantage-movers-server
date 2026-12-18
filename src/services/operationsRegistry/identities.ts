@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { get, put, del } from "@vercel/blob";
+import type { Collection } from "mongodb";
 import { Types } from "mongoose";
 import { z } from "zod";
 import { insightsCollection } from "../insights/catalog";
@@ -24,7 +24,11 @@ type Key = z.infer<typeof identityKey>;
 type Edit = z.infer<typeof identityEdit>;
 const collection = (kind: Key["kind"]) => insightsCollection(kind === "agent" ? "agents" : "lead_source_companies");
 const filter = ({ kind, id }: Key) => ({ _id: new Types.ObjectId(id), ...(kind === "agent" ? { active: true } : {}) });
-const token = () => process.env.IDENTITY_BLOB_READ_WRITE_TOKEN;
+// One small private thumbnail per entity. Replacements share the reference and audit transaction.
+type Thumbnail = { _id: string; ref: string; jpeg: string };
+const thumbnails = () => insightsCollection("registry_thumbnails") as unknown as Collection<Thumbnail>;
+const thumbnailId = ({ kind, id }: Key) => kind + ":" + id;
+
 export async function listIdentities() {
   const rows = await Promise.all(
     (["agent", "source_company"] as const).map(async (kind) => {
@@ -51,10 +55,9 @@ export async function listIdentities() {
 export async function readIdentity(key: Key) {
   const doc = await collection(key.kind).findOne(filter(key), { projection: { image_ref: 1 } });
   if (!doc?.image_ref) return { jpeg: null };
-  if (!token()) throw Error("Private image storage unavailable");
-  const file = await get(reference.parse(doc.image_ref), { access: "private", token: token() });
-  if (!file?.stream) throw Error("Image unavailable");
-  return { jpeg: Buffer.from(await new Response(file.stream).arrayBuffer()).toString("base64") };
+  const file = await thumbnails().findOne({ _id: thumbnailId(key), ref: reference.parse(doc.image_ref) });
+  if (!file) throw Error("Image unavailable");
+  return { jpeg: file.jpeg };
 }
 
 export function identityPlan(input: Edit, next: string | null) {
@@ -76,17 +79,14 @@ export function identityPlan(input: Edit, next: string | null) {
 
 export async function saveIdentity(input: Edit, actor: RegistryActorContext) {
   const next = input.jpeg ? "identities/" + randomUUID() + ".jpg" : null;
-  if (!token() && next) throw Error("Private image storage unavailable");
   const plan = identityPlan(input, next);
   const conflict = () =>
     new RegistryError("Image changed or record unavailable. Reload before saving.", {
       registryCode: REGISTRY_ERROR_CODES.STALE_REVISION,
     });
-  if (!(await collection(input.kind).findOne(plan.match, { projection: { _id: 1 } }))) throw conflict();
   if (next && input.jpeg) {
     const data = Buffer.from(input.jpeg, "base64");
     if (data.length > 49152 || data.length < 100 || data.readUInt16BE(data.length - 2) !== 0xffd9) throw Error("Invalid JPEG");
-    await put(next, data, { access: "private", token: token(), contentType: "image/jpeg", addRandomSuffix: false });
   }
   await withRegistryMutation({
     actor,
@@ -94,9 +94,13 @@ export async function saveIdentity(input: Edit, actor: RegistryActorContext) {
     mutate: async (session) => {
       const updated = await collection(input.kind).updateOne(plan.match, plan.change, { session });
       if (!updated.matchedCount) throw conflict();
+      const _id = thumbnailId(input);
+      if (next && input.jpeg) {
+        await thumbnails().replaceOne({ _id }, { _id, ref: next, jpeg: input.jpeg }, { upsert: true, session });
+      } else {
+        await thumbnails().deleteOne({ _id }, { session });
+      }
     },
   });
-  // Delete only the obsolete, previously matched object after commit.
-  if (input.previous && token()) await del(input.previous, { token: token() }).catch(() => undefined);
   return { ref: next };
 }

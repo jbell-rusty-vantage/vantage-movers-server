@@ -19,7 +19,7 @@ All paths below are relative to /api/v1/admin. Preserve the main API secret and 
 ## Registry
 
 - GET operations-registry/identities lists active agents and companies for signed Owner and Admin. Adding kind and id returns the private thumbnail for the current reference. Owner PATCH uses the previous reference as an optimistic lock and writes the new reference and registry change in one transaction. One image_ref per agent or source company covers both feed channels. Initials need no storage.
-- Set IDENTITY_BLOB_READ_WRITE_TOKEN to a dedicated private Vercel Blob store token. [Storage service](../../src/services/operationsRegistry/identities.ts) uses bounded JPEGs with generated object names. Prior objects are removed after a committed replacement or clear. A storage or transaction interruption can leave an unreferenced private object. Check current references before any cleanup.
+- The [storage service](../../src/services/operationsRegistry/identities.ts) keeps one private thumbnail per entity in registry_thumbnails, keyed by entity type and ID. JPEG data is capped at 48 KiB before base64 encoding. Replacing or clearing the image updates the single thumbnail, reference and audit together. Only the reference is audited. No additional storage credential is needed.
 - GET booking-lead-reconciliations/pending-count is a signed Owner-only count for the retirement inventory. No customer fields are exposed. The employee submission and reconciliation services remain active for a separate migration.
 
 ## Insights
