@@ -12,16 +12,20 @@
  * - **Source companies.** Today's eligible leads, spend and unpriced leads per Source Company, plus the official
  *   bookings entered today (Daily Operations booking facts → BookedLead) by the company of their lead. Unattributed
  *   leads are `unknown`; bookings without a lead are `no_lead` or `referral`.
- * - **Bookings per rep.** The same bookings entered today, counted once per rep in the booking's allocations.
- * - **Callbacks due.** Active Desk callback plans whose appointment is before the end of today in New York.
+ * - **Bookings per rep.** The same bookings entered today, counted once per rep in the booking's allocations; a
+ *   booking with no identified rep is counted in an `unknown` row so the rows add up to the total.
+ * - **Callbacks due.** Desk callbacks with an appointment before the end of today whose evaluated outcome
+ *   (the Desk projection's `detail.callback`) is still scheduled, open, overdue or pending, on subjects that are not
+ *   closed. A stored plan stays `active` after it is fulfilled, so the plan alone would overcount.
  *
  * Every section fails on its own (`status: "unavailable"`), so one failed read never blanks the others, and a missing
  * comparison is `null`, never 0.
  */
 import mongoose from "mongoose";
-import { DAILY_OPERATIONS_LIVE_KIND, getDailyOperationsEventModel } from "../../models/DailyOperationsEvent";
+import { getDailyOperationsEventModel } from "../../models/DailyOperationsEvent";
 import { getDailyOperationsDayModel } from "../../models/DailyOperationsDay";
 import { getSalesOutreachFollowupScheduleModel } from "../../models/salesOutreach/followupSchedules";
+import { getSalesOutreachProjectionModel } from "../../models/salesOutreach/projections";
 import { easternDateTimeParts, easternWallClockToUtc, FLORIDA_TIME_ZONE } from "../../utils/easternTime";
 import { easternDayKey, easternInstantBounds, nextEasternDayKey, previousEasternDayKey } from "../dailyOperations/dayDocument";
 import { companyLabel, loadInsightsCatalog, type InsightsCatalog } from "../insights/catalog";
@@ -37,6 +41,13 @@ const TOTAL_TOUCHES = {
 } as const;
 type TotalKey = keyof typeof TOTAL_TOUCHES;
 const BOOKING_FACT_KINDS = ["booking.created", "booking.employee_pending"] as const;
+/** The only kinds that touch the four totals (`kinds.ts`); listing them lets the read use `dailyops_day_kind_order`. */
+const TOTAL_FACT_KINDS = ["form_lead.created", "call_lead.created", "text.sent", "booking.created", "booking.employee_pending", "cancellation.created"] as const;
+/** Outcomes of a callback that still needs a call (`engine/evaluate.ts` `resolveOutcome`). */
+const CALLBACK_DUE_OUTCOMES = new Set(["scheduled", "open", "overdue", "pending"]);
+/** Upper bounds that keep each read small; past them the section reads unavailable rather than a partial count. */
+export const TODAY_SUMMARY_LIMITS = { bookings: 500, callbackPlans: 2000 } as const;
+export const UNKNOWN_REP_ID = "unknown";
 
 export type SectionStatus = "ok" | "unavailable";
 export type TodayPair = { today: number; yesterday_same_time: number | null };
@@ -47,13 +58,17 @@ export type TodaySummary = {
   day: string;
   /** Yesterday at the same New York wall-clock time: the end of every comparison window. */
   comparison_as_of: string;
+  /** When every section below was read (they are built together). */
+  observed_at: string;
   totals: { status: SectionStatus } & Record<TotalKey, TodayPair | null>;
   spend: {
     status: SectionStatus;
     today_cents: number | null;
     yesterday_same_time_cents: number | null;
-    /** Eligible leads received today with no price for their feed and day (their spend is not in the total). */
+    /** Eligible leads received today whose feed has no price for the day (their spend is not in the total). */
     unpriced_today: number | null;
+    /** Eligible leads received today with no mapped feed at all (Insights' `unmapped_leads`). */
+    unmapped_today: number | null;
   };
   sources: { status: SectionStatus; rows: TodaySourceRow[] };
   rep_bookings: { status: SectionStatus; rows: TodayRepBookings[] };
@@ -71,18 +86,27 @@ export type TodaySourceRow = {
   spend_cents: number;
   /** Eligible leads today without a price; a company whose leads are all priced at $0 is free, not unpriced. */
   unpriced: number;
+  /** Eligible leads today with no mapped feed. */
+  unmapped: number;
 };
 
 export type TodayRepBookings = { agent_id: string; agent_name: string; bookings: number };
 
 // ------------------------------------------------------------------------------------------------ pure composition
 
-/** Yesterday at the same New York wall-clock time. A spring-forward gap falls back to 24 hours earlier. */
+/**
+ * Yesterday at the same New York wall-clock time. When that time did not exist (2:xx AM on the day the clocks sprang
+ * forward), the comparison ends where the gap ends: 3:00 AM EDT.
+ */
 export function sameTimeYesterday(now: Date): Date {
   const today = easternDayKey(now);
   const [year, month, day] = previousEasternDayKey(today).split("-").map(Number) as [number, number, number];
   const parts = easternDateTimeParts(now);
-  return easternWallClockToUtc(year, month, day, parts.hour, parts.minute, parts.second) ?? new Date(now.getTime() - 86_400_000);
+  return (
+    easternWallClockToUtc(year, month, day, parts.hour, parts.minute, parts.second) ??
+    easternWallClockToUtc(year, month, day, parts.hour + 1, 0, 0) ??
+    new Date(now.getTime() - 86_400_000)
+  );
 }
 
 export function minuteOfDay(now: Date): number {
@@ -91,7 +115,9 @@ export function minuteOfDay(now: Date): number {
 }
 
 const cents = (dollars: number) => Math.round(dollars * 100);
-const isUnpriced = (lead: LeadFact) => lead.price.status === "unpriced" || lead.price.status === "no_feed";
+// The same split as Insights: `unpriced` (a feed without a price) vs `no_feed` (unmapped).
+const isUnpriced = (lead: LeadFact) => lead.price.status === "unpriced";
+const isUnmapped = (lead: LeadFact) => lead.price.status === "no_feed";
 /** A lead fact without a minute (an older shape) is placed at the start of its hour. */
 const factMinute = (lead: LeadFact) => lead.minute ?? lead.hour * 60;
 
@@ -106,6 +132,7 @@ export function composeSpend(leads: readonly LeadFact[], today: string, nowMinut
     today_cents: sum(todays),
     yesterday_same_time_cents: yesterdayKnown ? sum(yesterdays) : null,
     unpriced_today: todays.filter(isUnpriced).length,
+    unmapped_today: todays.filter(isUnmapped).length,
   };
 }
 
@@ -114,7 +141,7 @@ export function composeSources(catalog: Pick<InsightsCatalog, "companies">, lead
   const row = (key: string) => {
     let found = rows.get(key);
     if (!found) {
-      found = { key, label: companyLabel(catalog, key), leads: 0, booked: 0, spend_cents: 0, unpriced: 0 };
+      found = { key, label: companyLabel(catalog, key), leads: 0, booked: 0, spend_cents: 0, unpriced: 0, unmapped: 0 };
       rows.set(key, found);
     }
     return found;
@@ -125,6 +152,7 @@ export function composeSources(catalog: Pick<InsightsCatalog, "companies">, lead
     target.leads += 1;
     target.spend_cents += cents(lead.price.amount);
     if (isUnpriced(lead)) target.unpriced += 1;
+    if (isUnmapped(lead)) target.unmapped += 1;
   }
   for (const booking of bookings) row(booking.company).booked += 1;
   return [...rows.values()].sort((a, b) => b.leads - a.leads || b.booked - a.booked || a.label.localeCompare(b.label));
@@ -134,6 +162,12 @@ export function composeRepBookings(bookings: readonly BookingFact[]): TodayRepBo
   const reps = new Map<string, TodayRepBookings>();
   for (const booking of bookings) {
     const seen = new Set<string>();
+    if (!booking.allocations.some((allocation) => allocation.agent_id)) {
+      const unknown = reps.get(UNKNOWN_REP_ID) ?? { agent_id: UNKNOWN_REP_ID, agent_name: "Unknown rep", bookings: 0 };
+      unknown.bookings += 1;
+      reps.set(UNKNOWN_REP_ID, unknown);
+      continue;
+    }
     for (const allocation of booking.allocations) {
       if (!allocation.agent_id || seen.has(allocation.agent_id)) continue;
       seen.add(allocation.agent_id);
@@ -143,6 +177,19 @@ export function composeRepBookings(bookings: readonly BookingFact[]): TodayRepBo
     }
   }
   return [...reps.values()].sort((a, b) => b.bookings - a.bookings || a.agent_name.localeCompare(b.agent_name));
+}
+
+/** Callbacks that still need a call: the plan's own evaluated outcome on a subject that is not closed. */
+export function countCallbacksDue(
+  plans: ReadonlyArray<{ plan_id: string; subject_id: string }>,
+  projections: ReadonlyArray<{ subject_id: string; subject_status: string | null; callback: { plan_id?: unknown; outcome?: unknown } | null }>,
+): number {
+  const bySubject = new Map(projections.map((row) => [row.subject_id, row]));
+  return plans.filter((plan) => {
+    const projection = bySubject.get(plan.subject_id);
+    if (!projection || projection.subject_status === "closed" || !projection.callback) return false;
+    return projection.callback.plan_id === plan.plan_id && CALLBACK_DUE_OUTCOMES.has(String(projection.callback.outcome));
+  }).length;
 }
 
 export function composeTotals(today: Record<TotalKey, number>, yesterday: Record<TotalKey, number> | null): TodaySummary["totals"] {
@@ -170,8 +217,8 @@ const eventModel = () => getDailyOperationsEventModel();
 export const mongoTodaySummaryLoaders: TodaySummaryLoaders = {
   async countTotals(day, before) {
     const touches = Object.values(TOTAL_TOUCHES);
-    // `{ day, occurred_at }` is the prefix of `{ day: 1, occurred_at: -1, _id: -1 }`; a day holds a few thousand facts.
-    const match: Record<string, unknown> = { day, kind: DAILY_OPERATIONS_LIVE_KIND, metric_touches: { $in: touches } };
+    // `{ day, kind, occurred_at }` is the prefix of `dailyops_day_kind_order`; only the six counted kinds are fetched.
+    const match: Record<string, unknown> = { day, kind: { $in: [...TOTAL_FACT_KINDS] }, metric_touches: { $in: touches } };
     if (before) match.occurred_at = { $lt: before };
     const rows = await eventModel().aggregate<{ _id: string; n: number }>([
       { $match: match },
@@ -189,21 +236,37 @@ export const mongoTodaySummaryLoaders: TodaySummaryLoaders = {
   async bookingIdsOn(day) {
     const rows = await eventModel()
       .find({ day, kind: { $in: [...BOOKING_FACT_KINDS] } }, { "links.booking_id": 1, _id: 0 })
-      .limit(500)
+      .limit(TODAY_SUMMARY_LIMITS.bookings + 1)
       .maxTimeMS(4000)
       .lean();
+    if (rows.length > TODAY_SUMMARY_LIMITS.bookings) throw new Error("Too many booking facts today for the summary");
     return [...new Set(rows.map((row) => row.links?.booking_id).filter((id): id is string => typeof id === "string" && mongoose.isValidObjectId(id)))];
   },
   catalog: () => loadInsightsCatalog(),
   recentLeads: (catalog, today) => loadRecentLeadFacts(catalog, today),
   bookingFacts: (catalog, ids) => loadBookingFactsByIds(catalog, ids),
   async callbacksDueBefore(end) {
-    // No index leads with kind or appointment_at; the partial unique index holds only active plans (one per subject),
-    // so walking it reads active plans only instead of every plan ever made (explain on a scratch copy: IXSCAN).
-    return getSalesOutreachFollowupScheduleModel()
-      .countDocuments({ status: "active", kind: "callback", appointment_at: { $lt: end } })
+    // Active plans only (one per subject at most), walked through the partial unique index that holds exactly them.
+    const plans = await getSalesOutreachFollowupScheduleModel()
+      .find({ status: "active", kind: "callback", appointment_at: { $lt: end } }, { _id: 1, subject_id: 1 })
       .hint("sod_followup_active_unique")
-      .maxTimeMS(4000);
+      .limit(TODAY_SUMMARY_LIMITS.callbackPlans + 1)
+      .maxTimeMS(4000)
+      .lean();
+    if (plans.length > TODAY_SUMMARY_LIMITS.callbackPlans) throw new Error("Too many callback plans for the summary");
+    if (!plans.length) return 0;
+    const projections = await getSalesOutreachProjectionModel()
+      .find({ subject_id: { $in: plans.map((plan) => plan.subject_id) } }, { subject_id: 1, subject_status: 1, "detail.callback": 1 })
+      .maxTimeMS(4000)
+      .lean();
+    return countCallbacksDue(
+      plans.map((plan) => ({ plan_id: String(plan._id), subject_id: String(plan.subject_id) })),
+      (projections as Array<{ subject_id: unknown; subject_status?: string | null; detail?: { callback?: { plan_id?: unknown; outcome?: unknown } | null } | null }>).map((row) => ({
+        subject_id: String(row.subject_id),
+        subject_status: row.subject_status ?? null,
+        callback: row.detail?.callback ?? null,
+      })),
+    );
   },
 };
 
@@ -243,10 +306,11 @@ export async function buildTodaySummary(now: Date, loaders: TodaySummaryLoaders 
     time_zone: FLORIDA_TIME_ZONE,
     day,
     comparison_as_of: comparisonAt.toISOString(),
+    observed_at: now.toISOString(),
     totals: todayTotals.ok ? composeTotals(todayTotals.value, known && yesterdayTotals.ok ? yesterdayTotals.value : null) : unavailableTotals,
     spend: leads.ok
       ? composeSpend(leads.value, day, minuteOfDay(now), known)
-      : { status: "unavailable", today_cents: null, yesterday_same_time_cents: null, unpriced_today: null },
+      : { status: "unavailable", today_cents: null, yesterday_same_time_cents: null, unpriced_today: null, unmapped_today: null },
     sources: catalog.ok && leads.ok && bookings.ok ? { status: "ok", rows: composeSources(catalog.value, leads.value, bookings.value, day) } : { status: "unavailable", rows: [] },
     rep_bookings: bookings.ok ? { status: "ok", rows: composeRepBookings(bookings.value) } : { status: "unavailable", rows: [] },
     callbacks_due: callbacks.ok ? { status: "ok", count: callbacks.value } : { status: "unavailable", count: null },
@@ -256,23 +320,31 @@ export async function buildTodaySummary(now: Date, loaders: TodaySummaryLoaders 
 // ------------------------------------------------------------------------------------------------ cache
 
 let cached: { at: number; value: TodaySummary } | null = null;
-let inFlight: Promise<TodaySummary> | null = null;
+let inFlight: { day: string; promise: Promise<TodaySummary> } | null = null;
 
-/** One build per instance per minute; concurrent callers share the build in progress. Nothing is written to Mongo. */
+const anyUnavailable = (summary: TodaySummary) =>
+  [summary.totals, summary.spend, summary.sources, summary.rep_bookings, summary.callbacks_due].some((section) => section.status !== "ok");
+
+/**
+ * One build per instance per minute; concurrent callers for the same New York day share the build in progress. A
+ * build with an unavailable section is answered but not kept, so the next request tries again. Nothing is written.
+ */
 export async function getTodaySummary(now: () => Date = () => new Date(), loaders?: TodaySummaryLoaders): Promise<TodaySummary> {
   const started = now();
-  if (cached && started.getTime() - cached.at < TODAY_SUMMARY_CACHE_MS && cached.value.day === easternDayKey(started)) return cached.value;
-  if (!inFlight) {
-    inFlight = buildTodaySummary(started, loaders)
+  const day = easternDayKey(started);
+  if (cached && started.getTime() - cached.at < TODAY_SUMMARY_CACHE_MS && cached.value.day === day) return cached.value;
+  if (!inFlight || inFlight.day !== day) {
+    const build = buildTodaySummary(started, loaders)
       .then((value) => {
-        cached = { at: started.getTime(), value };
+        cached = anyUnavailable(value) ? null : { at: started.getTime(), value };
         return value;
       })
       .finally(() => {
-        inFlight = null;
+        if (inFlight?.promise === build) inFlight = null;
       });
+    inFlight = { day, promise: build };
   }
-  return inFlight;
+  return inFlight.promise;
 }
 
 /** Tests only. */

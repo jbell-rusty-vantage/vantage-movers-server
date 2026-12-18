@@ -13,8 +13,10 @@ import { easternDayKey, easternInstantBounds, previousEasternDayKey } from "./da
  * Validated retirement of `daily_operations_events` for closed days (Owner approval 2026-11-23, proposal §1 of
  * docs/operations/VALIDATED-RETIREMENT-PROPOSALS-2026-11-23.md; Reference doc: docs/knowledge/validated-retirement.md).
  *
- * Every reader of an event body reads today only (board, `/events`, rebuild, live stream), and a closed day keeps its
- * frozen counters on the day document. An event's body has done its job when its day document is closed (`status`,
+ * Every reader of an event body reads today only (board, `/events`, rebuild, live stream), except the Owner Today
+ * summary (`services/today/todaySummary.ts`), which also counts yesterday's facts up to the same time: yesterday must
+ * keep its bodies, so the cutoff below must stay at least two days back. A closed day keeps its frozen counters on the
+ * day document. An event's body has done its job when its day document is closed (`status`,
  * `closed_at`) and the day is at least two New York days before today. Such an event is packed (exact BSON) to GCS with its 90-day clock started,
  * read back byte for byte, catalogued by `days` and `_id`, and then compacted **in place** to a dedupe fence
  * `{_id, dedupe_key, day, createdAt}` in a snapshot transaction that rechecks its exact bytes and its day.
