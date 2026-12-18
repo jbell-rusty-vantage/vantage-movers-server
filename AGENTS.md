@@ -2,7 +2,7 @@
 
 Start with a task and a verified target:
 
-- **[Workflow implementation map](docs/operations/implementation-map.md)** — exact routes, queues, primary services and proof paths for Form Leads and Call Leads through Booking, Granot schedules and webhooks, document retirement with GCS, and Master Sheets.
+- **[Workflow implementation map](docs/operations/implementation-map.md)** — exact routes, queues, primary services and proof paths for Form Leads and Call Leads through Booking, Granot schedules and webhooks, document retirement with GCS, and Master Sheets. Its **"Admin dashboard upgrade (December 2026)"** table lists the reads, save receipts and refusals the new Admin relies on: `sheet_sync` save receipts, `sheet-sync/job-status`, `record-status` and `queue`, Book lead's `require_unbooked_lead` refusals, the repeat-cancellation 409 and the SMS "off hours" chip.
 
 - **[Optimization sequence and progress](docs/operations/SERVICE-OPTIMIZATION-ROADMAP.md)** — canonical service-by-service ledger. [Next-session prompt](docs/operations/NEXT-SESSION.md) names the current bounded work; update both at session close.
 
