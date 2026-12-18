@@ -2,7 +2,7 @@
 okf_version: "0.2"
 type: Reference
 title: Overnight rep metrics, outreach presentation, then Pool prototype
-description: "Owner execution brief: complete and merge rep binder metrics and outreach move-date/interaction presentation, then deliver a read-only Pool discovery prototype and approval-ready design."
+description: Historical October 13 execution brief. The later Priority Pool and rep money amendments govern current behavior.
 tags: [sales-outreach-desk, granot-lifecycle, agent-handoff]
 status: draft
 stale_after: 2027-01-14
@@ -26,9 +26,9 @@ sources:
 
 # Overnight execution brief
 
-> **October 14 continuation:** [live Pool findings](../rep-desk-and-pool/POOL-FINDINGS-2026-10-14.md) and [approval-ready proposal](../rep-desk-and-pool/POOL-APPROVAL-2026-10-14.md) supersede the historical Pool access/date-window/parser assumptions below. Priority9 is Pool; production shared workflow remains unimplemented and approval-gated.
+> **December 18 status.** This brief is retained for history. [Priority Pool](services/sales-outreach-desk.md#priority-pool-amendment--october-14-2026) is implemented. [Current binder rules](services/sales-outreach-desk.md#rep-money-reads--october-14-owner-overnight-amendment) exclude cancelled bookings and show only Today and This week from gross own allocations. The former potential display and the prototype stop below are superseded.
 
-This is the Owner's latest task, recorded October 13, 2026 America/New_York (October 14 UTC). Execute in **two ordered phases**. Phase 1 is authorized implementation, verification and merge to `main` in both repositories where needed. Phase 2 is authorized discovery/prototyping and an approval-ready Pool design, ending **before production Pool mutations or feature implementation**. Do not stop after writing a plan for Phase 1. Do not claim completion with unmerged changes.
+The following is the original task, recorded October 13, 2026 America/New_York (October 14 UTC). Execute in **two ordered phases**. Phase 1 is authorized implementation, verification and merge to `main` in both repositories where needed. Phase 2 is authorized discovery/prototyping and an approval-ready Pool design, ending **before production Pool mutations or feature implementation**. Do not stop after writing a plan for Phase 1. Do not claim completion with unmerged changes.
 
 ## Start and precedence
 

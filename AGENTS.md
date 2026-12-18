@@ -2,6 +2,8 @@
 
 Start with a task and a verified target:
 
+- **[Today, callbacks and Outreach Desk](docs/operations/implementation-map.md#today-callbacks-and-outreach-desk)** traces the signed Pulse summary and its cutoff, callback credit and restoration, priority changes, Pool visibility, rep binder and performance versus lead cost. It links the current DTO fixtures and [offline checks](docs/operations/implementation-map.md#offline-checks-for-today-and-the-desk). Admin 7b records, 7c sign-in and Desk layouts live in `vantage-admin`. There is no new API for those visual changes.
+
 - **[Workflow implementation map](docs/operations/implementation-map.md)** — exact routes, queues, primary services and proof paths for Form Leads and Call Leads through Booking, Granot schedules and webhooks, document retirement with GCS, and Master Sheets. Its **"Admin dashboard upgrade (December 2026)"** table lists the reads, save receipts and refusals the new Admin relies on: `sheet_sync` save receipts, `sheet-sync/job-status`, `record-status` and `queue`, Book lead's `require_unbooked_lead` refusals, the repeat-cancellation 409 and the SMS "off hours" chip.
 
 - **[Optimization sequence and progress](docs/operations/SERVICE-OPTIMIZATION-ROADMAP.md)** — canonical service-by-service ledger. [Next-session prompt](docs/operations/NEXT-SESSION.md) names the current bounded work; update both at session close.

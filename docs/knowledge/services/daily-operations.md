@@ -1,13 +1,14 @@
 ---
 type: Service
 title: Daily Operations
-description: Owner/Manager Daily Operations board. Mongo day documents and append-only Daily Operations Events, served through one shared 60-second read view. Redis and the live SSE stream are retired. Not Daily View. Not Live Events. Not a second specification.
-tags: [daily-operations, owner-dashboard, admin-dashboard]
+description: Owner Today summary with same-time comparisons and callbacks due. The Owner and Manager board uses a shared 60-second read view of Mongo day documents and events.
+tags: [daily-operations, owner-dashboard, admin-dashboard, today, callbacks]
 status: draft
 stale_after: 2026-12-19
 resource: src/services/dailyOperations/recordDailyOperationsFact.ts
 applies_to:
   - src/services/dailyOperations/**
+  - src/services/today/**
   - src/models/DailyOperationsEvent.ts
   - src/routes/daily-operations-event-retirement-cron.routes.ts
   - ops/daily-operations/event-retirement.ts
@@ -34,16 +35,16 @@ sources:
     resource: docs/operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md
     title: Daily Operations, canonical commands and Master Sheets release (2026-11-19)
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 generated:
   by: process:docs-keeper
   at: 2026-09-10T17:43:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
+**Platform glossary** · [Shared glossary snapshot](../../operations/shared-glossary.md)
 **Authority:** the Daily Operations specification, `internal_hidden_docs/daily-operations/daily-operations-specification.md`. It is the working contract and wins on every conflict. `internal_hidden_docs/` is gitignored, so the pack exists only in checkouts that have it.  
 **Latest release record:** [Daily Operations, canonical commands and Master Sheets, 2026-11-19](../../operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md)  
-**Domain terms used:** [Daily Operations](../../../../CONTEXT.md), [Daily Operations Event](../../../../CONTEXT.md), [Daily Operations Panel](../../../../CONTEXT.md), [Arrivals](../../../../CONTEXT.md), [Lead Message](../../../../CONTEXT.md), [Source Company](../../../../CONTEXT.md), [Ingestion Origin](../../../../CONTEXT.md)
+**Domain terms used:** [Daily Operations](../../operations/shared-glossary.md), [Daily Operations Event](../../operations/shared-glossary.md), [Daily Operations Panel](../../operations/shared-glossary.md), [Arrivals](../../operations/shared-glossary.md), [Lead Message](../../operations/shared-glossary.md), [Source Company](../../operations/shared-glossary.md), [Ingestion Origin](../../operations/shared-glossary.md)
 
 # Daily Operations
 
@@ -59,7 +60,7 @@ Goal summary (`/goal-summary`) and Owner-only lead spend (`/lead-spend-summary`)
 
 The release record measured the trade-off on 2026-11-18: the 60-second coalesced refresh allows at most 60 builds per key per hour. Rebuilding on every fact would have added up to 100 refresh triggers in the busiest hour.
 
-Admin reads the board through `app/api/daily-operations-board/route.ts` and one visible-tab poll per `poll_after_ms` (`components/daily/daily-read-provider.tsx`). The board renders inside Today (`components/today/today-page.tsx`); `/daily` is still a dashboard route. Admin helpers that still carry board rules: `lib/api/dailyOperations.ts` (`percentChange`, `twoDayAverageByNow`), `lib/api/dailyOperationsBoard.ts` (`eventsForDailyOperationsArrivals`, `eventsForDailyOperationsPanel`, `lanesNeedingBackfill`, `dailyOperationsCardDetails`) and `lib/api/dailyOperationsColors.ts` (Owner kind colours in `localStorage` key `vantage-admin-daily-kind-colors`). A panel count must never sit above an empty stack; the copy is `DAILY_COPY.countWithoutCards`. The earlier `arrivals-stream.tsx` rail and the per-tab `EventSource` are gone.
+Admin reads the board through `app/api/daily-operations-board/route.ts` and one visible-tab poll per `poll_after_ms` (`components/daily/daily-read-provider.tsx`). Admin `/daily` redirects to `/?tab=operations`. Managers keep the Operations board on Today. The Owner’s legacy links resolve to Pulse or the matching queue through `legacyOwnerTodayRedirect` in `components/today/today-url.ts`. The board API remains available to both roles. Admin helpers that still carry board rules: `lib/api/dailyOperations.ts` (`percentChange`, `twoDayAverageByNow`), `lib/api/dailyOperationsBoard.ts` (`eventsForDailyOperationsArrivals`, `eventsForDailyOperationsPanel`, `lanesNeedingBackfill`, `dailyOperationsCardDetails`) and `lib/api/dailyOperationsColors.ts` (Owner kind colours in `localStorage` key `vantage-admin-daily-kind-colors`). A panel count must never sit above an empty stack; the copy is `DAILY_COPY.countWithoutCards`. The earlier `arrivals-stream.tsx` rail and the per-tab `EventSource` are gone.
 
 ## Routes and access
 
@@ -79,13 +80,15 @@ Generic Admin and Rep are denied. Reads do not mutate business records. A board 
 
 ## Owner Today summary (Today T1, December 2026)
 
+[`daily-operations-admin.routes.ts`](../../../src/routes/daily-operations-admin.routes.ts) requires `requireRegistryOwnerActor`. The board permission does not grant this read. [Route tests](../../../src/routes/daily-operations-admin.routes.test.ts) cover signed Owner access and denial. [`todaySummary.test.ts`](../../../src/services/today/todaySummary.test.ts) covers comparison times, isolated failures and the plan/outcome match. See [the implementation map](../../operations/implementation-map.md#owner-today-and-outstanding-callbacks) for the exact lookup and [offline commands](../../operations/implementation-map.md#offline-checks-for-today-and-the-desk).
+
 `GET /api/v1/admin/today/summary` ([`todaySummary.ts`](../../../src/services/today/todaySummary.ts)) answers `{ ok, data }` with `as_of`, `time_zone`, `day`, `comparison_as_of` and five independent sections, each with `status: "ok" | "unavailable"`:
 
-- `totals`: leads, bookings, cancellations and texts as `{ today, yesterday_same_time }`. Both sides count this collection's facts of the six kinds that touch those counters (`metric_touches` `leads.total`, `bookings.total`, `cancellations.total`, `messages.successful`). They match the day document as the facts built it; after an Owner `POST …/rebuild`, which recounts the day document from the records, the two can differ by facts that were never written. Yesterday stops at the same New York wall-clock time (`sameTimeYesterday`; a spring-forward gap falls back to 24 hours). The hourly buckets are not used because they include the whole current hour. `yesterday_same_time` is `null` when yesterday has no day document.
+- `totals`: leads, bookings, cancellations and texts as `{ today, yesterday_same_time }`. Both sides count this collection's facts of the six kinds that touch those counters (`metric_touches` `leads.total`, `bookings.total`, `cancellations.total`, `messages.successful`). They match the day document as the facts built it; after an Owner `POST …/rebuild`, which recounts the day document from the records, the two can differ by facts that were never written. `sameTimeYesterday` stops at the same New York wall-clock second. When yesterday skipped that time in spring, the first fallback is the next hour (03:00). Only if that conversion also fails does it subtract 24 hours. The hourly buckets are not used because they include the whole current hour. `yesterday_same_time` is `null` when yesterday has no day document.
 - `spend`: `today_cents`, `yesterday_same_time_cents` (leads before the same minute yesterday), `unpriced_today` (a feed without a price) and `unmapped_today` (no feed), from Insights lead facts (eligible leads only, integer cents).
 - `sources`: per Source Company: eligible leads, spend, unpriced and unmapped leads, and official bookings entered today (this collection's `booking.created` / `booking.employee_pending` facts → BookedLead → the company of its lead). `unknown` is unattributed; `no_lead` and `referral` hold bookings without a lead. A company priced at $0 is free (spend 0, unpriced 0).
 - `rep_bookings`: the same bookings counted once per rep in their allocations (`agent_id` is the Agent id the Desk roster uses); a booking with no identified rep counts in an `unknown` row.
-- `callbacks_due`: Desk callbacks with an appointment through the end of today whose evaluated outcome (the projection's `detail.callback` for that plan) is scheduled, open, overdue or pending, on subjects that are not closed. `pending` counts as due, so an unconfirmed call can count until the Call Log confirms it (about a minute behind, with the evaluate sweep). There is no age cutoff. The projection check excludes fulfilled calls still waiting for coverage. Candidates come from `sales_outreach_followup_schedules` through its partial active-plan index (capped at 2,000; past that the section is unavailable), then their projections by the unique `subject_id` index.
+- `callbacks_due`: `callbacksDueBefore` selects active callback plans before the next New York midnight. `countCallbacksDue` includes a plan whose evaluated outcome (the projection's `detail.callback` for that plan) is scheduled, open, overdue or pending, on subjects that are not closed. `pending` counts as due, so an unconfirmed call can count until the Call Log confirms it (about a minute behind, with the evaluate sweep). There is no age cutoff. The projection check excludes mismatched plan IDs and fulfilled calls still waiting for coverage. The [callback lifecycle](sales-outreach-desk.md#callback-completion-and-priority-changes-december-18-2026) controls persistence and restoration. Candidates come from `sales_outreach_followup_schedules` through its partial active-plan index (capped at 2,000; past that the section is unavailable), then their projections by the unique `subject_id` index.
 
 A booking whose Daily Operations fact is missing (the known replay-skips-finalize gap) is absent from both the board and this summary. Every section has `status`; one `observed_at` covers them all, because they are built together. Reads use bounded indexed queries (`dailyops_day_kind_order` for facts, capped at 500 bookings); nothing is stored. A build with an unavailable section is cached for 15 seconds, a healthy one for 60. **Growth to watch.** The evaluator retires confirmed, covered callbacks in the projection transaction. The partial index still includes active Quoted dates and unresolved callbacks. Monitor the 2,000 candidate limit and coverage backlog. Yesterday's facts must keep their bodies, which the closed-day retirement guarantees by retiring only days at least two days old.
 

@@ -2,7 +2,7 @@
 okf_version: "0.2"
 type: Reference
 title: Granot priorities, Estimates in Process, and the rep desk
-description: Owner instructions recorded 13 October 2026. Granot priority meanings 0–8, the outbound-assignment stop, the rep-desk move date and binder presentation, and the proved Estimates in Process / Follow-Up Estimates read. The cadence and outbound sections say what the code does now. The binder and move-date presentation are not built.
+description: Historical October 13 instructions for priority meanings, receiver assignment, rep dates and money, and Estimates. See the Desk Service amendments for current behavior.
 tags: [sales-outreach-desk, granot-lifecycle]
 status: draft
 stale_after: 2027-01-13
@@ -27,6 +27,8 @@ generated:
 ---
 
 # Granot priorities, Estimates in Process, and the rep desk
+
+> **December 18 status.** The current [Desk Service](services/sales-outreach-desk.md) covers [booked binder](services/sales-outreach-desk.md#rep-money-reads--october-14-owner-overnight-amendment) and [Priority Pool](services/sales-outreach-desk.md#priority-pool-amendment--october-14-2026). Move-date sorting and relative dates shipped. The Desk displays only Today and This week, excluding cancelled bookings. The following owner notes retain their October context.
 
 Owner instructions recorded **13 October 2026**. This page is the knowledge. It is not what the desk does today. The running lifecycle is [sales-outreach-lifecycle.md](sales-outreach-lifecycle.md). The HTTP collector the automation still runs is [granot-http-collector.md](services/granot-http-collector.md). Nothing on this page turns on a write, a cron, or a desk change by itself.
 
@@ -183,7 +185,7 @@ Open Date is the column `open_date`. Move Date would skip a lead opened today wh
 
 The collector’s own report is still Leads & Advertising, one source label at a time, with `DATE1` / `DATE2` / `TYPEDTE` on that other form. Its Follow Up Estimates table is parsed for job, source, customer, phone, email, from, to, estimated cubic feet, and rep. Priority on that path is the booked-jobs column, not the follow-up cell on Estimates in Process. That collector stays. The parse and lead-update cycle for this page is specified in [estimates-in-process-update.md](estimates-in-process-update.md).
 
-## Not built
+## Scope still open on October 13
 
 - The three-day moves into Priority 2. The desk does not write Granot priority.
 - “in N days” / “N days ago”, the Future and Past labels, and move-date sort.
