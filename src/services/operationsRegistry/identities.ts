@@ -96,7 +96,7 @@ export async function saveIdentity(input: Edit, actor: RegistryActorContext) {
       if (!updated.matchedCount) throw conflict();
       const _id = thumbnailId(input);
       if (next && input.jpeg) {
-        await thumbnails().replaceOne({ _id }, { _id, ref: next, jpeg: input.jpeg }, { upsert: true, session });
+        await thumbnails().updateOne({ _id }, { $set: { ref: next, jpeg: input.jpeg } }, { upsert: true, session });
       } else {
         await thumbnails().deleteOne({ _id }, { session });
       }
