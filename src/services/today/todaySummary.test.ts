@@ -7,6 +7,7 @@ import {
   composeRepBookings,
   composeSources,
   composeSpend,
+  countCallbacksDue,
   sameTimeYesterday,
   type TodaySummaryLoaders,
 } from "./todaySummary";
@@ -60,7 +61,7 @@ test("spend, sources and bookings per rep: same-minute cutoff, eligibility, free
     lead({ day: YESTERDAY, minute: NOW_MINUTE, price: { status: "priced", amount: 99 } }),
   ];
   const spend = composeSpend(leads, TODAY, NOW_MINUTE, true);
-  assert.deepEqual(spend, { status: "ok", today_cents: 1250, yesterday_same_time_cents: 2011, unpriced_today: 2 }, "the lead at exactly the same minute yesterday is outside the window");
+  assert.deepEqual(spend, { status: "ok", today_cents: 1250, yesterday_same_time_cents: 2011, unpriced_today: 1, unmapped_today: 1 }, "the lead at exactly the same minute yesterday is outside the window; unpriced and unmapped stay apart");
   assert.equal(composeSpend(leads, TODAY, NOW_MINUTE, false).yesterday_same_time_cents, null, "no Daily Operations day yesterday: unavailable, not 0");
 
   const bookings = [
@@ -70,16 +71,34 @@ test("spend, sources and bookings per rep: same-minute cutoff, eligibility, free
   ];
   const rows = composeSources(catalog, leads, bookings, TODAY);
   const byKey = Object.fromEntries(rows.map((row) => [row.key, row]));
-  assert.deepEqual(byKey.top10_leads, { key: "top10_leads", label: "10Best", leads: 2, booked: 1, spend_cents: 1250, unpriced: 1 });
-  assert.deepEqual(byKey.free_co, { key: "free_co", label: "free co", leads: 1, booked: 0, spend_cents: 0, unpriced: 0 }, "a $0 price is free, not unpriced");
+  assert.deepEqual(byKey.top10_leads, { key: "top10_leads", label: "10Best", leads: 2, booked: 1, spend_cents: 1250, unpriced: 1, unmapped: 0 });
+  assert.deepEqual(byKey.free_co, { key: "free_co", label: "free co", leads: 1, booked: 0, spend_cents: 0, unpriced: 0, unmapped: 0 }, "a $0 price is free, not unpriced");
   assert.equal(byKey.unknown.label, "Unknown source");
-  assert.equal(byKey.unknown.unpriced, 1);
+  assert.deepEqual([byKey.unknown.unpriced, byKey.unknown.unmapped], [0, 1]);
   assert.deepEqual([byKey.no_lead.booked, byKey.referral.booked], [1, 1], "leadless and referral bookings keep their own rows");
 
   assert.deepEqual(composeRepBookings(bookings), [
     { agent_id: "rep-a", agent_name: "Ava", bookings: 2 },
     { agent_id: "rep-b", agent_name: "Ben", bookings: 1 },
-  ], "a split booking counts once for each rep; a repeated allocation counts once; a rep without an id is left out");
+    { agent_id: "unknown", agent_name: "Unknown rep", bookings: 1 },
+  ], "a split booking counts once for each rep; a repeated allocation counts once; a booking with no identified rep is kept as Unknown rep");
+
+  const plans = [
+    { plan_id: "p1", subject_id: "s1" },
+    { plan_id: "p2", subject_id: "s2" },
+    { plan_id: "p3", subject_id: "s3" },
+    { plan_id: "p4", subject_id: "s4" },
+    { plan_id: "p5", subject_id: "s5" },
+    { plan_id: "p6", subject_id: "s6" },
+  ];
+  const projections = [
+    { subject_id: "s1", subject_status: "active", callback: { plan_id: "p1", outcome: "open" } },
+    { subject_id: "s2", subject_status: "active", callback: { plan_id: "p2", outcome: "fulfilled" } },
+    { subject_id: "s3", subject_status: "closed", callback: { plan_id: "p3", outcome: "overdue" } },
+    { subject_id: "s4", subject_status: "review", callback: { plan_id: "p4", outcome: "overdue" } },
+    { subject_id: "s5", subject_status: "active", callback: { plan_id: "older-plan", outcome: "open" } },
+  ];
+  assert.equal(countCallbacksDue(plans, projections), 2, "open and overdue count; fulfilled, closed subjects, another plan's outcome and a subject with no projection do not");
 });
 
 test("summary sections: exact-time windows, missing history, and one failed read never blanks the others", async () => {
@@ -140,6 +159,7 @@ test("same time yesterday follows the New York wall clock across daylight-saving
     ["2026-11-02T19:30:00.000Z", "2026-11-01T19:30:00.000Z"], // the day after fall back: 2:30 PM EST both days
     ["2026-11-01T19:30:00.000Z", "2026-10-31T18:30:00.000Z"], // fall-back day: 2:30 PM EST vs 2:30 PM EDT
     ["2026-03-09T18:30:00.000Z", "2026-03-08T18:30:00.000Z"], // the day after spring forward: 2:30 PM EDT both days
+    ["2026-03-09T06:30:00.000Z", "2026-03-08T07:00:00.000Z"], // 2:30 AM EDT; 2:30 AM did not exist yesterday, so 3:00 AM EDT
   ];
   for (const [now, expected] of rows) assert.equal(sameTimeYesterday(new Date(now)).toISOString(), expected, now);
 });
