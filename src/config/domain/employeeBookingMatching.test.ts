@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import {
   getEmployeeBookingMatchingConfig,
+  snapshotEmployeeBookingAutoMatchPolicy,
   parseEmployeeBookingAutoMatchRules,
 } from "./employeeBookingMatching";
 
@@ -36,4 +37,21 @@ test("getEmployeeBookingMatchingConfig defaults to Exact Job Booking Attach", ()
     policyVersion: "exact-job-v1",
     enabledRules: ["call_job_no_exact", "form_job_no_exact"],
   });
+});
+
+test("runtime matching and pending snapshots tolerate old settings without reviving contact rules", () => {
+  const legacy = "form_lid_exact,call_job_no_exact,form_contact_triple_exact,form_email_phone_exact,channel_phone_exact";
+  for (const [raw, expected] of [
+    [legacy, ["call_job_no_exact", "form_job_no_exact"]],
+    ["form_lid_exact, CALL_JOB_NO_EXACT", ["call_job_no_exact"]],
+    ["form_job_no_exact,channel_phone_exact", ["form_job_no_exact"]],
+    ["form_lid_exact", []],
+    ["none", []],
+    ["call_job_no_exact,typo", []],
+    ["form_job_no_exact,form_job_no_exact", []],
+  ] as const) {
+    process.env.EMPLOYEE_BOOKING_AUTO_MATCH_RULES = raw;
+    assert.deepEqual(getEmployeeBookingMatchingConfig().enabledRules, expected, raw);
+    assert.deepEqual(snapshotEmployeeBookingAutoMatchPolicy().enabled_auto_match_rules, expected, raw);
+  }
 });
