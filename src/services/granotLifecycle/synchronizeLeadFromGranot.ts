@@ -39,6 +39,7 @@ import {
 import { compareGranotTemporal, olderTemporalWinnerFilter } from "./granotTemporal";
 import {
   contactSemanticallyEqual,
+  granotContactChangedSinceMatch,
   granotMoveDatesEqual,
   receiverFillableByGranot,
   receiverLatestWinsEnabled,
@@ -598,6 +599,7 @@ function buildLeadUpdate(
       const semantic = value as LeadContactSnapshot;
       value = {
         ...semantic,
+        changed_since_match: granotContactChangedSinceMatch(lead.granot_contact_snapshot, semantic),
         differs_from_ingested: granotSnapshotDiffersFromIngested(
           lead.ingested_contact_snapshot,
           semantic,
@@ -689,9 +691,13 @@ async function applyLeadMutation(
   if (lead.last_accepted_granot_observation) {
     Object.assign(filter, olderTemporalWinnerFilter(input.desired_state.temporal_winner));
   }
+  // Archive the superseded card atomically under the same revision and temporal guard.
+  const previous = lead.model === "CallLead" && set.granot_contact_snapshot
+    ? lead.raw.granot_contact_snapshot
+    : undefined;
   const result = await model.updateOne(
     filter,
-    { $set: set },
+    { $set: set, ...(previous ? { $push: { granot_contact_history: previous } } : {}) },
     { session },
   );
   if (result.matchedCount === 0) {
@@ -880,10 +886,11 @@ export function granotSnapshotDiffersFromIngested(
   return !contactSemanticallyEqual(current, incoming);
 }
 
-function snapshotContact(value: unknown): LeadContactSnapshot | undefined {
+function snapshotContact(value: unknown): LeadDesiredStateProjection["granot_contact_snapshot"] {
   if (!value || typeof value !== "object") return undefined;
-  const row = value as LeadContactSnapshot;
+  const row = value as LeadContactSnapshot & { changed_since_match?: boolean };
   return {
+    ...(row.changed_since_match === true ? { changed_since_match: true } : {}),
     first_name: absent(row.first_name),
     last_name: absent(row.last_name),
     name: absent(row.name),

@@ -2,7 +2,8 @@ import type { ClientSession } from "mongoose";
 import { CallLead } from "../../models/CallLead";
 import { FormLead } from "../../models/FormLead";
 import { classifyLeadSourceCompatibility } from "../leads/leadSourceCompatibility";
-import { normalizeComparisonName } from "../bookings/bookingIdentity";
+import { normalizePhoneNumberForMatch } from "../../utils/phone";
+import { normalizeComparisonName, normalizeComparisonEmail } from "../bookings/bookingIdentity";
 import type {
   EmployeeBookingCandidateQueryResult,
   EvaluatedLeadCandidate,
@@ -50,6 +51,9 @@ export async function queryEmployeeBookingCandidates(
         ? runQuery(
             CallLead.find({
               $or: [
+                { "ingested_contact_snapshot.normalized_phone_number": submission.normalizedPhoneNumber },
+                { "granot_contact_snapshot.normalized_phone_number": submission.normalizedPhoneNumber },
+                { "granot_contact_history.normalized_phone_number": submission.normalizedPhoneNumber },
                 { normalized_phone_number: submission.normalizedPhoneNumber },
                 { phone_number: buildPhoneRegex(submission.normalizedPhoneNumber) },
               ],
@@ -254,6 +258,24 @@ function buildCandidateWarnings(
   return warnings;
 }
 
+/** Only a matched lead can prompt review. Never return stored values on the public form. */
+export function bookingContactNeedsReview(
+  submission: PreparedEmployeeBookingSubmission,
+  candidate: EvaluatedLeadCandidate,
+): boolean {
+  const { snapshot } = candidate;
+  const card = snapshot.granot_contact_snapshot;
+  const name = normalizeComparisonName(card?.name || snapshot.name);
+  const phone = normalizePhoneNumberForMatch(card?.phone_number || snapshot.phone_number);
+  const email = normalizeComparisonEmail(card?.email || snapshot.email);
+  return Boolean(
+    card?.changed_since_match ||
+    (name && name !== submission.normalizedLeadName) ||
+    (phone && phone !== submission.normalizedPhoneNumber) ||
+    (email && submission.normalizedEmail && email !== submission.normalizedEmail)
+  );
+}
+
 function buildPhoneRegex(normalizedPhone: string): RegExp {
   const digits = normalizedPhone.replace(/\D/g, "");
   return new RegExp(`(?:^|\\D)${digits.split("").join("\\D*")}(?:\\D|$)`);
@@ -269,6 +291,7 @@ export type PublicLeadContactSnapshot = {
   last_name?: string;
   phone_number?: string;
   email?: string;
+  changed_since_match?: boolean;
   differs_from_ingested?: boolean;
   captured_at?: string;
 };
@@ -295,6 +318,7 @@ export function toPublicLeadContactSnapshot(
   if (lastName) snapshot.last_name = lastName;
   if (phone) snapshot.phone_number = phone;
   if (email) snapshot.email = email;
+  if (raw.changed_since_match === true) snapshot.changed_since_match = true;
   if (typeof raw.differs_from_ingested === "boolean") {
     snapshot.differs_from_ingested = raw.differs_from_ingested;
   }

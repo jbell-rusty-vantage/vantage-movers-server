@@ -120,7 +120,7 @@ An admitted, matched Call with `form_fill: true` goes to **Duplicate Calls** at 
 | Idempotency vs Duplicate Lead | Same telephony session ≠ business duplicate (different calls, same caller and Source Granularity within the prior 90 days) |
 | CRM | Call leads not CRM-posted at create; **Call Lead Enrichment** is separate |
 | Helpers | Do not bypass phone normalization, Form Fill, Source Company parsing, or Sheet Sync scheduling |
-| Granot synchronize | Operational phone stays the ingested caller; snapshot coalesces by Job. Not a live-contact upsert |
+| Granot synchronize | Qualified Granot cards update live name, phone and email. Duplicate and Form Fill attribution follow the original caller. The previous Granot card moves to `granot_contact_history` in the same transaction. |
 
 ## Structured log events
 

@@ -27,7 +27,7 @@ import {
   type FullSheetSyncJob,
 } from "../sheetSync";
 import { evaluateEmployeeBookingMatch } from "./leadMatchEvaluator";
-import { queryEmployeeBookingCandidates } from "./leadCandidateQueries";
+import { bookingContactNeedsReview, queryEmployeeBookingCandidates } from "./leadCandidateQueries";
 import { prepareEmployeeBookingSubmission } from "./employeeBookingPreparation";
 import type {
   EmployeeBookingMatchOutcome,
@@ -136,10 +136,19 @@ export async function submitEmployeeBooking(
           };
         }
 
+        if (input.contact_review === "check" && matchOutcome.kind === "linked") {
+          const { leadId, leadModel } = matchOutcome;
+          const matched = matchOutcome.candidates.find(c => c.leadId === leadId && c.leadModel === leadModel);
+          if (matched && bookingContactNeedsReview(prepared, matched)) {
+            throw new AppError("Review the booking contact before submitting.", { statusCode: 412 });
+          }
+        }
+
         const customer = await upsertCustomerFromBookingContact(
           {
             customer_name: prepared.leadName,
             customer_phone: prepared.phoneNumber,
+            customer_email: prepared.email,
           },
           session,
         );

@@ -85,6 +85,7 @@ export type EvaluatedLeadCandidate = {
       last_name?: string;
       phone_number?: string;
       email?: string;
+      changed_since_match?: boolean;
       differs_from_ingested?: boolean;
       captured_at?: string;
     };
@@ -94,6 +95,7 @@ export type EvaluatedLeadCandidate = {
       last_name?: string;
       phone_number?: string;
       email?: string;
+      changed_since_match?: boolean;
       differs_from_ingested?: boolean;
       captured_at?: string;
     };

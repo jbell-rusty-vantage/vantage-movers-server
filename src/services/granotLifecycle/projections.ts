@@ -352,6 +352,7 @@ export type CandidateKnownContact = {
 };
 
 export type CandidateKnownGranotContact = CandidateKnownContact & {
+  changed_since_match: boolean;
   differs_from_ingested: boolean;
   captured_at?: string;
 };
@@ -1006,7 +1007,7 @@ export async function listGranotLifecycleCaseCandidates(
         phone_number: lead.phone_number ?? undefined,
         email: lead.email ?? undefined,
       },
-      known_contacts: projectCandidateKnownContacts(lead),
+      known_contacts: projectCandidateKnownContacts(lead, ref.model === "CallLead"),
       job_no: lead.job_no ?? undefined,
       normalized_job_no: lead.normalized_job_no ?? undefined,
       reference: lead.ref_no ?? undefined,
@@ -1088,7 +1089,7 @@ export async function listConnectLeadCandidates(
         phone_number: lead.phone_number ?? undefined,
         email: lead.email ?? undefined,
       },
-      known_contacts: projectCandidateKnownContacts(lead),
+      known_contacts: projectCandidateKnownContacts(lead, ref.model === "CallLead"),
       job_no: lead.job_no ?? undefined,
       normalized_job_no: lead.normalized_job_no ?? undefined,
       reference: lead.ref_no ?? undefined,
@@ -1613,8 +1614,15 @@ export function assembleCandidateEntries<T extends { ref: { model: string; id: s
   return [...pins, ...browsed.filter((entry) => !pinKeys.has(`${entry.ref.model}:${entry.ref.id}`))];
 }
 
-export function projectCandidateKnownContacts(lead: CandidateLeadView): CandidateKnownContacts {
-  const form_submitted: CandidateKnownContact = {
+export function projectCandidateKnownContacts(lead: CandidateLeadView, isCall = false): CandidateKnownContacts {
+  const original = isCall ? readGranotContactSnapshot(lead.ingested_contact_snapshot) : undefined;
+  const form_submitted: CandidateKnownContact = original ? {
+    name: snapshotName(original),
+    first_name: stringOrUndefined(original.first_name),
+    last_name: stringOrUndefined(original.last_name),
+    phone_number: stringOrUndefined(original.phone_number),
+    email: stringOrUndefined(original.email),
+  } : {
     name: leadName(lead),
     first_name: stringOrUndefined(lead.first_name),
     last_name: stringOrUndefined(lead.last_name),
@@ -1631,6 +1639,7 @@ export function projectCandidateKnownContacts(lead: CandidateLeadView): Candidat
     last_name: stringOrUndefined(snapshot.last_name),
     phone_number: stringOrUndefined(snapshot.phone_number),
     email: stringOrUndefined(snapshot.email),
+    changed_since_match: snapshot.changed_since_match === true,
     differs_from_ingested: snapshot.differs_from_ingested === true,
     ...(optionalIso(snapshot.captured_at) ? { captured_at: optionalIso(snapshot.captured_at) } : {}),
   };
@@ -1643,6 +1652,7 @@ function readGranotContactSnapshot(value: unknown): {
   last_name?: unknown;
   phone_number?: unknown;
   email?: unknown;
+  changed_since_match?: unknown;
   differs_from_ingested?: unknown;
   captured_at?: unknown;
 } | undefined {
@@ -1653,6 +1663,7 @@ function readGranotContactSnapshot(value: unknown): {
     last_name?: unknown;
     phone_number?: unknown;
     email?: unknown;
+    changed_since_match?: unknown;
     differs_from_ingested?: unknown;
     captured_at?: unknown;
   };

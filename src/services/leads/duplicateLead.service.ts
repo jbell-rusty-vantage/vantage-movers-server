@@ -11,7 +11,7 @@ import {
   FORM_FILL_DETECTOR_ACTOR_ID,
   systemLeadChangeContext,
 } from "../domainCommands/leadChangeEmission";
-import { buildPhoneRegex } from "./leadPhoneMatching";
+import { buildPhoneRegex, originalCallerPhone } from "./leadPhoneMatching";
 
 export type DuplicateFormLeadMatch = {
   duplicate: boolean;
@@ -241,6 +241,8 @@ export async function markMatchingCallLeadsWithFormFill(
       { form_fill: { $ne: true } },
       {
         $or: [
+          { "ringcentral.original_caller.normalized_phone_number": normalizedPhone },
+          { "ingested_contact_snapshot.normalized_phone_number": normalizedPhone },
           { normalized_phone_number: normalizedPhone },
           { phone_number: buildPhoneRegex(normalizedPhone) },
         ],
@@ -256,7 +258,7 @@ export async function markMatchingCallLeadsWithFormFill(
   page?.onPage(candidates.at(-1)?._id ?? null, candidates.length === 25);
   const matchedCallLeads = candidates.filter(
     (lead) =>
-      normalizePhoneNumberForMatch(lead.phone_number) === normalizedPhone,
+      normalizePhoneNumberForMatch(originalCallerPhone(lead)) === normalizedPhone,
   );
 
   const jobs: FullSheetSyncJob[] = [];

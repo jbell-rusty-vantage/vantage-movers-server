@@ -445,6 +445,7 @@ const granotContactSnapshotSchema = new Schema(
     phone_number: { type: String, trim: true },
     normalized_phone_number: { type: String, trim: true },
     email: { type: String, trim: true, lowercase: true },
+    changed_since_match: { type: Boolean },
     differs_from_ingested: { type: Boolean, required: true },
     observation_id: { type: Schema.Types.ObjectId, required: true },
     captured_at: { type: Date, required: true },
@@ -548,6 +549,7 @@ export const formLeadProvenanceSchemaFields = {
 };
 
 export const callLeadProvenanceSchemaFields = {
+  granot_contact_history: { type: [granotContactSnapshotSchema], default: undefined, select: false },
   ingestion_origin: {
     type: String,
     enum: CALL_LEAD_INGESTION_ORIGINS,

@@ -287,6 +287,7 @@ async function seedCallLead(input: {
     source_company: "synthetic",
     name: "Caller Name",
     phone_number: SYNTHETIC_PHONE,
+    ingested_contact_snapshot: { phone_number: SYNTHETIC_PHONE, captured_at: new Date(), evidence_status: "captured_at_ingestion" },
     quoted: false,
     granot_priority: "8",
     job_no: input.job.raw,
@@ -592,7 +593,7 @@ test("[AC-05][AC-07][AC-10][AC-11][AC-32] replica WordPress matched write is one
   }
 });
 
-test("[AC-12] replica RingCentral Call qualified contact writes snapshot only", async (t) => {
+test("[AC-12] replica RingCentral Call qualified contact updates live fields and preserves snapshots", async (t) => {
   if (!(await replicaReady(t))) return;
   const CallLead = getCallLeadModel();
   const leadId = objectId();
@@ -617,7 +618,8 @@ test("[AC-12] replica RingCentral Call qualified contact writes snapshot only", 
     });
     assert.equal(result.outcome, "applied");
     const lead = await CallLead.findById(leadId).lean();
-    assert.equal(lead?.name, "Caller Name");
+    assert.equal(lead?.name, "Granot Caller");
+    assert.equal(lead?.email, SYNTHETIC_EMAIL);
     assert.equal(lead?.phone_number, SYNTHETIC_PHONE);
     assert.equal(lead?.granot_contact_snapshot?.name, "Granot Caller");
     assert.equal(lead?.granot_contact_snapshot?.differs_from_ingested, true);
@@ -625,9 +627,20 @@ test("[AC-12] replica RingCentral Call qualified contact writes snapshot only", 
     const snapshotField = change?.fields.find((field) => field.path === "granot_contact_snapshot");
     assert.equal(snapshotField?.value_mode, "reference_only");
     assert.equal(snapshotField?.after, undefined);
-    assert.equal(change?.fields.some((field) => field.path === "name"), false);
+    assert.equal(change?.fields.some((field) => field.path === "name"), true);
     const outbox = await SheetSyncJob.findOne({ entity_id: String(leadId) }).lean();
     assert.equal(outbox?.operation, "call_lead.update");
+    const next = observation({ job, priority: "1", captured_at: new Date(+incoming.captured_at + 1000),
+      contact: { display_name: "Another Caller", phone_raw: "2125550198", normalized_phone: "2125550198" } });
+    await processLive({ observation: next, identity: identityFor(String(leadId), "CallLead") });
+    const updated = await CallLead.findById(leadId).select("+granot_contact_history").lean();
+    assert.equal(updated?.name, "Another Caller");
+    assert.equal(updated?.phone_number, "2125550198");
+    assert.equal(updated?.normalized_phone_number, "2125550198");
+    assert.equal(updated?.ingested_contact_snapshot?.phone_number, SYNTHETIC_PHONE);
+    assert.equal(updated?.email, SYNTHETIC_EMAIL);
+    assert.equal(updated?.granot_contact_history?.[0]?.name, "Granot Caller");
+    assert.equal(updated?.granot_contact_snapshot?.changed_since_match, true);
   } finally {
     await CallLead.deleteMany({ _id: leadId });
     await deleteLinks([job.normalized]);
@@ -811,7 +824,8 @@ test("Estimates sparse Call enrichment converges Granot assignment and desk prio
     assert.equal(lead?.receiver_agent_source, "granot_username_match");
     assert.equal(lead?.quoted, true);
     assert.equal(lead?.cubic_feet, 500);
-    assert.equal(lead?.phone_number, phone, "live contact remains protected");
+    assert.equal(lead?.phone_number, phone);
+    assert.equal(lead?.name, "Granot Contact");
     const subject = await getSalesOutreachSubjectModel().findById(firstDesk.subject_id).lean();
     assert.equal(String(subject?.assigned_agent_id), String(repB));
     const periods = await getSalesOutreachPolicyPeriodModel().find({ subject_id: firstDesk.subject_id }).sort({ started_at: 1 }).lean();

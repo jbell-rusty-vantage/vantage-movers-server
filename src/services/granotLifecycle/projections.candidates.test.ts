@@ -109,6 +109,7 @@ test("listGranotLifecycleCaseCandidates Call q uses snapshot paths and maps know
   assert.equal(item.customer_label, "Called Live");
   assert.equal(item.known_contacts?.form_submitted.name, "Called Live");
   assert.equal(item.known_contacts?.granot?.name, "Granot-only Name");
+  assert.equal(item.known_contacts?.granot?.changed_since_match, true);
   assert.equal(item.known_contacts?.granot?.differs_from_ingested, true);
   assert.equal(JSON.stringify(item.known_contacts).includes("observation_id"), false);
 });
@@ -208,6 +209,7 @@ function callLeadWithSnapshot(): Record<string, unknown> {
       last_name: "Later",
       phone_number: "555-9999",
       email: "granot@example.invalid",
+      changed_since_match: true,
       differs_from_ingested: true,
       observation_id: toObjectId("64b7f4d9e6c2a1b0f3d5e799"),
       evidence_status: "qualified",

@@ -1,3 +1,4 @@
+import { getCallLeadModel } from "../../models/CallLead";
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import mongoose from "mongoose";
@@ -429,4 +430,30 @@ test("Book lead on a replica: concurrent creates give one booking, a mirror-less
   assert.equal((await BookedLead.findById(bookingId).lean())?.job_no_override_reason, reason);
   const audit = await EntityChange.findOne({ "entity.model": "BookedLead", "entity.id": bookingId }).lean();
   assert.ok(audit?.changed_paths.includes("job_no_override_reason"), "the reason is in the booking's change history");
+});
+
+test("employee contact review pauses before writing and confirmation books once without editing the call", async t => {
+  if (!skipUnlessReady(t)) return;
+  const source = await getLeadSourceGranularityModel().create({
+    source_company: companyId, granularity_key: "main_site_call", channel: "call",
+    owner_label: "Main Site Call", crm_label: "Main Site Call", active: true, created_from: "test",
+  });
+  const job_no = uniqueJob();
+  const call = await getCallLeadModel().create({
+    source_company: "main_site", lead_source_company: companyId, source_granularity_id: source._id,
+    source_granularity_key: "main_site_call", job_no, phone_number: "2125550111", name: "Current Caller",
+    local: "long_distance", ingestion_origin: "ringcentral",
+  });
+  const input = {
+    submission_id: randomUUID(), lead_source_company_id: companyId, source_granularity_key: "main_site_call",
+    agent: AGENT, lead_name: "Booking Contact", binder_amount: 100, deposit_amount: 500, merchant: MERCHANT,
+    phone_number: "2125550111", job_no,
+  };
+  await assert.rejects(submitEmployeeBooking({ ...input, contact_review: "check" }), { statusCode: 412 });
+  assert.equal(await BookedLead.countDocuments({ job_no }), 0);
+  const booked = await submitEmployeeBooking({ ...input, contact_review: "confirmed" });
+  assert.equal(booked.outcome, "booked_and_linked");
+  assert.equal((await getCallLeadModel().findById(call._id).lean())?.name, "Current Caller");
+  assert.equal((await submitEmployeeBooking({ ...input, contact_review: "check" })).outcome, "duplicate_submission");
+  assert.equal(await BookedLead.countDocuments({ job_no }), 1);
 });

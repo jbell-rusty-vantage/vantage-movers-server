@@ -29,7 +29,7 @@ const employeeSubmissionBase = {
 };
 
 export const createEmployeeBookingSubmissionSchema = z
-  .object(employeeSubmissionBase)
+  .object({ ...employeeSubmissionBase, contact_review: z.enum(["check", "confirmed"]).optional() })
   .strict()
   .refine(
     (value) =>

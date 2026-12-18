@@ -2,6 +2,19 @@ import type mongoose from "mongoose";
 import { CallLead, type CallLeadDocument } from "../../models/CallLead";
 import { normalizePhoneNumberForMatch } from "../../utils/phone";
 
+type CallerPhone = { normalized_phone_number?: string | null; phone_number?: string | null };
+
+/** Attribution follows the inbound call even after Granot changes the customer phone. */
+export function originalCallerPhone(lead: CallerPhone & {
+  ringcentral?: { original_caller?: CallerPhone | null } | null;
+  ingested_contact_snapshot?: CallerPhone | null;
+}) {
+  const caller = lead.ringcentral?.original_caller;
+  const original = lead.ingested_contact_snapshot;
+  return caller?.normalized_phone_number ?? caller?.phone_number ??
+    original?.normalized_phone_number ?? original?.phone_number ?? lead.phone_number;
+}
+
 /**
  * Builds a Mongo-side regex sieve that hits any stored phone whose last 10
  * digits equal `normalizedPhone`, regardless of separators or extra leading

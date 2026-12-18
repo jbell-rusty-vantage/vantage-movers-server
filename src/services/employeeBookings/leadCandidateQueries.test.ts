@@ -3,7 +3,7 @@ import { afterEach, test } from "node:test";
 import { Types } from "mongoose";
 import { CallLead } from "../../models/CallLead";
 import { FormLead } from "../../models/FormLead";
-import { queryEmployeeBookingCandidates } from "./leadCandidateQueries";
+import { bookingContactNeedsReview, queryEmployeeBookingCandidates } from "./leadCandidateQueries";
 import type { PreparedEmployeeBookingSubmission } from "./types";
 
 const originalFormFind = FormLead.find;
@@ -77,3 +77,19 @@ function buildQuery<T>(docs: T[], limits: number[]) {
     exec: async () => docs,
   };
 }
+
+test("booking contact review compares submitted details with the current Granot card", async () => {
+  const call = { _id: new Types.ObjectId(), phone_number: "3055550123", source_company: "top10_leads" };
+  (FormLead as any).find = () => buildQuery([], []);
+  (CallLead as any).find = () => buildQuery([call], []);
+  const [candidate] = (await queryEmployeeBookingCandidates(submission)).candidates;
+  for (const [name, phone_number, changed_since_match, review] of [
+    ["Jane Customer", "+12125550101", false, false],
+    ["Other Customer", "2125550101", false, true],
+    ["Jane Customer", "3055550123", false, true],
+    ["Jane Customer", "2125550101", true, true],
+  ] as const) {
+    candidate.snapshot.granot_contact_snapshot = { name, phone_number, changed_since_match };
+    assert.equal(bookingContactNeedsReview(submission, candidate), review);
+  }
+});

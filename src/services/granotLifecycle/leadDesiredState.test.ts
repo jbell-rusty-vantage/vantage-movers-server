@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import type { GranotObservationDocument } from "../../models/GranotObservation";
 import type { LeadIdentityResult } from "./identity";
 import {
+  granotContactChangedSinceMatch,
   planLeadDesiredState,
   type LeadDesiredStateProjection,
 } from "./leadDesiredState";
@@ -263,6 +264,10 @@ test("Call Lead snapshot formatting-only Granot contact does not remanufacture a
     lead,
   });
   assert.equal(result.changed_paths.includes("granot_contact_snapshot"), false);
+  assert.equal(result.desired_values.name, "Ada Lovelace");
+  assert.equal(result.desired_values.phone_number, "5551234567");
+  assert.equal(result.desired_values.email, "ada@example.test");
+  assert.equal(result.changed_paths.includes("ingested_contact_snapshot"), false);
 });
 
 test("[AC-32] older temporal winner is stale and plans no desired-state effect", () => {
@@ -350,4 +355,17 @@ test("Form create_if_missing + lead_created stays eligible", () => {
   assert.equal(result.creation_model, "FormLead");
   assert.equal(result.outcome, "created");
   assert.equal(result.reason_code, "lead_created_authorized");
+});
+
+test("Granot enrichment stays neutral until a known contact detail is replaced", () => {
+  const card = { name: "Lee Smith", phone_number: "3055550100", email: "lee@example.com" };
+  for (const [before, expected] of [
+    [undefined, false],
+    [{ phone_number: card.phone_number }, false],
+    [{ first_name: "LEE", last_name: "Smith", phone_number: "+13055550100", email: "LEE@example.com" }, false],
+    [{ name: "Jo Smith" }, true],
+    [{ phone_number: "3055550199" }, true],
+    [{ email: "jo@example.com" }, true],
+    [{ name: card.name, changed_since_match: true }, true],
+  ] as const) assert.equal(granotContactChangedSinceMatch(before, card), expected);
 });

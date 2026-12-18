@@ -427,7 +427,7 @@ function leadlessInputFromOwnerCallLead(
     source_company: input.source_company?.trim() || "not_provided",
     source: input.source_company,
     customer_name: input.customer_name,
-    customer_phone: callPhone ?? input.customer_phone,
+    customer_phone: input.customer_phone || callPhone,
     agent: input.agent,
     split_agent: input.split_agent,
     total_binder_amount: input.binder_amount,
