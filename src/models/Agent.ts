@@ -2,6 +2,7 @@ import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 
 const AgentSchema = new Schema(
   {
+    image_ref: { type: String, maxlength: 80 },
     name: { type: String, required: true, trim: true },
     normalized_name: { type: String, required: true, trim: true, lowercase: true, unique: true },
     active: { type: Boolean, required: true, default: true },

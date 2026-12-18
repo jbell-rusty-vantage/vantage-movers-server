@@ -1,5 +1,7 @@
 # Server optimization: sequence and progress
 
+**December 18 Admin integration.** [Workspace contracts and configuration](grouped-workspaces.md) cover linked field checks, Registry images, pending-case inventory and Insights. The separate optimization sequence and employee backend retirement remain unchanged.
+
 The [workflow implementation map](implementation-map.md) links current service code across Lead intake through Booking, Granot, document retirement with GCS, and Master Sheets.
 
 **December 7 lead reporting.** The [lifecycle guide](../knowledge/lead-lifecycle/README.md) records the active routing rules and distinguishes them from the date-limited historical copy to Forms.

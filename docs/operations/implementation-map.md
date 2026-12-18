@@ -8,6 +8,8 @@ tags: [lead-lifecycle, bookings, granot, retirement, gcs, sheet-sync, queues, to
 
 # Main server workflow implementation map
 
+**December 18 Admin integration.** [Workspace contracts and configuration](grouped-workspaces.md) cover linked field checks, Registry images, pending-case inventory and Insights. The separate optimization sequence and employee backend retirement remain unchanged.
+
 Use these maps to trace the code that runs today. Each map links to the service contracts and runbooks for business rules, operational diagnostics and local proof.
 
 | Workflow | Start here |

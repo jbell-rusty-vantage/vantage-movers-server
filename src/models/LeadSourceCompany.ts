@@ -28,6 +28,7 @@ const sourceGranularitySchema = new Schema(
 
 const LeadSourceCompanySchema = new Schema(
   {
+    image_ref: { type: String, maxlength: 80 },
     company_slug: {
       type: String,
       required: true,

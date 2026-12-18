@@ -65,7 +65,7 @@ export const deleteSheetReceiptQuerySchema = z
   .strip();
 
 /** The Sheet queue tab's views: awaiting (pending, retrying, processing), failed, synced. */
-export const SHEET_SYNC_QUEUE_VIEWS = ["awaiting", "failed", "synced"] as const;
+export const SHEET_SYNC_QUEUE_VIEWS = ["awaiting", "failed", "synced", "stuck"] as const;
 export type SheetSyncQueueView = (typeof SHEET_SYNC_QUEUE_VIEWS)[number];
 
 /**

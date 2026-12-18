@@ -136,3 +136,21 @@ test("duplicate mutation request IDs fail as a stable replay conflict", async ()
       error.registryCode === "REGISTRY_DUPLICATE_IDENTIFIER",
   );
 });
+
+test("identity changes bind active agents and current image to the audited compare-and-set",async()=>{
+  const {identityEdit,identityPlan}=await import("./identities.js");
+  const id="a".repeat(24);
+  const key="identities/11111111-1111-4111-8111-111111111111.jpg";
+  for(const kind of ["agent","source_company"] as const){
+    const before=identityEdit.parse({kind,id,jpeg:null,previous:key});
+    const clear=identityPlan(before,null);
+    assert.equal(clear.match.image_ref,key);
+    assert.equal("active" in clear.match,kind==="agent");
+    assert.deepEqual(clear.audit.before,{image_ref:key});
+    assert.deepEqual(clear.audit.after,{image_ref:null});
+    assert.equal(clear.audit.entityType,kind);
+    assert.ok("$unset" in clear.change);
+    assert.throws(()=>identityEdit.parse({...before,previous:"other/file.jpg"}));
+    assert.throws(()=>identityEdit.parse({...before,jpeg:"/9j/"+"A".repeat(65536)}));
+  }
+});

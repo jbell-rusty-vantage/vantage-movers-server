@@ -37,6 +37,13 @@ before(async () => {
 });
 after(() => servers.forEach((server) => server.close()));
 
+test("signed dashboard read and owner freeze gates precede any reporting work",async()=>{
+  for(const [path,method] of [["window","GET"],["websites","GET"],["reports","POST"],["reports/"+"a".repeat(64),"GET"]]){
+    const response=await fetch(gatedUrl+"/api/v1/admin/insights/"+path,{method});
+    assert.equal(response.status,403);
+  }
+});
+
 test("money per rep, live daily spend and the Money tab are Owner-only", async () => {
   for (const path of ["/api/v1/admin/insights/allocation-cost", "/api/v1/admin/daily-operations/lead-spend", "/api/v1/admin/money/spend?range=today"]) {
     const refused = await fetch(`${gatedUrl}${path}`);

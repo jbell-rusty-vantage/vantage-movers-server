@@ -1,3 +1,5 @@
+import { identityEdit, identityKey, listIdentities, readIdentity, saveIdentity } from "../services/operationsRegistry/identities";
+import { verifyFields } from "../services/googleSheets/verifyFields";
 import { createSalesIntelligenceBoundaryRouter } from "./sales-intelligence-boundary.routes";
 import { createSalesIntelligenceHistoryRouter } from "./sales-intelligence-history.routes";
 import { createSalesIntelligenceAdminRouter } from "./sales-intelligence-admin.routes";
@@ -70,6 +72,7 @@ import {
   getBookingLeadReconciliationCase,
   getEmployeeBookingOptions,
   listBookingLeadReconciliationCases,
+  pendingBookingCaseCount,
   refreshBookingLeadCandidates,
   reopenBookingLeadReconciliation,
   resolveBookingLeadReconciliation,
@@ -470,6 +473,22 @@ router.get(
   handleAnalyticsExport,
 );
 
+router.get("/api/v1/admin/operations-registry/identities", async(req,res)=>{
+  try {
+    requireRegistryReadActor(req,getVantageAuth(req));
+    await connectMongo();
+    const data=Object.keys(req.query).length?await readIdentity(identityKey.parse(req.query)):await listIdentities();
+    return res.set("Cache-Control","private, no-store").json({ok:true,data});
+  }catch(error){return sendError(req,res,error);}
+});
+router.patch("/api/v1/admin/operations-registry/identities", async(req,res)=>{
+  try {
+    const actor=requireRegistryOwnerActor(req,getVantageAuth(req));
+    const input=identityEdit.parse(req.body);
+    await connectMongo();
+    return res.json({ok:true,data:await saveIdentity(input,actor)});
+  }catch(error){return sendError(req,res,error);}
+});
 router.get("/api/v1/admin/sheet-sync/health", handleSheetSyncHealth);
 router.get(
   "/api/v1/admin/google-maps/geocoding-health",
@@ -483,6 +502,25 @@ router.get("/api/v1/admin/sheet-sync/runs", handleSheetSyncRuns);
 router.get("/api/v1/admin/sheet-sync/runs/:id", handleSheetSyncRunDetail);
 router.post("/api/v1/admin/sheet-sync/retry", handleSheetSyncRetry);
 router.post("/api/v1/admin/sheet-sync/contains", handleSheetContains);
+router.post("/api/v1/admin/sheet-sync/verify", async (req, res) => {
+  try {
+    requireRegistryOwnerActor(req, getVantageAuth(req));
+    const parsed = sheetContainsSchema.parse(req.body);
+    await connectMongo();
+    return res.set("Cache-Control", "no-store").json({ ok: true, data: await verifyFields(parsed) });
+  } catch (error) {
+    return sendError(req, res, error);
+  }
+});
+router.get("/api/v1/admin/booking-lead-reconciliations/pending-count", async (req, res) => {
+  try {
+    requireRegistryOwnerActor(req, getVantageAuth(req));
+    await connectMongo();
+    return res.set("Cache-Control", "no-store").json({ ok: true, data: await pendingBookingCaseCount() });
+  } catch (error) {
+    return sendError(req, res, error);
+  }
+});
 router.get(
   "/api/v1/admin/booking-lead-reconciliations",
   handleBookingLeadReconciliationsList,

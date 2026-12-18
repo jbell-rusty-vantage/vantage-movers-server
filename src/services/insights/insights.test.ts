@@ -255,3 +255,67 @@ describe("other reports", () => {
     assert.deepEqual(day.by_company.map((row) => [row.key, row.cpl_label]), [["tbm_leads", "$205"], ["top10_leads", "$190"]]);
   });
 });
+
+import { resolveWindow, summarize } from "./workspace";
+import { composeSpend, sameTimeYesterday } from "../today/todaySummary";
+import { siteRows } from "./websites";
+import { freeze } from "./reports";
+
+test("New York equivalent windows include Monday, 23/25 hour days, gap, short months and leap years",()=>{
+  for(const [date,hours] of [["2026-03-08",23],["2026-11-01",25]] as const){
+    const {current}=resolveWindow({unit:"day",date},new Date("2026-12-01T20:00:00Z"));
+    assert.equal((Date.parse(current.cutoff)-Date.parse(current.since))/3600000,hours);
+  }
+  const gap=new Date("2026-03-09T06:30:00Z");
+  assert.equal(resolveWindow({unit:"day"},gap).prior.cutoff,sameTimeYesterday(gap).toISOString());
+  assert.equal(resolveWindow({unit:"week"},gap).current.start,"2026-03-09");
+  assert.equal(resolveWindow({unit:"month"},new Date("2026-03-31T16:00Z")).prior.cutoff,"2026-02-28T17:00:00.000Z");
+  assert.equal(resolveWindow({unit:"year"},new Date("2024-02-29T15:00Z")).prior.cutoff,"2023-02-28T15:00:00.000Z");
+  assert.equal(resolveWindow({unit:"month",date:"2026-09-15"},NOW).prior.start,"2026-08-01");
+  assert.throws(()=>resolveWindow({unit:"day",date:"2026-02-30"},NOW));
+});
+test("same cutoff prices, splits, separate event dates, blank baselines, site partial failure and frozen numbers",async()=>{
+  const catalog=catalogWith({tbm:21,top10:30});
+  const range=resolveWindow({unit:"day"},NOW).current;
+  const l=lead(catalog,{day:range.start,feed:"f1",booked:"b"});
+  l.site="vantagehomemovers.com";
+  const b=booking({day:range.start,id:"b",binder:600,deposit:350,allocations:[["a","First",200],["b","Second",400]]});
+  b.lead_id=l.id;
+  const rows=facts(catalog,range,{leads:[l],bookings:[b]});
+  rows.cancellations.push({id:"c",day:range.start,booking_day:"2026-09-01",refund:150,company:l.company,feed:null,agents:[],reason:"fixture"});
+  const s=summarize(catalog,range,rows);
+  assert.deepEqual([s.totals.net,s.totals.refunds,s.totals.conversion,s.reps[0].binder],[0,150,100,400]);
+  assert.equal(s.totals.spend*100,composeSpend([l],range.start,1080,true).today_cents);
+  const sites=await siteRows(range,[l],async property=>{if(!property.main)throw Error();return {visits:20,pageviews:24};});
+  assert.deepEqual([sites[0].forms,sites[0].visits,sites[1].visits],[1,20,null]);
+  const current={...s,texts:null};
+  const report=freeze({unit:"day",current,prior:current,previous:"2026-10-05",next:null,observed:NOW.toISOString()},{range,rows:sites});
+  current.totals.bookings=55;
+  assert.equal(report.current.totals.bookings,1);
+  b.enteredAt=new Date(+NOW+60000);
+  assert.equal(summarize(catalog,range,rows).totals.converted,0);
+  assert.equal(summarize(catalog,range,facts(catalog,range,{leads:[],bookings:[]})).totals.conversion,null);
+});
+
+test("Speed Insights checks support and keeps project and selected paths separate",async()=>{
+  const {speedByProperty}=await import("./websites.js");
+  const config={WEB_ANALYTICS_TOKEN:"fixture",WEB_ANALYTICS_TEAM_ID:"team_fixture",WEB_ANALYTICS_PARTNERS_PROJECT_ID:"prj_fixture"};
+  const saved={...process.env};
+  Object.assign(process.env,config);
+  try{
+    const range=resolveWindow({unit:"day"},NOW).current;
+    const run=async(dimensions:string[])=>speedByProperty(false,range,async(_,init)=>{
+      if(!init?.body)return Response.json({metrics:[{id:"vercel.speed_insights.lcp_ms",dimensions,aggregations:["p75"]}]});
+      const request=JSON.parse(String(init.body));
+      assert.equal(request.timeRange.end,range.cutoff);
+      assert.match(request.metrics.lcp3.filter,/top10/);
+      return Response.json({summary:[{values:{lcp3:1750}}]});
+    });
+    assert.equal((await run(["environment"])).size,0);
+    const data=await run(["environment","requestPath"]);
+    assert.equal(data.get("vantagemoves.com/top10"),1750);
+    assert.equal(data.size,1);
+  }finally{
+    for(const k of Object.keys(config))if(saved[k]===undefined)delete process.env[k];else process.env[k]=saved[k];
+  }
+});

@@ -11,6 +11,7 @@ export type {
 export {
   getBookingLeadReconciliationCase,
   listBookingLeadReconciliationCases,
+  pendingBookingCaseCount,
   refreshBookingLeadCandidates,
   reopenBookingLeadReconciliation,
   resolveBookingLeadReconciliation,
