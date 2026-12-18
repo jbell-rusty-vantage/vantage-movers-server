@@ -8,6 +8,7 @@ import { getCallLeadReportingDecision } from "../leads/callLeadReportingDisposit
 import type { Document } from "mongodb";
 import mongoose from "mongoose";
 import { easternDayKey, easternHour } from "../dailyOperations/dayDocument";
+import { easternDateTimeParts } from "../../utils/easternTime";
 import { leadInstant } from "../salesOutreach/subjects/leadInstant";
 import { insightsCollection, type InsightsCatalog, type InsightsFeed } from "./catalog";
 import { addDays, dayToUtc, inRange, storedRange } from "./period";
@@ -21,6 +22,8 @@ export type LeadFact = {
   kind: "form" | "call";
   day: string;
   hour: number;
+  /** Minute of the New York day (0–1439) of the real arrival, for exact same-time comparisons. */
+  minute?: number;
   duplicate: boolean;
   billable?: boolean;
   bad_call?: boolean;
@@ -103,7 +106,7 @@ const LEAD_PROJECTION = {
 } as const;
 
 /** Business day and hour of a lead's real arrival (the Daily Operations rule, `leadInstant`). */
-export function leadDayAndHour(doc: Document): { day: string; hour: number } | null {
+export function leadDayAndHour(doc: Document): { day: string; hour: number; minute: number } | null {
   const timestamp = doc.timestamp instanceof Date ? doc.timestamp : null;
   if (!timestamp || Number.isNaN(timestamp.getTime())) return null;
   const instant = leadInstant({
@@ -111,7 +114,9 @@ export function leadDayAndHour(doc: Document): { day: string; hour: number } | n
     createdAt: doc.createdAt instanceof Date ? doc.createdAt : null,
     ingestion_origin: typeof doc.ingestion_origin === "string" ? doc.ingestion_origin : null,
   });
-  return instant ? { day: easternDayKey(instant), hour: easternHour(instant) } : null;
+  if (!instant) return null;
+  const parts = easternDateTimeParts(instant);
+  return { day: easternDayKey(instant), hour: easternHour(instant), minute: parts.hour * 60 + parts.minute };
 }
 
 export function resolveFeed(catalog: InsightsCatalog, idValue: unknown, keyValue: unknown): InsightsFeed | null {
@@ -144,6 +149,7 @@ export function toLeadFact(catalog: InsightsCatalog, kind: "form" | "call", doc:
     kind,
     day: at.day,
     hour: at.hour,
+    minute: at.minute,
     duplicate,
     billable,
     bad_call: decision?.disposition === "bad_call_leads",
@@ -218,6 +224,13 @@ const BOOKING_PROJECTION = {
   lead_model: 1,
   employee_source_snapshot: 1,
 } as const;
+
+/** Booking facts for exact booking ids (for example the bookings entered today), in no particular order. */
+export async function loadBookingFactsByIds(catalog: InsightsCatalog, ids: readonly string[]): Promise<BookingFact[]> {
+  const objectIds = [...new Set(ids)].filter((id) => mongoose.isValidObjectId(id)).map((id) => new mongoose.Types.ObjectId(id));
+  if (!objectIds.length) return [];
+  return bookingFacts(catalog, await insightsCollection("booked_leads").find({ _id: { $in: objectIds } }, { projection: BOOKING_PROJECTION }).toArray());
+}
 
 async function bookingFacts(catalog: InsightsCatalog, docs: Document[]): Promise<BookingFact[]> {
   const leads = await findLeadsByIds(docs.map((doc) => str(doc.lead_ref)).filter(Boolean));

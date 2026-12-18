@@ -108,6 +108,7 @@ app.use(
     getSnapshot: async () => SNAPSHOT_FIXTURE,
     getLeadSpend: async () => ({ marker: "cached-spend-fixture" }) as never,
     getGoalSummary: async () => ({ marker: "cached-goal-fixture" }) as never,
+    getTodaySummary: async () => ({ marker: "today-summary-fixture" }) as never,
     getBoard: async () => {
       boardCalls += 1;
       if (boardUnavailable) throw new DailyOperationsReadViewUnavailable();
@@ -377,4 +378,22 @@ test("cached lead spend preserves the existing envelope and Owner-only access", 
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { ok: true, data: { marker: "cached-spend-fixture" } });
   assert.equal((await fetch(`${baseUrl}${path}`, { headers: signedHeaders("manager", path) })).status, 403);
+});
+
+test("Today summary admits only the signed Owner (Manager, Admin, Rep, API key alone and forged signatures are refused)", async () => {
+  const path = "/api/v1/admin/today/summary";
+  const owner = await fetch(`${baseUrl}${path}`, { headers: signedHeaders("owner", path) });
+  assert.equal(owner.status, 200);
+  assert.deepEqual(await owner.json(), { ok: true, data: { marker: "today-summary-fixture" } });
+  const denied = [
+    signedHeaders("manager", path),
+    signedHeaders("admin", path),
+    signedRepHeaders(path),
+    { "x-api-secret": API_SECRET },
+    { ...signedHeaders("owner", path), "x-vantage-admin-signature": "forged" },
+  ];
+  for (const headers of denied) {
+    const response = await fetch(`${baseUrl}${path}`, { headers });
+    assert.ok([401, 403].includes(response.status), `expected refusal, got ${response.status}`);
+  }
 });
