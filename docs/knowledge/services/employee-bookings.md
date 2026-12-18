@@ -59,7 +59,7 @@ Confirmation code is the last 8 hex chars of the Booking id.
 
 ## Auto-match (current code)
 
-[Exact Job Booking Attach](../../../../CONTEXT.md). Preferred model follows the submitted granularity channel (`form` → Form Lead, `call` → Call Lead). Default policy version is `exact-job-v1`. Enabled rules default to `call_job_no_exact,form_job_no_exact`, or `EMPLOYEE_BOOKING_AUTO_MATCH_RULES`. The parser rejects `form_lid_exact`, `form_contact_triple_exact`, `form_email_phone_exact`, and `channel_phone_exact`. `none` disables automatic attach.
+[Exact Job Booking Attach](../../../../CONTEXT.md). Preferred model follows the submitted granularity channel (`form` → Form Lead, `call` → Call Lead). Default policy version is `exact-job-v1`. Enabled rules default to `call_job_no_exact,form_job_no_exact`, or `EMPLOYEE_BOOKING_AUTO_MATCH_RULES`. Runtime configuration upgrades the complete previous default preset to both exact Job Number rules. Custom lists retain only their enabled job rules. Unknown or duplicate active rules disable auto-attach and log a warning so the booking can still go to pending. The strict parser rejects `form_lid_exact`, `form_contact_triple_exact`, `form_email_phone_exact`, and `channel_phone_exact`. `none` disables automatic attach.
 
 | Before any rule | Outcome |
 |-----------------|---------|

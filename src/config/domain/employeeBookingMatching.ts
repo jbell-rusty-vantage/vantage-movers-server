@@ -11,6 +11,35 @@ export type EmployeeBookingMatchingConfig = {
   enabledRules: EmployeeBookingAutoMatchRule[];
 };
 
+// The previous deployment default included only one job rule, for calls.
+// Recognize the full preset separately from an operator's restricted subset.
+const retiredRules = new Set([
+  "form_lid_exact",
+  "form_contact_triple_exact",
+  "form_email_phone_exact",
+  "channel_phone_exact",
+]);
+
+function configuredJobRules(raw: string): EmployeeBookingAutoMatchRule[] {
+  const rules = raw.toLowerCase().split(",").map((rule) => rule.trim()).filter(Boolean);
+  const active = rules.filter((rule) => !retiredRules.has(rule));
+  if (rules.length && !active.length) return [];
+  if (
+    active.length === 1 &&
+    active[0] === "call_job_no_exact" &&
+    [...retiredRules].every((rule) => rules.includes(rule))
+  ) {
+    return [...ALLOWED_AUTO_MATCH_RULES];
+  }
+  try {
+    return parseEmployeeBookingAutoMatchRules(active.join(","));
+  } catch {
+    // Keep the booking and its policy snapshot, but never guess a link.
+    console.warn("Invalid EMPLOYEE_BOOKING_AUTO_MATCH_RULES. Automatic attachment disabled.");
+    return [];
+  }
+}
+
 export function getEmployeeBookingMatchingConfig(): EmployeeBookingMatchingConfig {
   const policyVersion =
     process.env.EMPLOYEE_BOOKING_AUTO_MATCH_POLICY_VERSION?.trim() ||
@@ -21,7 +50,7 @@ export function getEmployeeBookingMatchingConfig(): EmployeeBookingMatchingConfi
 
   return {
     policyVersion,
-    enabledRules: parseEmployeeBookingAutoMatchRules(configuredRules),
+    enabledRules: configuredJobRules(configuredRules),
   };
 }
 
