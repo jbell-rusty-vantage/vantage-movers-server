@@ -31,6 +31,7 @@ import {
 } from "../domainCommands/types";
 import { finalizeSheetSync, persistSheetSyncIntent } from "../sheetSync";
 import { GRANOT_LIFECYCLE_ERROR_CODES, GranotLifecycleError } from "./errors";
+import { upsertCustomerFromBookingContact } from "../customers";
 import type { BookingOwnerCommandResult } from "./bookingConfirmation";
 import type { ObservationChannel } from "./types";
 
@@ -252,6 +253,7 @@ async function applyReferralBooking(input: {
       existing.lead_ref || existing.lead_model || existing.source !== "referral" ||
       !activeLink || String(activeLink.booking_ref ?? "") !== String(existing._id) ||
       activeLink.lead_ref || activeLink.source_scope || activeLink.disputed ||
+      (input.input.customer_name && existing.customer_name !== input.input.customer_name) ||
       !sameOfficialBooking(existing, input.input.official_booking_details, catalogs)
     ) {
       throw lifecycle("A conflicting Booking or Record Link already exists", "IDENTITY_CONFLICT", 409, input.input.request_id);
@@ -262,14 +264,18 @@ async function applyReferralBooking(input: {
   }
   assertCompatibleLink(activeLink, caseRow.normalized_job_no, input.input.request_id);
 
-  const customerName = observation.contact?.display_name ||
+  const customerName = input.input.customer_name || observation.contact?.display_name ||
     [observation.contact?.first_name, observation.contact?.last_name].filter(Boolean).join(" ") || undefined;
+  const customer = input.input.customer_name
+    ? await upsertCustomerFromBookingContact({ customer_name: input.input.customer_name }, input.session)
+    : undefined;
   const booking = new BookedLead({
     _id: new mongoose.Types.ObjectId(),
     timestamp: input.now,
     book_date: new Date(`${input.input.official_booking_details.book_date}T00:00:00.000Z`),
     job_no: observation.identity.job_no_raw,
     customer_name: customerName,
+    ...(customer ? { customer: customer._id } : {}),
     agent_allocations: officialBookingAllocations(input.input.official_booking_details).map((row) => ({
       agent: toObjectId(row.agent_id),
       agent_name_snapshot: catalogs.agent_names.get(row.agent_id)!,
@@ -480,6 +486,7 @@ function assertStableEvidence(
 function commandBody(input: ReferralBookingInput): GranotLifecycleCreateReferralBookingCommandInput {
   return {
     expected_case_revision: input.expected_case_revision,
+    ...(input.customer_name ? { customer_name: input.customer_name } : {}),
     official_booking_details: input.official_booking_details,
   };
 }

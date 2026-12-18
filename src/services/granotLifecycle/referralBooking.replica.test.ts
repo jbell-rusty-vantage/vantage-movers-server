@@ -225,6 +225,20 @@ const flags = {
   referral_booking_enabled: true,
 };
 
+test("Manual customer name creates a customer without a lead on a referral", async (t) => {
+  if (!(await replicaReady(t))) return;
+  const fixture = await seed();
+  const customer_name = "Manual Customer " + fixture.caseId;
+  const customers = mongoose.connection.collection("customers");
+  t.after(async () => { await customers.deleteOne({ full_name: customer_name }); });
+  const result = await createReferralBooking({ ...command(fixture), customer_name }, { flags });
+  const booking = await BookedLead.findById(result.booking_ref!.id).lean().exec();
+  assert.equal(booking?.customer_name, customer_name);
+  assert.equal(booking?.lead_ref, undefined);
+  assert.ok(booking?.customer);
+  assert.equal((await customers.findOne({ _id: booking.customer }))?.full_name, customer_name);
+});
+
 test("[AC-28][AC-32] replica Referral creation is exact, lead-free, atomic, and replay-safe", async (t) => {
   if (!(await replicaReady(t))) return;
   const fixture = await seed();

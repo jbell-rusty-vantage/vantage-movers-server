@@ -81,9 +81,12 @@ export type GranotLifecycleOfficialBookingDetails = z.infer<
   typeof granotLifecycleOfficialBookingDetailsSchema
 >;
 
+const bookingCustomerName = z.string().trim().min(1).max(200).optional();
+
 export const granotLifecycleConfirmBookingCommandSchema = z
   .object({
     expected_case_revision: z.number().int().min(1),
+    customer_name: bookingCustomerName,
     selected_lead: z.object({
       lead_model: z.enum(["FormLead", "CallLead"]),
       lead_id: objectIdSchema,
@@ -91,13 +94,18 @@ export const granotLifecycleConfirmBookingCommandSchema = z
     out_of_scope_override_reason: z.string().trim().min(10).max(500).optional(),
     official_booking_details: granotLifecycleOfficialBookingDetailsSchema,
   })
-  .strict();
+  .strict()
+  .refine(body => !body.customer_name || !body.selected_lead, {
+    message: "A linked booking uses the selected lead’s customer name.",
+    path: ["customer_name"],
+  });
 
 export type GranotLifecycleConfirmBookingCommandInput = z.infer<
   typeof granotLifecycleConfirmBookingCommandSchema
 >;
 
 export const granotLifecycleCreateReferralBookingCommandSchema = z.object({
+  customer_name: bookingCustomerName,
   expected_case_revision: z.number().int().min(1),
   official_booking_details: granotLifecycleOfficialBookingDetailsSchema,
 }).strict();
