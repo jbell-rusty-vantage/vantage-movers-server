@@ -596,7 +596,8 @@ function summarize(
   const sms = channelRequirement("sms");
 
   // Callback, initial response and Quoted state.
-  const latestCallback = [...ctx.callbacks].reverse().find((cb) => cb.endedMs === null) ?? ctx.callbacks[ctx.callbacks.length - 1];
+  // A fulfilled appointment remains replayable but must never hide a later cancellation.
+  const latestCallback = ctx.callbacks.at(-1);
   let callback: EngineCallbackState | null = null;
   if (latestCallback) {
     const ob = byId.get(`callback:${latestCallback.plan.plan_id}`);
@@ -648,6 +649,11 @@ function summarize(
   // included: once coverage passes they may resolve); the evaluate sweep pulls on it.
   const coverageWait = (channel: Channel): string | null => {
     const dues = obligations.filter((ob) => ob.channel === channel && ob.due !== null && pending.get(ob.id)?.coverage_short === true).map((ob) => ob.due!);
+    // Confirmed calls can be visible before the capture/derivation sweep reaches them.
+    if (channel === "call" && callback && (callback.outcome === "fulfilled" || callback.outcome === "fulfilled_late")) {
+      const credit = byId.get(`callback:${callback.plan_id}`)?.fulfilled_at;
+      if (credit && !coverageComplete(ctx, channel, parseInstant(credit))) dues.push(parseInstant(credit));
+    }
     return dues.length > 0 ? toIso(Math.min(...dues)) : null;
   };
 

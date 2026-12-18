@@ -113,7 +113,7 @@ test("summary sections: exact-time windows, missing history, and one failed read
     catalog: async () => catalog,
     recentLeads: async () => [lead({ day: TODAY, minute: 600 })],
     bookingFacts: async () => [booking("b1", "top10_leads", [["rep-a", "Ava"]])],
-    callbacksDueBetween: async (start, end) => (start.toISOString() === "2026-11-17T05:00:00.000Z" && end.toISOString() === "2026-12-18T05:00:00.000Z" ? 3 : -1),
+    callbacksDueBefore: async (end) => (end.toISOString() === "2026-12-18T05:00:00.000Z" ? 3 : -1),
     ...over,
   });
 
@@ -140,7 +140,7 @@ test("summary sections: exact-time windows, missing history, and one failed read
       assert.equal(s.spend.status, "ok");
       assert.equal(s.totals.status, "ok");
     } },
-    { name: "callbacks read fails", over: { callbacksDueBetween: async () => { throw new Error("x"); } }, check: (s) => {
+    { name: "callbacks read fails", over: { callbacksDueBefore: async () => { throw new Error("x"); } }, check: (s) => {
       assert.deepEqual(s.callbacks_due, { status: "unavailable", count: null });
     } },
   ];

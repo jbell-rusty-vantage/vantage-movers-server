@@ -417,3 +417,60 @@ test("W2: refresh database failure retains partial accounting in the shared lega
   assert.equal(result.outcomes.failed, 1);
   assert.equal(result.refresh_requests?.skipped, "failed");
 });
+
+test("callback closure requires the active appointment, confirmed call and coverage, and replays unchanged", async () => {
+  for (const name of ["on time", "late", "priority change", "pending merged away", "lag", "cancelled", "replaced", "overdue", "conflict"]) {
+    const { store, subject } = seeded();
+    const instant = (time: string) => at(`2026-10-05T${time}:00.000Z`);
+    const ended = name === "cancelled" || name === "replaced";
+    store.plans.push({
+      id: "cb", kind: "callback", subject_id: subject.id, period_id: store.periods[0]!.id,
+      effective_at: instant("14:01"), appointment_at: instant("14:30"), due_at: instant("14:45"),
+      selected_date: null, window_minutes: 15, revision: 1, status: ended ? name : "active",
+      ended_at: ended ? instant("14:05") : null, end_reason: ended ? name : null,
+    });
+    if (name === "priority change") {
+      store.periods[0] = { ...store.periods[0]!, ended_at: instant("14:15"), end_reason: "priority_change" };
+      store.periods.push(periodRow(subject.id, { workflow: "quoted", start_kind: "transition", started_at: instant("14:15") }));
+    }
+    const event_at = instant(name === "late" ? "14:50" : "14:32");
+    if (name !== "overdue") store.events.push({
+      subject_id: subject.id, id: "event", source_kind: "call", source_id: "source", channel: "call",
+      direction: "outbound", event_at, kind: "outbound_attempt", exclusion_reason: null,
+      verification: name === "pending merged away" ? "awaiting_confirmation" : "confirmed",
+      actor_agent_id: TEST_AGENT_A, goal_agent_id: TEST_AGENT_A, restricted_at_contact: false,
+    });
+    const run = () => evaluateAndProject(subject.id, admitted(), instant("15:00"), store, fakeSession);
+    const doc = () => store.projections.get(subject.id)!.doc;
+    const outcome = () => (doc().detail as { callback: { outcome: string } }).callback.outcome;
+    if (name === "conflict") {
+      store.fulfillCallback = async () => false;
+      await assert.rejects(run, { code: "REVISION_CONFLICT" });
+      assert.equal(store.projections.size, 0);
+      continue;
+    }
+    if (name === "lag") store.coverage = capturedCoverage(instant("14:31"));
+    await run();
+    if (name === "lag") {
+      assert.equal(store.plans[0]!.status, "active");
+      assert.deepEqual((doc().coverage_wait as { call: Date }).call, event_at);
+      store.coverage = capturedCoverage(instant("15:30"));
+      await run();
+    }
+    if (name === "pending merged away") {
+      assert.equal(outcome(), "pending");
+      store.events = [];
+      await run();
+    }
+    if (ended || !store.events.length) {
+      assert.equal(store.plans[0]!.status, ended ? name : "active", name);
+      if (!ended) assert.equal(outcome(), "overdue");
+      continue;
+    }
+    assert.equal(outcome(), name === "late" ? "fulfilled_late" : "fulfilled", name);
+    assert.equal(store.plans[0]!.status, "fulfilled", name);
+    assert.deepEqual(store.plans[0]!.ended_at, event_at);
+    assert.equal((await run()).outcome, "unchanged", name);
+    assert.equal(store.plans[0]!.revision, 2);
+  }
+});

@@ -203,3 +203,5 @@ On the older 15:00 baseline, p95 child completion took 1,723.028 s. The released
 - The real-bucket contract proof was approved but blocked: the test project has no billing.
 - Delivered measured proposals for decisions 3, 7 and 8, not implemented.
 - Next: Owner answers, the Nov 26 Granot backlog rerun, and the `csi_job_due` drop on or after Nov 29. [Release record](VALIDATED-RETIREMENT-RELEASE-2026-11-23.md) · [Proposals](VALIDATED-RETIREMENT-PROPOSALS-2026-11-23.md) · [Next session](NEXT-SESSION.md)
+
+December 18, 2026 · Admin O1. [Callback completion](../knowledge/services/sales-outreach-desk.md#callback-completion-and-priority-changes-december-18-2026) now uses confirmed calls and coverage. Today includes older outstanding callbacks. O2 is the scoped per-lead read.

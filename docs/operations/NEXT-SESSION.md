@@ -456,3 +456,5 @@ The Lead intake storage release is deployed at `f28048cf7c47355b315e7fd6a6a75cf9
 At the confirmed pre-release workload the Lead intake estimate is 171,882 BSON bytes avoided per day. The November 18 all-member capacity watch has fresh measurements. Whole-day realized Lead savings and the November 18 and 23 W1 checks at 21:06:40 New York retain their own observation windows. [13-slot runway and scenarios](C:/Users/Pinda/Proyectos/vantage/storage-capacity-analysis-2026-11-17/DAYLIGHT-RUNWAY-2026-11-18.md)
 
 Granot A–D and release E remain shipped. Its direct per-claim production benefit and slower ALL tail keep its strict F open. Preserve its per-action original-expiry guard, the Sheet S6 candidate/archive and the integrated capacity checkout. [Granot follow-up](GRANOT-RELEASE-QUALIFICATION.md).
+
+December 18, 2026 · Admin O1. [Callback completion](../knowledge/services/sales-outreach-desk.md#callback-completion-and-priority-changes-december-18-2026) now uses confirmed calls and coverage. Today includes older outstanding callbacks. O2 is the scoped per-lead read.
