@@ -16,7 +16,7 @@ export type SystemsLocationEntry = {
   /** Partner landing pages only: paths shown as chips that each open `url + path`. */
   paths: string[];
   code_url: string | null;
-  /** For example "personal account" on the extension's code link. */
+  /** Optional note displayed alongside the source repository link. */
   code_note: string | null;
   host_url: string | null;
   logs_url: string | null;
