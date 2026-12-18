@@ -74,7 +74,7 @@ export type LeadDesiredStateProjection = {
   move_size?: string;
   granot_move_size?: string;
   granot_service_type?: string;
-  granot_contact_snapshot?: LeadContactSnapshot;
+  granot_contact_snapshot?: LeadContactSnapshot & { changed_since_match?: boolean };
   ingested_contact_snapshot?: LeadContactSnapshot;
   last_accepted_granot_observation?: GranotTemporalTuple;
   last_granot_contact_change?: { changed_paths: string[] };
@@ -414,7 +414,26 @@ function planQualifiedContact(
   observation: GranotObservationDocument,
   lead: LeadDesiredStateProjection,
 ): void {
-  const incoming = observationContact(observation);
+  let incoming = observationContact(observation);
+  if (lead.model === "CallLead") {
+    const previous = lead.granot_contact_snapshot;
+    const phone = normalizePhone(incoming.normalized_phone_number ?? incoming.phone_number);
+    const parts = incoming.name ? splitNameForCrm(incoming.name) : undefined;
+    // Partial CRM cards may omit fields. Keep the last accepted values for those fields.
+    incoming = {
+      name: incoming.name || previous?.name,
+      first_name: incoming.first_name || parts?.firstname || previous?.first_name,
+      last_name: incoming.last_name || parts?.lastname || (incoming.name ? undefined : previous?.last_name),
+      phone_number: phone ? incoming.phone_number || phone : previous?.phone_number,
+      normalized_phone_number: phone || previous?.normalized_phone_number,
+      email: incoming.email || previous?.email,
+    };
+    if (!Object.values(incoming).some(Boolean)) return;
+    for (const [key, value] of Object.entries(incoming)) {
+      if (value) desired.set(key, value);
+    }
+    if (incoming.name && !incoming.last_name && lead.last_name) desired.set("last_name", null);
+  }
   if (!contactSemanticallyEqual(lead.granot_contact_snapshot, incoming)) {
     desired.set("granot_contact_snapshot", incoming);
   }
@@ -491,6 +510,9 @@ function valuesSemanticallyEqual(path: string, current: unknown, incoming: unkno
     const right = typeof incoming === "string" ? normalizePhoneNumberForMatch(incoming) : undefined;
     return left === right && left != null;
   }
+  if (path === "name" || path === "first_name" || path === "last_name") {
+    return normalizeContactName(current as string) === normalizeContactName(incoming as string);
+  }
   if (path === "email") {
     return normalizeEmail(current) === normalizeEmail(incoming) && normalizeEmail(incoming) != null;
   }
@@ -518,6 +540,24 @@ function valuesSemanticallyEqual(path: string, current: unknown, incoming: unkno
 export function granotMoveDatesEqual(current: unknown, incoming: unknown): boolean {
   return current instanceof Date && incoming instanceof Date &&
     Number.isFinite(current.getTime()) && current.getTime() === incoming.getTime();
+}
+
+// Adding missing details is enrichment. Only replacing a known value counts.
+export function granotContactChangedSinceMatch(
+  previous: (LeadContactSnapshot & { changed_since_match?: boolean }) | undefined,
+  incoming: LeadContactSnapshot,
+): boolean {
+  if (!previous) return false;
+  if (previous.changed_since_match) return true;
+  const before = nameParts(previous);
+  const after = nameParts(incoming);
+  const replaced = (a?: string, b?: string) => Boolean(a && b && a !== b);
+  return replaced(before.first, after.first) || replaced(before.last, after.last) ||
+    replaced(normalizeEmail(previous.email), normalizeEmail(incoming.email)) ||
+    replaced(
+      normalizePhone(previous.normalized_phone_number ?? previous.phone_number),
+      normalizePhone(incoming.normalized_phone_number ?? incoming.phone_number),
+    );
 }
 
 export function contactSemanticallyEqual(

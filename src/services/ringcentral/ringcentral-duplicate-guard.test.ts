@@ -67,7 +67,8 @@ test("same caller and source exactly 90 days apart is a duplicate", async () => 
         return [
           {
             _id: { toString: () => "lead-boundary" },
-            phone_number: CALLER,
+            phone_number: "3055550122",
+            ingested_contact_snapshot: { phone_number: CALLER },
             ringcentral: { telephony_session_id: "session-1" },
           },
         ];

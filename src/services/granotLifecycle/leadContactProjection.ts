@@ -16,6 +16,7 @@ export type LeadContactDisplaySource = {
     last_name?: string | null;
     phone_number?: string | null;
     email?: string | null;
+    changed_since_match?: boolean | null;
     differs_from_ingested?: boolean;
     observation_id?: unknown;
     captured_at?: Date;
@@ -33,6 +34,7 @@ export type MaskedLeadContact = {
 export type RoleSafeLeadContactProjection = {
   submitted_contact?: MaskedLeadContact;
   granot_contact?: MaskedLeadContact & {
+    changed_since_match?: boolean;
     differs_from_ingested?: boolean;
     observation_id?: string;
     captured_at?: string;
@@ -53,6 +55,7 @@ export function projectRoleSafeLeadContacts(
   const granot = snapshot
     ? {
         ...maskContact(snapshot),
+        ...(snapshot.changed_since_match === true ? { changed_since_match: true } : {}),
         ...(snapshot.differs_from_ingested !== undefined
           ? { differs_from_ingested: snapshot.differs_from_ingested }
           : {}),

@@ -1,6 +1,7 @@
 import { reportingEligibleCallLeadFilter } from "../leads/callLeadAdmission";
 import { CallLead } from "../../models/CallLead";
 import { toFloridaTimestamp } from "../../utils/easternTime";
+import { originalCallerPhone } from "../leads/leadPhoneMatching";
 import { normalizePhoneNumberForMatch } from "../../utils/phone";
 import type { SourceCompany } from "../../config/domain";
 import type { ClientSession, Types } from "mongoose";
@@ -51,9 +52,11 @@ export type RingCentralDuplicateInput = {
 type RecentCallLead = {
   _id: { toString(): string };
   phone_number?: string | null;
+  ingested_contact_snapshot?: { phone_number?: string | null; normalized_phone_number?: string | null } | null;
   ingestion_origin?: string | null;
   ringcentral_convergence?: { state?: string | null } | null;
   ringcentral?: {
+    original_caller?: { normalized_phone_number?: string | null } | null;
     telephony_session_id?: string | null;
     session_id?: string | null;
     call_log_id?: string | null;
@@ -85,7 +88,11 @@ const defaultDeps: RingCentralDuplicateDeps = {
       ...reportingEligibleCallLeadFilter(),
       source_granularity_id: sourceGranularityId,
       duplicate: { $ne: true },
-      normalized_phone_number: normalizedPhone,
+      $and: [{ $or: [
+        { "ringcentral.original_caller.normalized_phone_number": normalizedPhone },
+        { "ingested_contact_snapshot.normalized_phone_number": normalizedPhone },
+        { normalized_phone_number: normalizedPhone },
+      ] }],
       timestamp: { $gte: from, $lt: to },
       ...(callLeadIdToExclude
         ? { _id: { $ne: callLeadIdToExclude } }
@@ -141,7 +148,7 @@ export async function classifyRingCentralCallLeadDuplicate(
 
   const matches = candidates.filter(
     (lead) =>
-      normalizePhoneNumberForMatch(lead.phone_number) === normalizedPhone &&
+      normalizePhoneNumberForMatch(originalCallerPhone(lead)) === normalizedPhone &&
       lead._id.toString() !== input.callLeadIdToExclude &&
       !isUnresolvedGranotCandidate(lead) &&
       (input.telephonySessionId

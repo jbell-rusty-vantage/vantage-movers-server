@@ -1,3 +1,4 @@
+import { originalCallerPhone } from "./leadPhoneMatching";
 import mongoose from "mongoose";
 import { connectMongo } from "../../db";
 import { logger } from "../../logger";
@@ -44,7 +45,7 @@ export async function drainFormFillWork(maxPages = 20) {
           const call = await getCallLeadModel().findById(task.lead_id).session(session).exec();
           if (call && call.form_fill !== true && hasReportingEligibleCall(call) &&
             await hasFormFillForCallLead({ sourceCompany: call.source_company,
-              leadSourceCompany: call.lead_source_company }, call.phone_number, session)) {
+              leadSourceCompany: call.lead_source_company }, originalCallerPhone(call), session)) {
             const before = call.toObject() as Record<string, unknown>;
             call.form_fill = true;
             await call.save({ session });

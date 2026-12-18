@@ -241,11 +241,16 @@ export async function getAdminResourceDetail(
   }
   const config = RESOURCE_CONFIGS[resource];
   const findQuery = applyPopulate(getAdminModels()[resource].findById(id), config);
+  if (resource === "call-leads") findQuery.select("+granot_contact_history");
   const doc = await findQuery.lean().exec();
   if (!doc) {
     throw new V1ServiceError("Admin record not found", 404);
   }
   const item = normalizeDoc(doc as AdminRecord);
+  if (resource === "call-leads" && Array.isArray(item.granot_contact_history)) {
+    item.granot_contact_history = item.granot_contact_history.map(({ name, phone_number, email, captured_at }) =>
+      ({ name, phone_number, email, captured_at }));
+  }
   if (resource === "form-leads") {
     return (await enrichFormLeadItems([item], true))[0];
   }
