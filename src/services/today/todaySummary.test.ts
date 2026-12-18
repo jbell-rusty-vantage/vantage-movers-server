@@ -113,7 +113,7 @@ test("summary sections: exact-time windows, missing history, and one failed read
     catalog: async () => catalog,
     recentLeads: async () => [lead({ day: TODAY, minute: 600 })],
     bookingFacts: async () => [booking("b1", "top10_leads", [["rep-a", "Ava"]])],
-    callbacksDueBefore: async (end) => (end.toISOString() === "2026-12-18T05:00:00.000Z" ? 3 : -1),
+    callbacksDueBetween: async (start, end) => (start.toISOString() === "2026-11-17T05:00:00.000Z" && end.toISOString() === "2026-12-18T05:00:00.000Z" ? 3 : -1),
     ...over,
   });
 
@@ -121,7 +121,7 @@ test("summary sections: exact-time windows, missing history, and one failed read
   assert.equal(summary.comparison_as_of, "2026-12-16T19:30:00.000Z");
   assert.deepEqual(calls.sort(), [[TODAY, null], [YESTERDAY, "2026-12-16T19:30:00.000Z"]].sort());
   assert.deepEqual(summary.totals.bookings, { today: 2, yesterday_same_time: 0 });
-  assert.equal(summary.callbacks_due.count, 3, "callbacks due before the end of today in New York");
+  assert.equal(summary.callbacks_due.count, 3, "callbacks from the last 30 days through the end of today in New York");
   assert.deepEqual(summary.rep_bookings.rows, [{ agent_id: "rep-a", agent_name: "Ava", bookings: 1 }]);
 
   const cases: Array<{ name: string; over: Partial<TodaySummaryLoaders>; check: (s: typeof summary) => void }> = [
@@ -140,7 +140,7 @@ test("summary sections: exact-time windows, missing history, and one failed read
       assert.equal(s.spend.status, "ok");
       assert.equal(s.totals.status, "ok");
     } },
-    { name: "callbacks read fails", over: { callbacksDueBefore: async () => { throw new Error("x"); } }, check: (s) => {
+    { name: "callbacks read fails", over: { callbacksDueBetween: async () => { throw new Error("x"); } }, check: (s) => {
       assert.deepEqual(s.callbacks_due, { status: "unavailable", count: null });
     } },
   ];
