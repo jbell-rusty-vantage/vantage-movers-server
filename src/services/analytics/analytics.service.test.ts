@@ -4,7 +4,6 @@ import { inspect } from "node:util";
 import { analyticsQuerySchema } from "../../validation/v1.validation";
 import { bookedLeadPrefix, leadMatch } from "./analyticsFilters";
 import type { FilterCatalog } from "../admin/filterCatalog";
-import { rowsForCsv } from "./analyticsExport.service";
 
 test("booked lead source attribution falls back to the employee source snapshot", () => {
   const pipeline = bookedLeadPrefix(
@@ -123,42 +122,6 @@ test("leadMatch matches a registry granularity by key, label snapshot and id onl
   assert.doesNotMatch(formMatch, /\^top10_leads\$/);
 });
 
-test("source hierarchy CSV rows emit leaves or a childless company, never both", () => {
-  const productionChildren = [
-    { source_granularity_key: "main_site_form", bookings: 2 },
-    { source_granularity_key: "main_site_call", bookings: 3 },
-  ];
-  const rows = rowsForCsv("source-company-performance", {
-    items: [
-      {
-        source_company: "main_site",
-        source_company_label: "Vantage Movers",
-        bookings: 5,
-        granularities: productionChildren,
-      },
-      {
-        source_company: "tbm_prime_leads",
-        source_company_label: "TBM Prime Leads",
-        bookings: 4,
-        granularities: [],
-      },
-    ],
-  });
-
-  assert.equal(rows.length, 3);
-  assert.equal(rows.filter((row) => row.source_company === "main_site").length, 2);
-  assert.equal(
-    rows
-      .filter((row) => row.source_company === "main_site")
-      .reduce((sum, row) => sum + Number(row.bookings), 0),
-    5,
-  );
-  assert.equal(
-    rows.filter((row) => row.source_company === "tbm_prime_leads").length,
-    1,
-  );
-  assert.equal(rows.some((row) => "granularities" in row), false);
-});
 
 function fieldReferences(value: unknown): string[] {
   if (typeof value === "string") {

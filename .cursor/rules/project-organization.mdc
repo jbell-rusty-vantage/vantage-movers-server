@@ -87,7 +87,7 @@ Prefer `src/services/<domain>/` imports over legacy barrels (`v1.service.ts`, `*
 
 ### Admin / analytics / registry
 - `admin/` — Production-only browse/detail/export for the four Lead/Booking/Cancellation resources, search/facets, sheet-sync admin (see [`admin-search.md`](../../docs/knowledge/services/admin-search.md)). `adminScope.service.ts` returns the production models; a retired `historical`/`combined` scope is a 400.
-- `analytics/` — Summary/trends/funnels + overview + SMS conversion (`sms-successfully-sent-then-booked`), production only. The dedicated Agent Sales report was removed; Agent performance stays a report.
+- `analytics/` — `summary` (daily Owner report) and `overview` (Today › Money), production only. The other reports and the analytics CSV export were retired on 2026-12-18; live Insights is `insights/`.
 - `dailyOperations/` — After-commit Daily Operations writer, snapshot (`snapshot.ts` reads three New York day documents: today, yesterday, day before), events page, live SSE, rebuild, close. Mongo is the book; Redis is a doorbell. Owner reads do not mutate. Pointer: [`daily-operations.md`](../../docs/knowledge/services/daily-operations.md). Contract: [`daily-operations-specification.md`](../../docs/daily-operations/daily-operations-specification.md).
 - `operationsRegistry/` — Agents/merchants/sources/granularities/label mappings/CPL schedules+corrections/RC inbound routes + Granot CRM source lifecycle Registry commands + Owner Granot create / lead-source setup / lead-source projection + change audit
 
@@ -103,7 +103,7 @@ Prefer `src/services/<domain>/` imports over legacy barrels (`v1.service.ts`, `*
 - **Catalog/people:** `catalog/agents|merchants`, `agents`, `merchants` (+ activation/dependencies). `GET /api/v1/admin/agents` and `/:id` serve the Agent catalog (`{ items }`) for the Operations Registry and reject a retired `database_scope`. There is no Agents or Customers browse resource.
 - **Sources/CPL:** `source-companies`, `source-granularities`, `source-resolution/preview`, `source-label-mappings`, `POST granot-crm-sources`, `cpl-rates`, `cpl/snapshot|simple-schedule`, CPL periods/commands, `cpl-corrections*`
 - **Browse + CSV:** `form-leads`, `call-leads`, `booked-leads`, `cancelled-leads` (+ `exports/{resource}.csv`).
-- **Analytics/reports:** `analytics/*` (incl. `overview`, `receiver-agent-*`, `sms-successfully-sent-then-booked`), `exports/analytics/:report.csv`
+- **Analytics:** `analytics/summary`, `analytics/overview`
 - **Ops tooling:** `sheet-sync/*` (Owner-only `POST .../contains` live Master Sheet check; Admin may `POST .../retry`), `google-maps/geocoding-health`, `lead-messages/*`, `testimonials` (+ `reviewer-names`), `moving-carriers` (+ `import`)
 - **Booking recon:** `booking-lead-reconciliations/*`
 - **Registry:** `operations-registry/{overview,health,changes,lead-sources,lead-source-setups}`

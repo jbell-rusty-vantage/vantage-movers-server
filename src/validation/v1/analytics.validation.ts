@@ -16,24 +16,7 @@ const optionalObjectIdString = optionalTrimmedString.refine(
   "Invalid Mongo ObjectId",
 );
 
-export const analyticsReportSchema = z.enum([
-  "summary",
-  "revenue-trend",
-  "source-company-performance",
-  "agent-performance",
-  "booking-cancellation-ratio",
-  "source-company-funnel",
-  "cancellation-reasons",
-  "lead-source-performance",
-  "local-vs-long-distance",
-  "geographic-lanes",
-  "pickup-state-performance",
-  "delivery-state-performance",
-  "receiver-agent-performance",
-  "receiver-agent-trend",
-  "receiver-agent-source-breakdown",
-  "sms-successfully-sent-then-booked",
-]);
+export const analyticsReportSchema = z.enum(["summary"]);
 
 export const analyticsQuerySchema = z
   .object({
