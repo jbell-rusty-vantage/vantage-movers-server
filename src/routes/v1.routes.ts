@@ -142,7 +142,6 @@ import {
   createReferralBookingSchema,
   createLeadlessBookingSchema,
   analyticsQuerySchema,
-  analyticsReportSchema,
   overviewQuerySchema,
   adminBrowseQuerySchema,
   adminScopeOnlyQuerySchema,
@@ -241,7 +240,6 @@ import {
 } from "../services/catalog";
 import { listCplRates } from "../services/cpl/cplRate.service";
 import {
-  exportAnalyticsReportCsv,
   getAnalyticsReport,
   getOverviewReport,
 } from "../services/analytics";
@@ -296,25 +294,6 @@ const adminResources = [
   "booked-leads",
   "cancelled-leads",
 ] as const satisfies readonly AdminResource[];
-
-const analyticsReports = [
-  "summary",
-  "revenue-trend",
-  "source-company-performance",
-  "agent-performance",
-  "booking-cancellation-ratio",
-  "source-company-funnel",
-  "cancellation-reasons",
-  "lead-source-performance",
-  "local-vs-long-distance",
-  "geographic-lanes",
-  "pickup-state-performance",
-  "delivery-state-performance",
-  "receiver-agent-performance",
-  "receiver-agent-trend",
-  "receiver-agent-source-breakdown",
-  "sms-successfully-sent-then-booked",
-] as const;
 
 router.get("/api/v1/admin/search", handleAdminSearch);
 router.get("/api/v1/admin/facets", handleAdminFacets);
@@ -461,17 +440,9 @@ for (const resource of adminResources) {
     handleAdminExport(resource),
   );
 }
-for (const report of analyticsReports) {
-  router.get(
-    `/api/v1/admin/analytics/${report}`,
-    handleAnalyticsReport(report),
-  );
-}
+// The daily Owner report (vantage-critical-alerts) reads summary; Today › Money reads overview.
+router.get("/api/v1/admin/analytics/summary", handleAnalyticsSummary());
 router.get("/api/v1/admin/analytics/overview", handleOverviewReport());
-router.get(
-  "/api/v1/admin/exports/analytics/:report.csv",
-  handleAnalyticsExport,
-);
 
 router.get("/api/v1/admin/operations-registry/identities", async(req,res)=>{
   try {
@@ -1872,34 +1843,17 @@ function handleOverviewReport() {
   };
 }
 
-function handleAnalyticsReport(report: (typeof analyticsReports)[number]) {
+function handleAnalyticsSummary() {
   return async (req: Request, res: Response) => {
     try {
       const parsed = analyticsQuerySchema.parse(req.query);
       await connectMongo();
-      const data = await getAnalyticsReport(report, parsed);
+      const data = await getAnalyticsReport("summary", parsed);
       return res.json({ ok: true, data });
     } catch (error) {
       return sendError(req, res, error);
     }
   };
-}
-
-async function handleAnalyticsExport(req: Request, res: Response) {
-  try {
-    const report = analyticsReportSchema.parse(req.params.report);
-    const parsed = analyticsQuerySchema.parse(req.query);
-    await connectMongo();
-    const data = await exportAnalyticsReportCsv(report, parsed);
-    res.setHeader("Content-Type", "text/csv; charset=utf-8");
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="${data.filename}"`,
-    );
-    return res.status(200).send(data.csv);
-  } catch (error) {
-    return sendError(req, res, error);
-  }
 }
 
 function handleFindOne(findOne: (id: string) => Promise<unknown>) {

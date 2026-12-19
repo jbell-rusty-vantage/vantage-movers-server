@@ -86,7 +86,7 @@ If `dispatchOrQueuePersistedLeadMessage` throws after Twilio already accepted, i
 
 Status callbacks apply only to the current `twilio_message_sid` and never move backward. `scheduled` is rank 1 (may advance to queued, sent, or failed). Terminal `delivered` / `read` / `failed` / `undelivered` / `canceled` ignore later callbacks. Sid-mismatch history is recorded but does not change `status`.
 
-`SUCCESSFUL_LEAD_MESSAGE_STATUSES` is `accepted` | `sent` | `delivered`. Analytics `sms-successfully-sent-then-booked` uses that set as the texted-lead cohort. `failed`, `undelivered`, `skipped`, and in-flight statuses do not count.
+`SUCCESSFUL_LEAD_MESSAGE_STATUSES` is `accepted` | `sent` | `delivered`. `failed`, `undelivered`, `skipped`, and in-flight statuses do not count.
 
 ## Happy path — Granot create-if-missing
 
@@ -112,4 +112,3 @@ Body uses the CRM Source template (placeholders `{first_name}`, `{company}` only
 - [`form-lead.md`](./form-lead.md) — when create persists intent
 - [`domain-commands.md`](./domain-commands.md) — Granot create finalize
 - [`operations-registry.md`](./operations-registry.md) — CRM Source `outbound_sms` writes
-- [`analytics.md`](./analytics.md) — `sms-successfully-sent-then-booked` uses `SUCCESSFUL_LEAD_MESSAGE_STATUSES` as the texted-lead cohort

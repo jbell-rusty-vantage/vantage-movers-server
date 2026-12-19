@@ -61,7 +61,6 @@ test("[SLIM-03] browse, detail, search, facets, CSV, Analytics and Overview neve
   const { exportAdminResourceCsv } = require("./adminExport.service") as typeof import("./adminExport.service");
   const { loadProductionCatalog } = require("./filterCatalog") as typeof import("./filterCatalog");
   const { getAnalyticsReport } = require("../analytics/analytics.service") as typeof import("../analytics/analytics.service");
-  const { exportAnalyticsReportCsv } = require("../analytics/analyticsExport.service") as typeof import("../analytics/analyticsExport.service");
   const { getOverviewReport } = require("../analytics/overview.service") as typeof import("../analytics/overview.service");
 
   const browseQuery = adminBrowseQuerySchema.parse({});
@@ -77,7 +76,6 @@ test("[SLIM-03] browse, detail, search, facets, CSV, Analytics and Overview neve
   const analyticsQuery = analyticsQuerySchema.parse({});
   for (const report of analyticsReportSchema.options) {
     await attempt(() => getAnalyticsReport(report, analyticsQuery));
-    await attempt(() => exportAnalyticsReportCsv(report, analyticsQuery));
   }
   await attempt(() => getOverviewReport());
 
