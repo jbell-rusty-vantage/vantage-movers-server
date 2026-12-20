@@ -105,6 +105,10 @@ const CallLeadSchema = new Schema(
     start_time: { type: Date },
     end_time: { type: Date },
     booked: { type: Schema.Types.ObjectId, ref: "BookedLead" },
+    // "Booked through the original Form" (Owner 2026-12-19, `docs/knowledge/lead-lifecycle/form-call-siblings.md`):
+    // the Booking credits this Call's sibling Form. Display-only on the Duplicate Calls row; never `booked`,
+    // so lead counts, Outreach and totals see one booked Lead.
+    booked_via: { type: Schema.Types.ObjectId, ref: "BookedLead" },
     cancelled: { type: Schema.Types.ObjectId, ref: "CancelledLead" },
     over_2000: { type: Boolean, default: false },
     over_4000: { type: Boolean, default: false },
@@ -181,6 +185,10 @@ const CallLeadSchema = new Schema(
           normalized_job_no: { type: String, required: true, trim: true },
           basis: { type: String, required: true, enum: ["job_no", "phone_source_company"] },
           linked_at: { type: Date, required: true },
+          // Form–Call sibling with a second Granot job (Owner 2026-12-19): the Call holds its own job,
+          // which is never overwritten. `normalized_job_no` above stays the Form's job.
+          call_normalized_job_no: { type: String, trim: true },
+          jobs_differ: { type: Boolean },
         },
         { _id: false },
       ),

@@ -80,6 +80,23 @@ describe("Granot Form sibling update: planFormSiblingUpdate", () => {
     assert.deepEqual(planFormSiblingUpdate(form(), [unqualified], [call({ ringcentral: null })], NOW), { kind: "skip", reason: "no_call_sibling" });
   });
 
+  test("a Call holding a second Granot job is recorded as the pair without copying job, priority or receiver (Owner 2026-12-19)", () => {
+    const second = call({ job_no: "5562895", normalized_job_no: "5562895", granot_priority: "5" });
+    const plan = planFormSiblingUpdate(form(), [], [second], NOW);
+    assert.equal(plan.kind, "update");
+    if (plan.kind !== "update") return;
+    assert.equal(plan.jobs_differ, true);
+    assert.deepEqual(Object.keys(plan.set), ["granot_form_sibling"]);
+    assert.deepEqual(plan.set.granot_form_sibling, {
+      form_lead_id: new Types.ObjectId(String(form()._id)), normalized_job_no: "P5562894", basis: "phone_source_company",
+      call_normalized_job_no: "5562895", jobs_differ: true, linked_at: NOW,
+    });
+    const marked = { ...second, granot_form_sibling: plan.set.granot_form_sibling as SiblingCallLead["granot_form_sibling"] };
+    assert.deepEqual(planFormSiblingUpdate(form(), [], [marked], NOW), { kind: "skip", reason: "already_current" });
+    const late = call({ normalized_job_no: "5562895", createdAt: new Date("2026-12-20T14:00:00.000Z") });
+    assert.deepEqual(planFormSiblingUpdate(form(), [], [late], NOW), { kind: "skip", reason: "no_call_sibling" });
+  });
+
   test("a manual or source-less receiver is never replaced; an automatic one is", () => {
     const other = "650000000000000000000003";
     for (const source of ["manual", undefined]) {

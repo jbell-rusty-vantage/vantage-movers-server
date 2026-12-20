@@ -41,7 +41,7 @@ sources:
 
 # Bookings and Cancellations on Leads
 
-A Lead becomes **booked** when an official Booking (`BookedLead`) points at it and the Lead's `booked` holds that Booking's `_id`. It becomes **cancelled** when an official Cancellation (`CancelledLead`) exists for that Booking and the Lead's `cancelled` holds the Cancellation's `_id`. Granot priority 5 never books a Lead ([granot-effects.md](granot-effects.md#8-priority-5-means-booked-in-granot-not-booked)).
+A Lead becomes **booked** when an official Booking (`BookedLead`) points at it and the Lead's `booked` holds that Booking's `_id`. **Form–Call sibling pair (December 19):** the Booking credits the original Form; its Call keeps `booked` empty and gets the display-only `booked_via` ("Booked through the original Form"). See [form-call-siblings.md](form-call-siblings.md). It becomes **cancelled** when an official Cancellation (`CancelledLead`) exists for that Booking and the Lead's `cancelled` holds the Cancellation's `_id`. Granot priority 5 never books a Lead ([granot-effects.md](granot-effects.md#8-priority-5-means-booked-in-granot-not-booked)).
 
 Owner directive (workspace `AGENTS.md`, Call Lead billing 2026-11-03): **official Booking and Cancellation rows remain reportable.** A Booking never qualifies a Call Lead, and a Booking does not need a Lead. Unmatched Call Lead creation is retired; a Booking without a stored Lead is a **Leadless Booking**.
 

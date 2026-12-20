@@ -170,6 +170,7 @@ async function planSourceLead(
   }
   if (leadModel === "CallLead" && getCallLeadReportingDecision(lead).disposition === "excluded") return [];
   await looseDoc.populate({ path: "booked", populate: { path: "customer" } });
+  if (leadModel === "CallLead") await looseDoc.populate({ path: "booked_via" });
 
   if (leadModel === "FormLead") {
     const form = lead as unknown as FormLeadSheetSource;

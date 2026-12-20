@@ -128,6 +128,10 @@ export const granotLifecycleBookingParamsSchema = z
   .object({ booking_id: objectIdSchema })
   .strict();
 
+export const granotLifecycleLeadPairParamsSchema = z
+  .object({ lead_model: z.enum(["FormLead", "CallLead"]), lead_id: objectIdSchema })
+  .strict();
+
 export const granotLifecycleConnectLeadCommandSchema = z
   .object({
     expected_booking_revision: z.number().int().min(0),
@@ -141,6 +145,18 @@ export const granotLifecycleConnectLeadCommandSchema = z
 
 export type GranotLifecycleConnectLeadCommandInput = z.infer<
   typeof granotLifecycleConnectLeadCommandSchema
+>;
+
+/** Move to the original Form (Form–Call sibling pair, Owner 2026-12-19). */
+export const granotLifecycleMoveToOriginalFormCommandSchema = z
+  .object({
+    expected_booking_revision: z.number().int().min(0),
+    reason: z.string().trim().min(10).max(500).optional(),
+  })
+  .strict();
+
+export type GranotLifecycleMoveToOriginalFormCommandInput = z.infer<
+  typeof granotLifecycleMoveToOriginalFormCommandSchema
 >;
 
 export const granotLifecycleConfirmCancellationCommandSchema = z.object({
