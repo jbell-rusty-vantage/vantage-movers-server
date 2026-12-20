@@ -6,6 +6,7 @@ build/
 .env.*
 !.env.example
 /sales-intelligence.env
+/twilio.env
 /env.salesintelligence
 
 # Local scratch scripts. Do not commit.
@@ -35,7 +36,7 @@ pnpm-debug.log*
 **/*service-account*.json
 **/client_secret*
 **/just-cosmos-437222-b7-f8ab65674d85.json
-**/vantage-sheets-496816-b67de712c0a3.json
+**/vantage-sheets-496816-*.json
 .ringcentral-token-cache.json
 .ringcentral-webhook-subscription.json
 ringcentral-credentials.json
@@ -92,3 +93,6 @@ hooks_hold/
 !/scripts/okf-progress.mjs
 !/scripts/okf-query.mjs
 /ops/output/
+
+# RingCentral app credentials downloaded from the developer console (never commit)
+rc-credentials.json
