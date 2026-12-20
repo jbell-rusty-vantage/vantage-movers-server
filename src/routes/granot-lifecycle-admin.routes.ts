@@ -1,3 +1,9 @@
+import {
+  moveBookingToOriginalForm,
+  type MoveBookingToOriginalFormInput,
+  type MoveBookingToOriginalFormResult,
+} from "../services/granotLifecycle/moveBookingToOriginalForm";
+import { readFormCallPair } from "../services/leads/formCallPair";
 import { Router, type Request, type Response } from "express";
 import { ZodError } from "zod";
 import { connectMongo } from "../db";
@@ -86,6 +92,8 @@ import {
   granotLifecycleConfirmBookingCommandSchema,
   granotLifecycleConnectLeadCandidateQuerySchema,
   granotLifecycleConnectLeadCommandSchema,
+  granotLifecycleLeadPairParamsSchema,
+  granotLifecycleMoveToOriginalFormCommandSchema,
   granotLifecycleCreateReferralBookingCommandSchema,
   granotLifecycleUpdateBookingCommandSchema,
   granotLifecycleConfirmCancellationCommandSchema,
@@ -109,6 +117,8 @@ export type GranotLifecycleAdminRouteDeps = {
   listCandidates?: typeof listGranotLifecycleCaseCandidates;
   listConnectLeadCandidates?: typeof listConnectLeadCandidates;
   connectBookingToLead?: (input: ConnectBookingToLeadInput) => Promise<ConnectBookingToLeadResult>;
+  moveBookingToOriginalForm?: (input: MoveBookingToOriginalFormInput) => Promise<MoveBookingToOriginalFormResult>;
+  readFormCallPair?: typeof readFormCallPair;
   projectLeadTimeline?: typeof projectGranotLeadTimeline;
   projectHealth?: typeof projectGranotLifecycleHealth;
   confirmBooking?: (input: ConfirmBookingInput) => Promise<BookingOwnerCommandResult>;
@@ -147,6 +157,8 @@ export function createGranotLifecycleAdminRouter(
   const listCandidates = deps.listCandidates ?? listGranotLifecycleCaseCandidates;
   const listConnectCandidates = deps.listConnectLeadCandidates ?? listConnectLeadCandidates;
   const connectBookingToLead = deps.connectBookingToLead ?? connectGranotBookingToLead;
+  const moveToOriginalForm = deps.moveBookingToOriginalForm ?? moveBookingToOriginalForm;
+  const readPair = deps.readFormCallPair ?? readFormCallPair;
   const projectLead = deps.projectLeadTimeline ?? projectGranotLeadTimeline;
   const projectHealth = deps.projectHealth ?? projectGranotLifecycleHealth;
   const confirmBooking = deps.confirmBooking ?? confirmGranotBooking;
@@ -240,6 +252,41 @@ export function createGranotLifecycleAdminRouter(
         });
         return res.status(data.replayed || data.outcome === "already_satisfied" ? 200 : 201)
           .json({ ok: true, data });
+      } catch (error) {
+        return sendError(res, error, requestId(req));
+      }
+    },
+  );
+
+  // Form–Call sibling pair (Owner 2026-12-19): `docs/knowledge/lead-lifecycle/form-call-siblings.md`.
+  router.post(
+    "/api/v1/admin/bookings/:bookingId/move-to-original-form",
+    async (req, res) => {
+      try {
+        await connect();
+        const owner = durableActorFromRegistryActor(requireRegistryOwnerActor(req, auth(req)));
+        const { booking_id } = granotLifecycleBookingParamsSchema.parse({ booking_id: req.params.bookingId });
+        const command = granotLifecycleMoveToOriginalFormCommandSchema.parse(req.body);
+        const idempotency_key = readSingleIdempotencyKey(req);
+        const data = await moveToOriginalForm({ booking_id, ...command, idempotency_key, owner, request_id: requestId(req) });
+        return res.status(data.replayed || data.outcome === "already_satisfied" ? 200 : 201).json({ ok: true, data });
+      } catch (error) {
+        return sendError(res, error, requestId(req));
+      }
+    },
+  );
+
+  router.get(
+    "/api/v1/admin/leads/:leadModel/:leadId/form-call-pair",
+    async (req, res) => {
+      try {
+        await connect();
+        requireRegistryOwnerActor(req, auth(req));
+        const { lead_model, lead_id } = granotLifecycleLeadPairParamsSchema.parse({
+          lead_model: req.params.leadModel, lead_id: req.params.leadId,
+        });
+        const data = await readPair(lead_model, lead_id);
+        return res.status(200).json({ ok: true, data: { pair: data } });
       } catch (error) {
         return sendError(res, error, requestId(req));
       }
