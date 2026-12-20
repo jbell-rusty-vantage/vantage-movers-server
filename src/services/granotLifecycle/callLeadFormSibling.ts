@@ -82,7 +82,10 @@ export type SiblingCallLead = {
   lead_source_company?: Id | null;
   createdAt?: Date | null;
   domain_revision?: number | null;
-  granot_form_sibling?: { form_lead_id?: Id | null; normalized_job_no?: string | null; basis?: string | null } | null;
+  granot_form_sibling?: {
+    form_lead_id?: Id | null; normalized_job_no?: string | null; basis?: string | null;
+    call_normalized_job_no?: string | null; jobs_differ?: boolean | null;
+  } | null;
   sheet_sync?: Array<{ target?: string | null; status?: string | null; row_number?: number | null }> | null;
 };
 
@@ -95,7 +98,7 @@ export type SiblingSkipReason =
 
 export type SiblingPlan =
   | Readonly<{ kind: "skip"; reason: SiblingSkipReason }>
-  | Readonly<{ kind: "update"; call_id: string; basis: "job_no" | "phone_source_company"; set: Record<string, unknown> }>;
+  | Readonly<{ kind: "update"; call_id: string; basis: "job_no" | "phone_source_company"; jobs_differ: boolean; set: Record<string, unknown> }>;
 
 export const SIBLING_FORM_PROJECTION = {
   duplicate: 1, bad_lead: 1, job_no: 1, normalized_job_no: 1, granot_priority: 1,
@@ -142,12 +145,21 @@ export function planFormSiblingUpdate(
     basis = "job_no";
   } else {
     const formAt = form.createdAt ? +form.createdAt : null;
-    const byPhone = phoneMatches.filter((call) => eligibleSibling(call) && !call.normalized_job_no && same(call.lead_source_company, form.lead_source_company)
-      && formAt !== null && call.createdAt instanceof Date && Math.abs(+call.createdAt - formAt) <= FORM_SIBLING_WINDOW_DAYS * DAY_MS);
-    if (byPhone.length === 0) return { kind: "skip", reason: "no_call_sibling" };
+    const inPhoneScope = (call: SiblingCallLead) => eligibleSibling(call) && same(call.lead_source_company, form.lead_source_company)
+      && formAt !== null && call.createdAt instanceof Date && Math.abs(+call.createdAt - formAt) <= FORM_SIBLING_WINDOW_DAYS * DAY_MS;
+    const byPhone = phoneMatches.filter((call) => inPhoneScope(call) && !call.normalized_job_no);
     if (byPhone.length > 1) return { kind: "skip", reason: "multiple_call_siblings" };
-    target = byPhone[0]!;
-    basis = "phone_source_company";
+    if (byPhone.length === 1) {
+      target = byPhone[0]!;
+      basis = "phone_source_company";
+    } else {
+      // Second Granot job (Owner 2026-12-19): the rep opened a new Granot record for the caller. Record the
+      // pair so intake can credit the original Form, but never copy job, priority or receiver onto the Call.
+      const secondJob = phoneMatches.filter((call) => inPhoneScope(call) && Boolean(call.normalized_job_no));
+      if (secondJob.length === 0) return { kind: "skip", reason: "no_call_sibling" };
+      if (secondJob.length > 1) return { kind: "skip", reason: "multiple_call_siblings" };
+      return planSecondJobSibling(form, secondJob[0]!, now);
+    }
   }
   const linked = target.granot_form_sibling;
   if (linked?.form_lead_id && !same(linked.form_lead_id, form._id)) return { kind: "skip", reason: "sibling_of_other_form" };
@@ -170,7 +182,23 @@ export function planFormSiblingUpdate(
     set.granot_form_sibling = { form_lead_id: new mongoose.Types.ObjectId(String(form._id)), normalized_job_no: job, basis, linked_at: now };
   }
   if (!Object.keys(set).length) return { kind: "skip", reason: "already_current" };
-  return { kind: "update", call_id: String(target._id), basis, set };
+  return { kind: "update", call_id: String(target._id), basis, jobs_differ: false, set };
+}
+
+/** The pair marker for a Call that holds a different Granot job than its Form (pure). Writes the marker only. */
+function planSecondJobSibling(form: SiblingFormLead, call: SiblingCallLead, now: Date): SiblingPlan {
+  const linked = call.granot_form_sibling;
+  if (linked?.form_lead_id && !same(linked.form_lead_id, form._id)) return { kind: "skip", reason: "sibling_of_other_form" };
+  if (linked?.form_lead_id && linked.normalized_job_no === form.normalized_job_no
+    && linked.call_normalized_job_no === call.normalized_job_no && linked.jobs_differ === true) {
+    return { kind: "skip", reason: "already_current" };
+  }
+  return { kind: "update", call_id: String(call._id), basis: "phone_source_company", jobs_differ: true, set: {
+    granot_form_sibling: {
+      form_lead_id: new mongoose.Types.ObjectId(String(form._id)), normalized_job_no: form.normalized_job_no,
+      basis: "phone_source_company", call_normalized_job_no: call.normalized_job_no, jobs_differ: true, linked_at: now,
+    },
+  } };
 }
 
 /** Loads the Form Lead and its candidate Call siblings (indexed: Call `normalized_job_no`, `normalized_phone_number`). */
@@ -197,8 +225,8 @@ export async function loadFormSiblingCandidates(formLeadId: string, session?: Cl
  * Which of these Form Leads the sibling update would write now (read-only; the scheduled Estimates catch-up).
  * Two batched, time-bounded reads load the candidate Calls with the planner's fields:
  * - eligible Calls holding a Form's exact job or its digit core (the Job basis);
- * - eligible jobless Calls in a Form's Lead Source Company sharing one of its phones (the phone basis; the
- *   planner applies the `FORM_SIBLING_WINDOW_DAYS` window). The read uses the two phone indexes; a date range
+ * - eligible Calls in a Form's Lead Source Company sharing one of its phones (the phone basis, jobless or
+ *   holding a second Granot job; the planner applies the `FORM_SIBLING_WINDOW_DAYS` window). The read uses the two phone indexes; a date range
  *   made the planner pick the company/date index and examine far more documents.
  * Each Form is planned with the unchanged `planFormSiblingUpdate` against those candidates, so an established
  * pair costs no further read. Only a Form that would write is confirmed with the update's own loader, which
@@ -222,7 +250,6 @@ export async function findFormsNeedingSiblingUpdate(formLeadIds: readonly string
     .maxTimeMS(maxTimeMS).lean<SiblingCallLead[]>();
   const byPhone = phones.length && companies.length
     ? await calls.find({ $and: [reportingEligibleCallLeadFilter(), { lead_source_company: { $in: companies } },
-      { $or: [{ normalized_job_no: null }, { normalized_job_no: "" }] },
       { $or: [{ normalized_phone_number: { $in: phones } }, { "ingested_contact_snapshot.normalized_phone_number": { $in: phones } }] }] },
     { ...SIBLING_CALL_PROJECTION, normalized_phone_number: 1, "ingested_contact_snapshot.normalized_phone_number": 1 })
       .maxTimeMS(maxTimeMS).lean<Array<SiblingCallLead & { normalized_phone_number?: string | null; ingested_contact_snapshot?: PhoneSnapshot }>>()

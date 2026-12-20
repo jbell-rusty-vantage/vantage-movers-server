@@ -48,6 +48,30 @@ const BookedLeadSchema = new Schema(
     },
     lead_model: { ...leadModelField, required: false },
     customer_name: { type: String, trim: true },
+    /**
+     * Form–Call sibling pair (Owner 2026-12-19, `docs/knowledge/lead-lifecycle/form-call-siblings.md`).
+     * `lead_ref` credits the original Form. The Call that closed the sale and the Form's own Granot job are
+     * kept as evidence only: they are never counted as a second booked Lead or a second sale.
+     */
+    closing_call_ref: { type: Schema.Types.ObjectId, ref: "CallLead" },
+    linked_job_nos: {
+      type: [String],
+      default: undefined,
+      validate: { validator: (value?: unknown[]) => !value || value.length <= 3, message: "At most 3 linked job numbers" },
+    },
+    pair_resolution: {
+      type: new Schema(
+        {
+          kind: { type: String, required: true, enum: ["form_call_pair"] },
+          jobs_differ: { type: Boolean, required: true },
+          via: { type: String, required: true, enum: ["confirm_booking", "move_to_original_form"] },
+          decided_by: { type: String, required: true, trim: true },
+          decided_at: { type: Date, required: true },
+          reason: { type: String, trim: true, maxlength: 500 },
+        },
+        { _id: false },
+      ),
+    },
     agent_allocations: {
       type: [AgentAllocationSchema],
       required: true,

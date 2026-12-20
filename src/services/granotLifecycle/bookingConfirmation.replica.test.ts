@@ -10,6 +10,7 @@ import { Agent } from "../../models/Agent";
 import { BookedLead } from "../../models/BookedLead";
 import { DomainCommandExecution } from "../../models/DomainCommandExecution";
 import { getEntityChangeModel } from "../../models/EntityChange";
+import { getCallLeadModel } from "../../models/CallLead";
 import { getFormLeadModel } from "../../models/FormLead";
 import { getGranotBookingReconciliationCaseModel } from "../../models/GranotBookingReconciliationCase";
 import { getGranotCrmSourceModel } from "../../models/GranotCrmSource";
@@ -681,4 +682,65 @@ test("Confirm in Job Number enforce mode is never blocked (Owner, 2026-11-21): i
   assert.deepEqual([records[0]?.verdict, records[0]?.mode, records[0]?.enforced, records[0]?.exemption, records[0]?.write_path],
     ["would_reject", "enforce", false, "granot_lifecycle", "create_lead_booking"]);
   assert.equal(JSON.stringify(records).includes(jobPrefix), false, "raw value is never stored");
+});
+
+test("Form–Call pair on a second Granot job: Confirm never auto-attaches the Call and credits the original Form once (Owner 2026-12-19)", async (t) => {
+  if (!(await replicaReady(t))) return;
+  const fixture = await seed();
+  const caseRow = await getGranotBookingReconciliationCaseModel().findById(fixture.caseId).lean().exec();
+  const scope = caseRow!.source_scope!;
+  // The case is Call-scoped (the rep booked the caller's own Granot job B); the Form holds job A.
+  await getLeadSourceGranularityModel().collection.updateOne({ _id: scope.source_granularity_id }, { $set: { channel: "call" } });
+  const phone = `555${fixture.caseId.toHexString().slice(-7).replace(/\D/g, "3")}`;
+  const createdAt = new Date();
+  const jobA = `${fixture.job}A`;
+  await getFormLeadModel().collection.updateOne({ _id: fixture.leadId }, { $set: {
+    phone_number: phone, normalized_phone_number: phone, job_no: jobA, normalized_job_no: jobA, createdAt,
+    source_granularity_id: id(),
+  } });
+  const callId = id();
+  await getCallLeadModel().collection.insertOne({
+    _id: callId, timestamp: createdAt, createdAt, updatedAt: createdAt, phone_number: phone, normalized_phone_number: phone,
+    lead_source_company: scope.lead_source_company, source_granularity_id: scope.source_granularity_id, source_company: "u24",
+    job_no: fixture.job, normalized_job_no: fixture.job, form_fill: true, duplicate: false, cpl: 0, domain_revision: 0,
+    ringcentral: { call_log_id: `u24-${callId}`, duration_seconds: 130, ingestion_source: "call_log_sync",
+      qualification_reason: "call_log_inbound_target_answered_over_120s" },
+  });
+  t.after(async () => { await getCallLeadModel().collection.deleteOne({ _id: callId }); });
+  await getGranotBookingReconciliationCaseModel().collection.updateOne({ _id: fixture.caseId }, { $set: { suggested_lead: {
+    lead_ref: { model: "CallLead", id: callId }, confidence: "high", match_method: "call_job_no_exact", reason_codes: ["call_job_no_exact"],
+  } } });
+  const details = {
+    book_date: "2026-12-18", primary_agent_id: String(fixture.agentId), total_binder_amount: 3000, deposit_amount: 2500,
+    merchant_id: String(fixture.merchantId),
+  };
+  const flags = { flags: { ...GRANOT_LIFECYCLE_FLAG_DEFAULTS, booking_commands_enabled: true } };
+
+  await assert.rejects(confirmBooking({
+    case_id: String(fixture.caseId), expected_case_revision: 1, official_booking_details: details,
+    idempotency_key: `fcs-auto-${fixture.caseId}`, owner: confirmOwner(fixture.caseId, "fcs-auto"),
+  }, flags), /original Form/);
+  assert.equal(await BookedLead.countDocuments({ normalized_job_no: fixture.job }), 0);
+
+  const result = await confirmBooking({
+    case_id: String(fixture.caseId), expected_case_revision: 1, official_booking_details: details,
+    selected_lead: { lead_model: "FormLead", lead_id: String(fixture.leadId) },
+    idempotency_key: `fcs-form-${fixture.caseId}`, owner: confirmOwner(fixture.caseId, "fcs-form"),
+  }, flags);
+  assert.equal(result.outcome, "booking_created");
+  const booking = await BookedLead.findById(result.booking_ref!.id).lean().exec();
+  assert.equal(booking?.lead_model, "FormLead");
+  assert.equal(String(booking?.lead_ref), String(fixture.leadId));
+  assert.equal(booking?.job_no, caseRow!.job_no_snapshot, "the Booking keeps Granot's booked job B");
+  assert.equal(String(booking?.closing_call_ref), String(callId));
+  assert.deepEqual(booking?.linked_job_nos, [jobA]);
+  assert.equal(booking?.pair_resolution?.via, "confirm_booking");
+  const form = await getFormLeadModel().findById(fixture.leadId).lean().exec();
+  const call = await getCallLeadModel().findById(callId).lean().exec();
+  assert.equal(String(form?.booked), result.booking_ref!.id);
+  assert.equal(call?.booked, undefined);
+  assert.equal(String(call?.booked_via), result.booking_ref!.id);
+  const link = await getGranotRecordLinkModel().findOne({ normalized_job_no: fixture.job, state: "active" }).lean().exec();
+  assert.equal(link?.lead_ref?.model, "CallLead", "Granot's job B record stays the Call");
+  assert.ok(await SheetSyncJob.exists({ entity_id: String(callId) }), "the Duplicate Calls row is re-synced");
 });

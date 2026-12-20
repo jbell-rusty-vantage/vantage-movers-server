@@ -36,6 +36,13 @@ import { officialBookingAgentIds, officialBookingAllocations } from "../agents";
 import { upsertCustomerFromBookingContact } from "../customers";
 import { recordBookingDailyOperationsFact } from "../dailyOperations/recordDomainFacts";
 import { finalizeSheetSync, persistSheetSyncIntent } from "../sheetSync";
+import {
+  findBookingFormCallPair,
+  FORM_CALL_PAIR_DECISION_REQUIRED,
+  markCallBookedViaForm,
+  pairBookingFields,
+  type BookingFormCallPair,
+} from "./formCallPairBooking";
 import type { GranotLifecycleConfirmBookingCommandInput } from "../../validation/v1/granotLifecycle.validation";
 import {
   LEADLESS_CONFIRM_OWNER_NOTICE,
@@ -108,6 +115,7 @@ export async function confirmBooking(
     new mongoose.Types.ObjectId(),
     new mongoose.Types.ObjectId(),
     new mongoose.Types.ObjectId(),
+    new mongoose.Types.ObjectId(),
   ];
   let outcome;
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -152,6 +160,11 @@ export async function confirmBooking(
   const leadless = booking.is_leadless_booking === true;
   if (!outcome.replayed && resolvedCase.resolution.outcome === "booking_created") {
     await finalizeSheetSync({ ...confirmSheetIntent(leadless), bookingId });
+    const pairCallId = outcome.result.entity_refs.find((row) => row.model === "CallLead"
+      && outcome.result.entity_refs.some((other: { model: string }) => other.model === "FormLead"))?.id;
+    if (pairCallId) {
+      await finalizeSheetSync({ resource: "source_lead", operation: "call_lead.update", leadModel: "CallLead", leadId: pairCallId });
+    }
     await recordBookingDailyOperationsFact({
       bookingId,
       bookingKind: "granot_confirm",
@@ -221,12 +234,33 @@ async function applyConfirmation(input: {
       : undefined,
   });
   const selectedLead = attachment.kind === "attach" ? attachment.selected_lead : undefined;
+  const pair = selectedLead && caseRow.normalized_job_no
+    ? await findBookingFormCallPair({
+        normalized_job_no: caseRow.normalized_job_no,
+        suggested_call_id: caseRow.suggested_lead?.lead_ref.model === "CallLead" ? String(caseRow.suggested_lead.lead_ref.id) : null,
+        session: input.session,
+      })
+    : null;
+  // Form–Call sibling pair (Owner 2026-12-19): never auto-attach the Call when an original Form exists.
+  if (pair && attachment.kind === "attach" && attachment.source === "auto"
+    && selectedLead?.lead_model === "CallLead" && selectedLead.lead_id === String(pair.call._id)) {
+    throw lifecycle(FORM_CALL_PAIR_DECISION_REQUIRED, "VALIDATION_FAILED", 400, input.input.request_id, [
+      { path: "selected_lead", message: FORM_CALL_PAIR_DECISION_REQUIRED },
+    ]);
+  }
+  const pairForm: BookingFormCallPair | null = pair && selectedLead?.lead_model === "FormLead"
+    && selectedLead.lead_id === String(pair.form._id) ? pair : null;
   const source = await loadActiveSourceScope(
     caseRow.source_scope,
-    attachment.kind === "attach" ? attachment.selected_lead.lead_model : undefined,
+    // A verified pair Form is attached to the Call-channel case of its own Lead Source Company.
+    attachment.kind === "attach" && !pairForm ? attachment.selected_lead.lead_model : undefined,
     input.session,
     input.input.request_id,
   );
+  // Granot's job record stays the closing Call; the Booking credits the Form.
+  const linkLead: ConfirmSelectedLead | undefined = pairForm
+    ? { lead_model: "CallLead", lead_id: String(pairForm.call._id) }
+    : selectedLead;
   const catalogs = await loadActiveCatalog(input.input.official_booking_details, input.session, input.input.request_id);
   const activeLink = await getGranotRecordLinkModel().findOne({
     provider: "granot",
@@ -252,8 +286,8 @@ async function applyConfirmation(input: {
   if (!leadBefore || leadBefore.duplicate === true || ("bad_lead" in leadBefore && leadBefore.bad_lead != null)) {
     throw lifecycle("Selected Lead is not eligible", "IDENTITY_CONFLICT", 409, input.input.request_id);
   }
-  const inScope = String(leadBefore.lead_source_company ?? "") === String(caseRow.source_scope.lead_source_company) &&
-    String(leadBefore.source_granularity_id ?? "") === String(caseRow.source_scope.source_granularity_id);
+  const inScope = Boolean(pairForm) || (String(leadBefore.lead_source_company ?? "") === String(caseRow.source_scope.lead_source_company) &&
+    String(leadBefore.source_granularity_id ?? "") === String(caseRow.source_scope.source_granularity_id));
   if (!inScope && !validOverride(input.input.out_of_scope_override_reason)) {
     throw lifecycle("Out-of-scope Lead selection requires an override reason", "VALIDATION_FAILED", 400, input.input.request_id, [
       { path: "out_of_scope_override_reason", message: "must be 10-500 trimmed characters for all-scope selection" },
@@ -267,7 +301,7 @@ async function applyConfirmation(input: {
       String(existingByJob.lead_ref ?? "") !== selectedLead.lead_id ||
       existingByJob.lead_model !== selectedLead.lead_model ||
       !activeLink || String(activeLink.booking_ref ?? "") !== String(existingByJob._id) ||
-      !sameLeadRef(activeLink.lead_ref, selectedLead)) {
+      !sameLeadRef(activeLink.lead_ref, linkLead!)) {
       throw lifecycle("A conflicting Booking or Record Link already exists", "IDENTITY_CONFLICT", 409, input.input.request_id);
     }
     await resolveCase({
@@ -312,6 +346,13 @@ async function applyConfirmation(input: {
     over_4000: input.input.official_booking_details.deposit_amount > 4000,
     is_referral_booking: false,
     is_leadless_booking: false,
+    ...(pairForm ? pairBookingFields({
+      pair: pairForm,
+      booking_normalized_job_no: caseRow.normalized_job_no,
+      via: "confirm_booking",
+      decided_by: input.input.owner.actor_id,
+      now: input.now,
+    }) : {}),
     domain_revision: 0,
   });
   markGranotLifecycleBookingWrite(booking);
@@ -340,7 +381,7 @@ async function applyConfirmation(input: {
   const link = await persistLink({
     current: activeLink,
     case_row: caseRow,
-    selected_lead: selectedLead,
+    selected_lead: linkLead,
     booking_id: booking._id,
     causal: input.causal,
     now: input.now,
@@ -364,6 +405,13 @@ async function applyConfirmation(input: {
       revision_before: Number(link.before?.domain_revision ?? 0),
       fields: collectDocumentFieldChanges(link.before as Record<string, unknown> | null, link.after as Record<string, unknown>, RECORD_LINK_CHANGE_PATHS),
     },
+    ...(pairForm ? [await markCallBookedViaForm({
+      pair: pairForm,
+      booking_id: booking._id,
+      change_id: input.change_ids[3]!,
+      session: input.session,
+      now: input.now,
+    })] : []),
   ];
   await persistEntityChangeMutations({
     session: input.session,
@@ -388,7 +436,13 @@ async function applyConfirmation(input: {
     ...confirmSheetIntent(false),
     bookingId: String(booking._id),
   }, input.session);
-  return { entity_refs: refs(caseRow._id, booking._id, selectedLead, link.after._id), warnings: [] };
+  return {
+    entity_refs: [
+      ...refs(caseRow._id, booking._id, selectedLead, link.after._id),
+      ...(pairForm ? [{ model: "CallLead" as const, id: String(pairForm.call._id) }] : []),
+    ],
+    warnings: [],
+  };
 }
 
 async function persistLeadlessConfirmation(input: {

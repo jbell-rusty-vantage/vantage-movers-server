@@ -474,3 +474,19 @@ test("[AC-13] more than one active Agent for one username returns no suggestion"
   assert.equal(result.agent, undefined);
   assert.equal(result.agent_assertion, "single");
 });
+
+test("a Granot event on job B reaching the closing Call of a Form-credited pair Booking is not a conflict (Owner 2026-12-19)", async () => {
+  const booking = { id: "64b0000000000000000000bb", normalized_job_no: "SYNTH JOB 14A", lead_ref: FORM_ID, lead_model: "FormLead" as const,
+    is_referral_booking: false, is_leadless_booking: false };
+  const input = { observation: observation({ identity: { normalized_job_no: "SYNTH JOB 14A" } }), policy: callPolicy() };
+  const paired = await resolveLeadIdentity(input, createRecordingStore({
+    callLeads: [callLead({ normalized_job_no: "SYNTH JOB 14A" })], bookings: [{ ...booking, closing_call_ref: CALL_ID }],
+  }));
+  assert.equal(paired.outcome, "linked");
+  assert.equal(paired.target?.id, CALL_ID);
+  assert.equal(paired.booking_context?.owner_lead?.id, FORM_ID);
+  const unpaired = await resolveLeadIdentity(input, createRecordingStore({
+    callLeads: [callLead({ normalized_job_no: "SYNTH JOB 14A" })], bookings: [booking],
+  }));
+  assert.notEqual(unpaired.outcome, "linked", "without the pair evidence the Form-owned Booking still blocks the Call");
+});

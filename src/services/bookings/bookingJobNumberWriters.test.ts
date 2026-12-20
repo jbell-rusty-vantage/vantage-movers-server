@@ -14,6 +14,7 @@ const RAW_ACCESS: Record<string, "reader" | "writer"> = {
   "src/services/domainCommands/bookings.ts": "writer", // updateBooking: official details only
   "src/services/granotLifecycle/bookingOwnerCommands.ts": "writer", // Granot Update: official details only
   "src/services/granotLifecycle/connectBookingToLead.ts": "writer", // Connect: lead_ref and flags only
+  "src/services/granotLifecycle/moveBookingToOriginalForm.ts": "writer", // Move to the original Form: lead_ref and pair evidence only
   "src/services/granotLifecycle/releaseOwnerCommands.ts": "writer", // Granot Release: release fields only
   "src/services/bookings/bookingJobNormalizationInvariant.ts": "reader",
   "src/services/jobNumberTimeline/mongo-evidence-loader.ts": "reader",

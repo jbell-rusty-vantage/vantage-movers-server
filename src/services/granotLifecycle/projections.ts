@@ -1,3 +1,4 @@
+import { projectCaseFormCallPair, type CaseFormCallPairProjection } from "./formCallPairBooking";
 import { readCaseObservations, readCaseDecisions } from "./caseEvidence";
 import { readPairingObservations } from "./observationReadFacts";
 import {
@@ -320,6 +321,8 @@ export type GranotLifecycleCaseDetail = {
     reason_codes: string[];
   };
   candidate_search: { available: boolean; default_scope: "source"; all_scope_warning: boolean };
+  /** Form–Call sibling pair behind this booking (Owner 2026-12-19): credit the original Form. */
+  form_call_pair?: CaseFormCallPairProjection;
   record_link?: SafeRecordLinkProjection;
   official_current: {
     booking?: SafeBookingProjection;
@@ -920,6 +923,13 @@ export async function getGranotLifecycleCaseDetail(
       default_scope: "source",
       all_scope_warning: true,
     },
+    form_call_pair: kind === "booking" && bookingRow
+      ? await projectCaseFormCallPair({
+          normalized_job_no: row.normalized_job_no,
+          suggested_call_id: bookingRow.suggested_lead?.lead_ref.model === "CallLead" ? String(bookingRow.suggested_lead.lead_ref.id) : null,
+          booking,
+        })
+      : undefined,
     record_link: link ? projectRecordLink(link) : undefined,
     official_current: { booking: safeBooking, cancellation: safeCancellation },
     official_draft: {},
