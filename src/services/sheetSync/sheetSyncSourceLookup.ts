@@ -149,7 +149,7 @@ export async function syncSourceLead(
       return;
     }
     if (getCallLeadReportingDecision(lead).disposition === "excluded") return;
-    await lead.populate({ path: "booked", populate: { path: "customer" } });
+    await lead.populate([{ path: "booked", populate: { path: "customer" } }, { path: "booked_via" }]);
     await syncAndStore(lead, syncCallLeadToSheets);
     return;
   }

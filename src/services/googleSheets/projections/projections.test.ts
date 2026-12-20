@@ -4,6 +4,7 @@ import { test } from "node:test";
 import mongoose from "mongoose";
 import { bookedLeadToRow } from "./bookedLeadRow";
 import { callLeadToRow } from "./callLeadRow";
+import { bookedDateCell } from "./cells";
 import { cancelledLeadToRow } from "./cancelledLeadRow";
 import { formLeadToRow } from "./formLeadRow";
 import type {
@@ -158,6 +159,18 @@ test("callLeadToRow projects fields in the documented header order", () => {
   assert.equal(row[12], "10best Inbounds");
   assert.equal(row[13], "TRUE");
   assert.equal(row[14], "Nick Smith");
+});
+
+test("callLeadToRow shows a Call booked through its original Form like the Form row (Owner 2026-12-19)", () => {
+  const viaForm = {
+    _id: new mongoose.Types.ObjectId(), timestamp: fixedDate, book_date: new Date("2026-12-18T00:00:00.000Z"),
+    total_binder_amount: 3000, deposit_amount: 2500, merchant: "M", source: "s", over_2000: true, over_4000: false,
+  };
+  const row = callLeadToRow({
+    _id: new mongoose.Types.ObjectId(), timestamp: fixedDate, job_no: "5568793", phone_number: "555-333-4444",
+    source_company: "tbm_leads", form_fill: true, booked: undefined, booked_via: viaForm, over_2000: false, over_4000: false,
+  });
+  assert.deepEqual(row.slice(4, 8), ["booked", bookedDateCell(viaForm), ">2k", ""]);
 });
 
 test("callLeadToRow clears booking reporting columns after booking deletion", () => {

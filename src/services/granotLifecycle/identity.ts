@@ -69,6 +69,8 @@ export type LeadIdentityAgentSuggestion = {
 export type LeadIdentityBookingContext = {
   booking?: { model: "BookedLead"; id: string };
   owner_lead?: EntityRef;
+  /** Form–Call sibling pair: the Call that closed a Booking credited to its original Form (`closing_call_ref`). */
+  closing_call?: EntityRef;
   booking_lead_reconciliation_required: boolean;
   referral_leadless: boolean;
   multiple_bookings?: boolean;
@@ -131,6 +133,7 @@ export type IdentityBooking = {
   normalized_job_no: string;
   lead_ref?: string;
   lead_model?: LeadModel;
+  closing_call_ref?: string;
   is_referral_booking: boolean;
   is_leadless_booking: boolean;
 };
@@ -335,6 +338,7 @@ export function createMongoLeadIdentityStore(session?: ClientSession): LeadIdent
         lead_model: row.lead_model === "FormLead" || row.lead_model === "CallLead"
           ? row.lead_model
           : undefined,
+        ...(row.closing_call_ref ? { closing_call_ref: String(row.closing_call_ref) } : {}),
         is_referral_booking: row.is_referral_booking === true,
         is_leadless_booking: row.is_leadless_booking === true,
       }));
@@ -437,6 +441,19 @@ async function applyOwnerScope(
   const owner = booking.owner_lead;
   if (!owner || booking.referral_leadless || ladder.outcome === "conflict") {
     return ladder;
+  }
+  // Form–Call sibling pair (Owner 2026-12-19): Granot's job record is the closing Call, so the job's
+  // source scope is checked against that Call; the credited Form keeps its own Form channel.
+  if (owner.model === "FormLead" && booking.closing_call && input.policy.selected_lead_model === "CallLead") {
+    const call = await store.findCallLeadById(booking.closing_call.id);
+    if (!call) {
+      return {
+        outcome: "conflict",
+        reason_code: "record_link_conflict",
+        candidates: [{ target: booking.closing_call, reason_codes: ["record_link_conflict"] }],
+      };
+    }
+    return callScopeConflict(call, input.policy) ?? ladder;
   }
   if (owner.model === "FormLead") {
     const lead = await store.findFormLeadById(owner.id);
@@ -1004,6 +1021,9 @@ async function resolveBookingContext(
   return {
     booking: { model: "BookedLead", id: booking.id },
     owner_lead: owner,
+    ...(owner?.model === "FormLead" && booking.closing_call_ref
+      ? { closing_call: { model: "CallLead" as const, id: booking.closing_call_ref } }
+      : {}),
     booking_lead_reconciliation_required:
       !referral && !owner && (booking.is_leadless_booking || !booking.lead_ref),
     referral_leadless: referral,
@@ -1068,6 +1088,12 @@ function applyBookingOwnerConflict(input: {
     };
   }
   if (!owner) {
+    return input;
+  }
+  // Form–Call sibling pair (Owner 2026-12-19): Granot's job record stays the closing Call while the Booking
+  // credits the original Form. The Call keeps receiving its own job's Granot facts; no conflict.
+  const closingCall = input.booking.closing_call;
+  if (input.target && closingCall && input.target.model === "CallLead" && input.target.id === closingCall.id) {
     return input;
   }
   if (input.target && input.target.id !== owner.id) {

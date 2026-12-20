@@ -35,6 +35,8 @@ export type PopulatedBookedLead = {
   customer_name?: string | null;
   agent_allocations?: AgentAllocationSheetSource[] | null;
   total_binder_amount: number;
+  over_2000?: boolean | null;
+  over_4000?: boolean | null;
   deposit_amount: number;
   merchant: string;
   source: string;
@@ -105,6 +107,8 @@ export type CallLeadSheetSource = SyncableDocument & {
   source_granularity_label_snapshot?: string | null;
   crm_source_label_snapshot?: string | null;
   booked?: PopulatedBookedLead | string | null;
+  /** "Booked through the original Form" (Form–Call sibling pair); display-only on the Call row. */
+  booked_via?: PopulatedBookedLead | string | null;
   cancelled?: unknown;
   over_2000?: boolean | null;
   over_4000?: boolean | null;

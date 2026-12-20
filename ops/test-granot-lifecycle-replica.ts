@@ -55,6 +55,7 @@ const QUEUED_EFFECT_FILES = [
   "src/services/granotLifecycle/bookingConfirmation.replica.test.ts",
   "src/services/granotLifecycle/bookingOwnerCommands.replica.test.ts",
   "src/services/granotLifecycle/connectBookingToLead.replica.test.ts",
+  "src/services/granotLifecycle/moveBookingToOriginalForm.replica.test.ts",
   "src/services/granotLifecycle/releaseOwnerCommands.replica.test.ts",
   "src/services/granotLifecycle/referralBooking.replica.test.ts",
 ] as const;

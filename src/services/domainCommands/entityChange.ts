@@ -151,6 +151,7 @@ export const FORM_LEAD_CHANGE_PATHS = [
 
 export const CALL_LEAD_CHANGE_PATHS = [
   "granot_form_sibling",
+  "booked_via",
   "quoted",
   "cubic_feet",
   "name",
@@ -221,6 +222,9 @@ export const RECORD_LINK_CHANGE_PATHS = [
 ] as const;
 
 export const BOOKED_LEAD_CHANGE_PATHS = [
+  "closing_call_ref",
+  "linked_job_nos",
+  "pair_resolution",
   "job_no",
   "normalized_job_no",
   "job_no_override_reason",

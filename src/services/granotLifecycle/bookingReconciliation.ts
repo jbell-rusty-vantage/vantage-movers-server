@@ -1,3 +1,4 @@
+import { findBookingCoveringLinkedJob } from "./formCallPairBooking";
 import { readPairingObservations } from "./observationReadFacts";
 import { pointReceiptToDecision } from "./receiptDecisionPointer";
 import { preserveCaseEvidence, preserveCaseDecision, readCaseObservation, readCaseDecision } from "./caseEvidence";
@@ -675,9 +676,14 @@ export function createMongoBookingReconciliationStore(): BookingReconciliationPe
             .exec()
         : null;
       const bookingRef = identity.booking_context?.booking;
+      const bookingAction = observation.booking_action?.normalized;
+      // Form–Call sibling pair (Owner 2026-12-19): the Form's own job A is covered by the Booking filed
+      // under job B (`linked_job_nos`). Booked or Release on job A reviews that Booking, never a second sale.
       const bookingRow = bookingRef
         ? await BookedLead.findById(bookingRef.id).session(session).lean().exec()
-        : null;
+        : normalizedJobNo && (bookingAction === "booked" || bookingAction === "release")
+          ? await findBookingCoveringLinkedJob(normalizedJobNo, session)
+          : null;
       let booking: BookingReconciliationCurrentContext["booking"];
       if (bookingRow) {
         const row = bookingRow;
