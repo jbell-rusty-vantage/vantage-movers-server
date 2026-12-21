@@ -154,7 +154,7 @@ Nonterminal `accepted_for_processing` does not increment completed progress, yie
 
 Lifecycle defaults stay processing/shadow true and all eight effect flags false. The scheduled worker requires processing, Lead writes and live execution; otherwise each changed action records `policy_blocked`. There is no bypass of those gates. Dashboard-initiated runs, Owner approval and `GRANOT_AUTOMATION_APPLY_ENABLED` were retired on November 18 ([release record](../../operations/GRANOT-SLIMMING-RELEASE-2026-11-18.md)).
 
-The recurring cron covers trailing 90 inclusive Open Dates plus verified older provider-date months hourly from 08:00 through 20:00 America/New_York.
+The recurring cron covers trailing 90 inclusive Open Dates plus verified older provider-date months at 08:00, 11:00, 14:00, 17:00 and 20:00 America/New_York.
 A deterministic run `_id` keyed by the scheduled slot, date window and selection makes retries
 and concurrent invocations reuse the same run, plan, and lifecycle operation IDs.
 The existing Mongo `_id` index enforces uniqueness. Run creation first checks
