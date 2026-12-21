@@ -95,7 +95,7 @@ Set the posted names explicitly. A radio label that contains the word “to” m
 
 `STATUS=V15` (Today’s Recent 50 Estimates Priority 0) is a different query. This cycle does not post it. Booked Jobs on this form (`STATUS=V5` and the other booked radios) are a later slice. This cycle posts Follow-Up Estimates only, so every sealed action is `lead_snapshot_apply`. The statement must not carry `event_type: "Booked"`.
 
-The cron is registered hourly in UTC and runs hourly from 08:00 through 20:00 America/New_York. Every slot covers the trailing 90 inclusive Open Dates in durable runs of at most seven days, plus older months with verified provider Open Date evidence. Open Date is not last-modified time; unknown older Leads require discovery backfill, not guessed ingestion-date coverage.
+The cron is registered hourly in UTC and runs every three hours, at 08:00, 11:00, 14:00, 17:00 and 20:00 America/New_York (hourly 08:00–20:00 until December 21, 2026). A queued run past its 24-hour expiry is retired as `expired` without a Granot request. Every slot covers the trailing 90 inclusive Open Dates in durable runs of at most seven days, plus older months with verified provider Open Date evidence. Open Date is not last-modified time; unknown older Leads require discovery backfill, not guessed ingestion-date coverage.
 
 ## Parse
 
@@ -260,7 +260,7 @@ Still not this implementation:
 
 ## Scheduled identity
 
-The recurring cron schedules the full declared scope hourly from 08:00 through 20:00 America/New_York.
+The recurring cron schedules the full declared scope at 08:00, 11:00, 14:00, 17:00 and 20:00 America/New_York.
 A deterministic run `_id` keyed by slot plus date window makes retries and concurrent
 invocations reuse the same run, plan, and lifecycle operation IDs.
 The existing Mongo `_id` index enforces uniqueness; no index migration is required.
