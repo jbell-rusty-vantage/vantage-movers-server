@@ -75,7 +75,8 @@ QA / Auto / Refund rows.
 
 Decisions built in: Granot is shadowed for the source; deposit = first payment, so later Owner rows
 are `extra_payment` until a booking carries `total_paid` (B9), which then meets the Owner's sum. A refund
-on a job with QA Deals is a QA refund when it fits within the QA charges and is not the deposit.
+on a job with QA Deals is a QA refund when it fits within the QA charges and is not the deposit. A sale
+from before the window that was refunded inside it is reported only when Vantage holds the booking.
 
 ## Proof
 
