@@ -40,7 +40,8 @@ It has no Mongo, Sheets, GCS or clock access. The caller loads and normalizes th
 ## Matching
 
 1. Job digits (`P5559342` = `5559342`). Owner job cells holding a name or two different numbers become
-   `owner_data_issue` rows; one Owner row of $50,000 or more is left out of sums as a typo.
+   `owner_data_issue` rows; one Owner row of $50,000 or more is left out of sums as a typo (a job with
+   nothing else is itself an `owner_data_issue`).
 2. A booking's `job_aliases`.
 3. **The same sale on another job:** an unmatched Owner sale and a booking with the same book date and
    deposit, plus a shared name word (3+ letters) or the same phone (from Granot's row for the Owner's

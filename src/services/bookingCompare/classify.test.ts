@@ -37,9 +37,9 @@ const cases: Array<{
 }> = [
   {
     name: "a P-prefixed Owner job matches the bare booking job; a repeated number is one job",
-    owner: { booked: [own("P5561881"), own("P5550001 P5550001")] },
-    vantage: [book("5561881"), book("5550001", { id: "b2" })],
-    expected: { "5561881": "exact/job|", "5550001": "exact/job|" },
+    owner: { booked: [own("P5561881"), own("P5550001 P5550001"), own("5550003 5550003")] },
+    vantage: [book("5561881"), book("5550001", { id: "b2" }), book("5550003", { id: "b3" })],
+    expected: { "5561881": "exact/job|", "5550001": "exact/job|", "5550003": "exact/job|" },
   },
   {
     name: "a booking's job alias matches",
@@ -159,8 +159,9 @@ const cases: Array<{
       qa: [
         { row: 9, job: "5558016", date: "2026-06-01", agent: "Ann", customer: "Hal Quinn", amount: 200 },
         { row: 10, job: "5557464", date: "2026-09-12", agent: "Ann", customer: "Ula Vance", amount: 3313 },
+        { row: 11, job: "5558017", date: "2026-06-01", agent: "Ann", customer: "Ivy Rook", amount: 200 },
       ],
-      refunds: [refund("5554856", 1108), refund("5558016", 200), refund("5000030", 500), refund("5557464", 3313)],
+      refunds: [refund("5558017", 1000), refund("5558018", 700, "no refund"), refund("5554856", 1108), refund("5558016", 200), refund("5000030", 500), refund("5557464", 3313)],
     },
     vantage: [
       book("5000030", { customer: "Flo Neat" }),
@@ -169,6 +170,7 @@ const cases: Array<{
     expected: {
       "5554856": "owner_only/null|owner_only:gap,refund:partial",
       "5558016": "refund/null|refund:qa_refund",
+      "5558017": "refund/null|refund:refund_without_sale",
       "5000030": "refund/job|refund:no_cancellation",
       "5557464": "refund/job|refund:qa_refund",
     },
@@ -199,13 +201,16 @@ const cases: Array<{
         own("Jon Fish", { row: 900 }),
         own("P5550001 P5550002", { row: 901 }),
         own("5000040"), own("5000040", { row: 902, deposit: 300000 }),
+        own("5000041", { row: 903, deposit: 300000 }), own("5000042", { row: 904, binder: 60000 }),
       ],
     },
-    vantage: [book("5000040")],
+    vantage: [book("5000040"), book("5000041")],
     expected: {
       "owner-row:900": "owner_data_issue/null|owner_data_issue:no_job_number",
       "owner-row:901": "owner_data_issue/null|owner_data_issue:two_job_numbers",
       "5000040": "owner_data_issue/job|owner_data_issue:outlier_amount_row_902",
+      "5000041": "owner_data_issue/job|owner_data_issue:outlier_amount_row_903",
+      "5000042": "owner_data_issue/null|owner_data_issue:outlier_amount_row_904",
     },
   },
 ];

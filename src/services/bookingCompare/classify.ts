@@ -179,7 +179,8 @@ type OwnerJob = { digits: string } | { issue: "no_job_number" | "two_job_numbers
 export function ownerJobDigits(raw: string): OwnerJob {
   const numbers = [...new Set(raw.match(/\d{5,}/g) ?? [])];
   if (numbers.length > 1) return { issue: "two_job_numbers" };
-  const digits = jobNumberDigitCore(raw.toUpperCase().replace(/[^A-Z0-9]/g, "")) ?? numbers[0];
+  // The extracted number first: joining a repeated "5550001 5550001" would make one 14-digit job.
+  const digits = numbers[0] ?? jobNumberDigitCore(raw.toUpperCase().replace(/[^A-Z0-9]/g, ""));
   return digits ? { digits } : { issue: "no_job_number" };
 }
 
@@ -235,8 +236,17 @@ function moneyFlag(o: OwnerSide, ownerRows: OwnerBookedRow[], v: VantageBooking)
 
 /**
  * A refund row on a job with QA Deals is a QA refund (not a booking refund) when it fits within the
- * QA charges and is not the deposit. Booking refunds compare against Vantage's cancellation.
+ * QA charges and is not the deposit. "No refund" rows are neither.
  */
+function splitRefunds(refunds: OwnerRefundRow[], qa: OwnerQaRow[], deposit: number | undefined) {
+  const qaTotal = qa.reduce((s, r) => s + r.amount, 0);
+  const isQaRefund = (r: OwnerRefundRow) =>
+    qaTotal > 0 && r.amount <= qaTotal + 0.009 && (deposit === undefined || !eq(r.amount, deposit));
+  const live = refunds.filter((r) => !/no refund/i.test(r.status));
+  return { qaRefunds: live.filter(isQaRefund), bookingRefunds: live.filter((r) => !isQaRefund(r)) };
+}
+
+/** Booking refunds compare against Vantage's cancellation. */
 function refundFlags(
   refunds: OwnerRefundRow[],
   qa: OwnerQaRow[],
@@ -244,13 +254,7 @@ function refundFlags(
   o: OwnerSide | null,
   v: VantageBooking | null,
 ): CompareFlag[] {
-  const qaTotal = qa.reduce((s, r) => s + r.amount, 0);
-  const deposit = o?.deposit ?? v?.deposit;
-  const isQaRefund = (r: OwnerRefundRow) =>
-    qaTotal > 0 && r.amount <= qaTotal + 0.009 && (deposit === undefined || !eq(r.amount, deposit));
-  const live = refunds.filter((r) => !/no refund/i.test(r.status));
-  const qaRefunds = live.filter(isQaRefund);
-  const bookingRefunds = live.filter((r) => !isQaRefund(r));
+  const { qaRefunds, bookingRefunds } = splitRefunds(refunds, qa, o?.deposit ?? v?.deposit);
   const markedOnBooked = ownerRows.some((r) => /refund|charge ?back|void/i.test(r.refunded ?? ""));
   const ownerRefund = bookingRefunds.length
     ? round(bookingRefunds.reduce((s, r) => s + r.amount, 0))
@@ -349,6 +353,18 @@ export function classifyBookingCompare(
   }
   const match = new Map<string, { booking: VantageBooking; by: "job" | "alias" | "same_sale" }>();
   const claimedBy = new Map<string, string>();
+
+  // A job whose only in-scope Owner rows are outliers: a data issue, with no amount worth comparing.
+  for (const [digits, rows] of outliers) {
+    if (groups.has(digits) || rows.every((r) => r.book_date < options.from)) continue;
+    const booking = byDigits.get(digits) ?? null;
+    if (booking) claimedBy.set(booking.id, digits);
+    results.push(finish({
+      key: digits, job: rows[0]!.job, period: period(rows[0]!.book_date), matched_by: booking ? "job" : null,
+      flags: rows.map((r) => ({ kind: "owner_data_issue", detail: `outlier_amount_row_${r.row}`, severity: "check", amount_at_stake: 0 })),
+      owner: ownerSide(rows), vantage: booking, granot: granot.get(digits) ?? null, attached: attached(digits),
+    }));
+  }
   for (const digits of groups.keys()) {
     const direct = byDigits.get(digits);
     const alias = direct ? undefined : byAlias.get(digits);
@@ -370,7 +386,9 @@ export function classifyBookingCompare(
       if (!eq(b.deposit, side.deposit) && !eq(b.deposit, side.first_deposit)) return false;
       if (!sharesWord(side.customer, b.customer, 3) && !(ownerPhone && phoneKey(b.phone) === ownerPhone)) return false;
       const holder = claimedBy.get(b.id);
-      return !holder || !sharesWord(groups.get(holder)!.side.customer, b.customer, 2);
+      if (!holder) return true;
+      const held = groups.get(holder);
+      return held !== undefined && !sharesWord(held.side.customer, b.customer, 2);
     });
     if (candidates.length !== 1) continue;
     const booking = candidates[0]!;
@@ -479,14 +497,18 @@ export function classifyBookingCompare(
   for (const [digits, rows] of refunds) {
     if (seen.has(digits) || ownerByJob.has(digits) || rows.every((r) => r.date < options.from)) continue;
     const facts = attached(digits);
-    const amount = round(rows.reduce((s, r) => s + r.amount, 0));
-    const flag: CompareFlag = facts.qa.length
-      ? { kind: "refund", detail: "qa_refund", severity: "info", amount_at_stake: 0 }
-      : { kind: "refund", detail: "refund_without_sale", severity: "check", amount_at_stake: amount, expected: "owner" };
+    const { qaRefunds, bookingRefunds } = splitRefunds(rows, facts.qa, undefined);
+    const flags: CompareFlag[] = [];
+    if (bookingRefunds.length) {
+      const amount = round(bookingRefunds.reduce((s, r) => s + r.amount, 0));
+      flags.push({ kind: "refund", detail: "refund_without_sale", severity: "check", amount_at_stake: amount, expected: "owner" });
+    }
+    if (qaRefunds.length) flags.push({ kind: "refund", detail: "qa_refund", severity: "info", amount_at_stake: 0 });
+    if (!flags.length) continue;
     seen.add(digits);
     results.push(finish({
       key: digits, job: rows[0]!.job, period: period(rows[0]!.date), matched_by: null,
-      flags: [flag], owner: null, vantage: null, granot: granot.get(digits) ?? null, attached: facts,
+      flags, owner: null, vantage: null, granot: granot.get(digits) ?? null, attached: facts,
     }));
   }
   for (const [digits, g] of granot) {
