@@ -59,6 +59,15 @@ export class GranotCollectorError extends Error {
   }
 }
 
+/**
+ * Failures a 30-second queue redelivery cannot fix: Granot rejected the login, or a page lost
+ * its expected shape. The worker has already recorded the run before the consumer sees these.
+ */
+export function isGranotAccessFailure(error: unknown): boolean {
+  return error instanceof GranotCollectorError &&
+    (error.code === "authentication_failed" || error.code === "schema_drift");
+}
+
 /** A read-only collection can retry the missing page once in a fresh session. */
 export class GranotUnverifiedPageError extends GranotCollectorError {}
 
@@ -150,6 +159,9 @@ async function authenticateGranotNetwork(
   networkForm.set("LOGON_USER", credentials.networkUsername);
   networkForm.set("PASSWORD", credentials.networkPassword);
   networkForm.delete("SAVEPASS");
+  // Granot's redesigned page (December 2026) made Login a <button name="LOGON">. A browser
+  // sends it with the form; readFormValues reads only <input> fields, so set it explicitly.
+  networkForm.set("LOGON", "Login");
   const userLoginPage = await client.request(networkAction, {
     method: "POST",
     body: networkForm,
@@ -157,7 +169,7 @@ async function authenticateGranotNetwork(
   if (!readFormAction(userLoginPage)) {
     throw new GranotCollectorError(
       "authentication_failed",
-      "Granot network login did not reach the user login page",
+      `Granot network login did not reach the user login page (${describeGranotReply(userLoginPage)})`,
     );
   }
 
@@ -341,6 +353,14 @@ function readFormValues(html: string): URLSearchParams {
 function hasInput(html: string, name: string): boolean {
   const $ = cheerio.load(html);
   return $(`input[name="${name}"]`).length > 0;
+}
+
+/** The title and visible text of an unexpected reply, bounded for logs. Field values are not text, so posted credentials never appear. */
+function describeGranotReply(html: string): string {
+  const $ = cheerio.load(html);
+  const title = normalizeText($("title").last().text());
+  const text = normalizeText($("body").text());
+  return `title: ${title || "none"}; text: ${text.slice(0, 200) || "none"}`;
 }
 
 function classifyExpectedPageError(

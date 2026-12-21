@@ -76,7 +76,7 @@ Use the two-page login in `openGranotAuthenticatedSession` (cookie jar plus the 
 
 | Step | Request |
 | --- | --- |
-| Network Login | `GET /wc.dll?mp~NetLogonWc~VANTAGE`, then POST `LOGON_USER` and `PASSWORD`. Drop `SAVEPASS`. |
+| Network Login | `GET /wc.dll?mp~NetLogonWc~VANTAGE`, then POST `LOGON_USER`, `PASSWORD` and `LOGON=Login`. Drop `SAVEPASS`. |
 | User Login | POST `USERNAME`, `PASSWORD`, `LOGON=Login`. |
 | Estimates form | `GET /wc.dll?mv~estprocesswc~{session}` |
 | Follow-Up Estimates | POST `/wc.dll?mv~estprocessret~{session}` |
