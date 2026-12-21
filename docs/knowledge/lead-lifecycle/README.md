@@ -80,6 +80,7 @@ rg -n 'expectedFormTabs|formBadReasonCell' src/services/googleSheets
 | What did Granot change on this Lead? | [granot-effects.md](granot-effects.md) |
 | How did this Lead become booked or cancelled? | [bookings-and-cancellations.md](bookings-and-cancellations.md) |
 | Form and Call are the same customer (second Granot job): who is booked, and how do deposits stay single? | [form-call-siblings.md](form-call-siblings.md) |
+| What does the Owner's own booking sheet (Booked Deals, QA Deals, Auto Deals, Refunds) say, and how do I cross-check Vantage against it? | [owner-booking-workbook.md](owner-booking-workbook.md) |
 | Which tab, billable value and CPL does this Lead get? | [reporting-and-sheets.md](reporting-and-sheets.md) |
 | What does this state mean to the Desk, Pool, Daily Operations, Insights, Numbers or the Job timeline? | [downstream-consumers.md](downstream-consumers.md) |
 | Is every entry point, command, field writer and routing reader covered? | [COVERAGE.md](COVERAGE.md) |
