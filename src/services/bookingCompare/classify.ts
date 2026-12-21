@@ -200,7 +200,7 @@ function ownerSide(rows: OwnerBookedRow[]): OwnerSide {
     const first = distinct[0]!;
     if (distinct.every((r) => r.book_date === first.book_date && eq(r.deposit, first.deposit))) {
       shape = "same_day_correction";
-      used = [distinct.at(-1)!];
+      used = [sorted.at(-1)!]; // not `distinct`: the last correction may repeat an earlier row
     } else shape = "extra_payment_rows";
   } else shape = agents.length === 2 && distinct.length === 2 ? "split_two_agents" : "mixed_multi_row";
   const first = used[0]!;
@@ -495,8 +495,23 @@ export function classifyBookingCompare(
   // Jobs only the Refunds tab or Granot knows.
   const seen = new Set(results.map((r) => r.key));
   for (const [digits, rows] of refunds) {
-    if (seen.has(digits) || ownerByJob.has(digits) || rows.every((r) => r.date < options.from)) continue;
+    if (seen.has(digits) || rows.every((r) => r.date < options.from)) continue;
     const facts = attached(digits);
+    const earlier = ownerByJob.get(digits) ?? [];
+    const booking = byDigits.get(digits) ?? byAlias.get(digits);
+    if (booking && !claimedBy.has(booking.id)) {
+      // A sale from before the window, refunded inside it: only the refund is in scope.
+      const side = earlier.length ? ownerSide(earlier) : null;
+      const flags = refundFlags(rows, facts.qa, earlier, side, booking);
+      if (!flags.length) continue;
+      seen.add(digits);
+      results.push(finish({
+        key: digits, job: rows[0]!.job, period: period(rows[0]!.date), matched_by: byDigits.has(digits) ? "job" : "alias",
+        flags, owner: side, vantage: booking, granot: granot.get(digits) ?? null, attached: facts,
+      }));
+      continue;
+    }
+    if (earlier.length) continue; // Vantage's record starts at `from`; an older sale it never held is not a conflict.
     const { qaRefunds, bookingRefunds } = splitRefunds(rows, facts.qa, undefined);
     const flags: CompareFlag[] = [];
     if (bookingRefunds.length) {

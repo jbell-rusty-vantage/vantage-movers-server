@@ -58,6 +58,7 @@ const cases: Array<{
         own("5000006", { deposit: 1000, binder: 1000 }),
         own("5000007", { deposit: 900, binder: 3000 }),
         own("5000008", { deposit: 400, binder: 400 }), own("5000008", { agent: "Bob", deposit: 600, binder: 600 }),
+        own("5000009"), own("5000009", { binder: 400 }), own("5000009"),
       ],
     },
     vantage: [
@@ -68,6 +69,7 @@ const cases: Array<{
       book("5000006", { deposit: 500, binder: 1000 }),
       book("5000007", { deposit: 3000, binder: 900 }),
       book("5000008", { deposit: 400, binder: 1000, agents: ["Ann", "Bob"] }),
+      book("5000009"),
     ],
     expected: {
       "5000001": "money/job|money:cents",
@@ -77,6 +79,7 @@ const cases: Array<{
       "5000006": "money/job|money:half",
       "5000007": "money/job|money:swapped",
       "5000008": "money/job|money:split",
+      "5000009": "exact/job|",
     },
   },
   {
@@ -174,6 +177,18 @@ const cases: Array<{
       "5000030": "refund/job|refund:no_cancellation",
       "5557464": "refund/job|refund:qa_refund",
     },
+  },
+  {
+    name: "a sale before the window refunded inside it is reported only when Vantage holds the booking",
+    owner: {
+      booked: ["5000070", "5000071", "5000072"].map((job) => own(job, { book_date: "2026-04-01" })),
+      refunds: ["5000070", "5000071", "5000072"].map((job) => refund(job, 500)),
+    },
+    vantage: [
+      book("5000070", { book_date: "2026-04-01" }),
+      book("5000071", { book_date: "2026-04-01", cancellation: { date: "2026-09-20", refund_amount: 500 } }),
+    ],
+    expected: { "5000070": "refund/job|refund:no_cancellation" },
   },
   {
     name: "agent, book date and name; Granot cancelled; Granot only",
