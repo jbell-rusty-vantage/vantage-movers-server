@@ -95,8 +95,25 @@ const BookedLeadSchema = new Schema(
     source: { type: String, required: true, trim: true },
     booking_origin: {
       type: String,
-      enum: ["employee_booking", "owner_booking"],
+      enum: ["employee_booking", "owner_booking", "owner_backfill"],
       index: true,
+    },
+    /**
+     * Where a backfilled booking came from (`booking_origin: "owner_backfill"`, B3 2026-12-21): the
+     * Owner workbook rows it was built from and the approved plan batch that wrote it. Written once.
+     */
+    provenance: {
+      type: new Schema(
+        {
+          source: { type: String, required: true, enum: ["owner_booked_deals"] },
+          owner_sheet: { type: String, required: true, trim: true },
+          owner_rows: { type: [Number], required: true },
+          plan_checksum: { type: String, required: true, trim: true },
+          batch: { type: Number, required: true, min: 1 },
+        },
+        { _id: false },
+      ),
+      required: false,
     },
     is_referral_booking: { type: Boolean, required: true, default: false, index: true },
     is_leadless_booking: { type: Boolean, required: true, default: false, index: true },
@@ -127,7 +144,7 @@ const BookedLeadSchema = new Schema(
           basis: {
             type: String,
             required: true,
-            enum: ["owner_override", "granot", "granot_snapshot", "booking_input", "lead_origin", "referral", "company_channel"],
+            enum: ["owner_override", "owner_sheet", "granot", "granot_snapshot", "booking_input", "lead_origin", "referral", "company_channel"],
           },
           resolved_at: { type: Date, required: true },
         },
