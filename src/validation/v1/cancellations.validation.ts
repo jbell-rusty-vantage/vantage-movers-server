@@ -23,6 +23,17 @@ const cancelledLeadFields = {
   notes: optionalString,
   cancelled_by: optionalString,
   ingestion_source: z.literal("best_relocation_sheet").optional(),
+  /** A money refund (Owner Refunds tab) or a plain cancellation. */
+  kind: z.enum(["refund", "cancellation"]).optional(),
+  /** Backfilled cancellations name the Owner workbook row and plan they came from. */
+  provenance: z
+    .object({
+      source: z.string().trim().min(1).max(64),
+      owner_row: z.number().int().positive().optional(),
+      plan_checksum: z.string().trim().max(128).optional(),
+    })
+    .strict()
+    .optional(),
 };
 
 export const createCancelledLeadSchema = z

@@ -27,6 +27,10 @@ import { createBookedLeadFromSourceInTransaction } from "../bookings/bookedLeadF
 import { BookingLeadReconciliationCase } from "../../models/BookingLeadReconciliationCase";
 import { createLeadlessBookingInTransaction } from "../bookings/leadlessBooking.service";
 import { createReferralBookingInTransaction } from "../bookings/referralBooking.service";
+import {
+  createOwnerBackfillBookingInTransaction,
+  ownerBackfillBookingSchema,
+} from "../bookings/ownerBackfillBooking.service";
 import { createCancelledLeadInTransaction } from "../cancellations/cancelledLead.service";
 import {
   deleteCancelledLeadInTransaction,
@@ -423,6 +427,42 @@ export async function runExistingCreateLeadlessBooking(input: {
         })()
       : null,
   };
+}
+
+/**
+ * Owner bookings backfill (B3): one historical Owner workbook sale → one official Booking.
+ * Owner/Admin only. No reconciliation case and no Today fact: these are past sales.
+ */
+export async function runOwnerBackfillBooking(input: {
+  data: unknown;
+  context: CanonicalCommandContext;
+}): Promise<{ command: CompatibilityCanonicalCommandResult; booking_id: string | null }> {
+  const actorType = input.context.actor.actor_type;
+  if (actorType !== "owner" && actorType !== "admin") {
+    throw new V1ServiceError("The Owner backfill needs an Owner or Admin actor", 403);
+  }
+  const data = ownerBackfillBookingSchema.parse(input.data);
+  const changeIds = preallocatedChangeIds(1);
+  const command = await executeCanonicalCommandWithPostCommit({
+    command_name: "backfillOwnerBooking",
+    context: input.context,
+    operation: async (tx) => {
+      const pending = await createOwnerBackfillBookingInTransaction(data, tx);
+      const bookingId = pending.booking._id.toString();
+      await persistPlannedMutations(
+        "backfillOwnerBooking",
+        input.context,
+        tx,
+        [{ entity: { model: "BookedLead", id: bookingId }, revision_before: 0, fields: createFields(pending.booking, BOOKED_LEAD_CHANGE_PATHS) }],
+        changeIds,
+      );
+      return { entity_refs: [{ model: "BookedLead", id: bookingId }], warnings: pending.warnings, pending };
+    },
+    finalize: async (pending) => {
+      await finalizeSheetSync(pending.sheetJob);
+    },
+  });
+  return { command, booking_id: command.entity_refs.find((r) => r.model === "BookedLead")?.id ?? null };
 }
 
 export async function runExistingCreateReferralBooking(input: {
