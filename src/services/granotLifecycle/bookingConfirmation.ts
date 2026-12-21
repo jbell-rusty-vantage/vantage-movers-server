@@ -345,6 +345,7 @@ async function applyConfirmation(input: {
     deposit_amount: cents(input.input.official_booking_details.deposit_amount) / 100,
     merchant: catalogs.merchant_name,
     source: source.company_slug,
+    source_granularity: granotSourceGranularity(source, input.now),
     local: leadBefore.local,
     over_2000: input.input.official_booking_details.deposit_amount > 2000,
     over_4000: input.input.official_booking_details.deposit_amount > 4000,
@@ -452,7 +453,7 @@ async function applyConfirmation(input: {
 async function persistLeadlessConfirmation(input: {
   input: Parameters<typeof applyConfirmation>[0];
   caseRow: import("../../models/GranotBookingReconciliationCase").GranotBookingReconciliationCaseDocument;
-  source: { company_slug: string };
+  source: ActiveSourceScope;
   catalogs: Awaited<ReturnType<typeof loadActiveCatalog>>;
   activeLink: GranotRecordLinkDocument | null;
   existingByJob: Record<string, unknown> | null;
@@ -514,6 +515,7 @@ async function persistLeadlessConfirmation(input: {
     deposit_amount: cents(input.input.input.official_booking_details.deposit_amount) / 100,
     merchant: catalogs.merchant_name,
     source: source.company_slug,
+    source_granularity: granotSourceGranularity(source, input.input.now),
     over_2000: input.input.input.official_booking_details.deposit_amount > 2000,
     over_4000: input.input.input.official_booking_details.deposit_amount > 4000,
     is_referral_booking: false,
@@ -613,7 +615,22 @@ async function loadActiveSourceScope(scope: NonNullable<Awaited<ReturnType<typeo
   if (!granotSource || !company || !granularity) {
     throw lifecycle("Reviewed Booking source policy is no longer active", "POLICY_BLOCKED", 422, requestId);
   }
-  return { company_slug: company.company_slug };
+  return {
+    company_slug: company.company_slug,
+    granularity: {
+      granularity_id: granularity._id,
+      granularity_key: granularity.granularity_key,
+      label: granularity.crm_label,
+      lead_source_company: company._id,
+    },
+  };
+}
+
+type ActiveSourceScope = Awaited<ReturnType<typeof loadActiveSourceScope>>;
+
+/** Granot picks the granularity; the Booking stores our one spelling of it (Owner decision 2026-12-20). */
+function granotSourceGranularity(source: ActiveSourceScope, now: Date) {
+  return { ...source.granularity, basis: "granot" as const, resolved_at: now };
 }
 
 async function loadActiveCatalog(details: ConfirmBookingInput["official_booking_details"], session: ClientSession, requestId?: string) {

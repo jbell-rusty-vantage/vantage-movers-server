@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { textCell } from "./cells";
 import { test } from "node:test";
 import mongoose from "mongoose";
-import { bookedLeadToRow } from "./bookedLeadRow";
+import { bookedLeadSourceCell, bookedLeadToRow } from "./bookedLeadRow";
 import { callLeadToRow } from "./callLeadRow";
 import { bookedDateCell } from "./cells";
 import { cancelledLeadToRow } from "./cancelledLeadRow";
@@ -257,7 +257,7 @@ test("bookedLeadToRow projects referral customer name and blank lead ref", () =>
   const row = bookedLeadToRow(booking);
   assert.equal(row.length, 15);
   assert.equal(row[7], "Referral Customer");
-  assert.equal(row[10], "referral");
+  assert.equal(row[10], "Referral");
   assert.equal(row[12], "");
   assert.equal(row[13], "");
 });
@@ -280,6 +280,22 @@ test("bookedLeadToRow projects leadless booking source label and blank lead ref"
   assert.equal(row[6], "JOB-1");
   assert.equal(row[10], "Best Relocation Inbounds");
   assert.equal(row[12], "");
+});
+
+test("bookedLeadSourceCell prints one label spelling, never a company slug", () => {
+  const base = { _id: new mongoose.Types.ObjectId(), timestamp: new Date(), book_date: new Date(), total_binder_amount: 1, deposit_amount: 1, merchant: "Elavon" };
+  const cases: Array<[string, Partial<BookedLeadSheetSource>, string]> = [
+    ["resolved granularity wins", { source: "top10_leads", lead_model: "CallLead", source_granularity: { label: "10best Inbounds" } }, "10best Inbounds"],
+    ["Granot leadless slug without a stamp", { source: "paid_overflow" }, "Paid Overflow"],
+    ["referral flag", { source: "referral", is_referral_booking: true }, "Referral"],
+    ["employee snapshot label", { source: "TBM Leads", employee_source_snapshot: { crm_source_label_snapshot: "TBM Forms" } }, "TBM Forms"],
+    ["exact label already stored", { source: "Top10 Forms" }, "Top10 Forms"],
+    ["Call lead company channel", { source: "tbm_leads", lead_model: "CallLead" }, "10best Inbounds"],
+    ["Form lead local move", { source: "best_relocation_leads", lead_model: "FormLead", local: "local" }, "Best Relocation Locals"],
+  ];
+  for (const [name, fields, expected] of cases) {
+    assert.equal(bookedLeadSourceCell({ ...base, source: "", ...fields } as BookedLeadSheetSource), expected, name);
+  }
 });
 
 test("cancelledLeadToRow projects cancellation fields", () => {

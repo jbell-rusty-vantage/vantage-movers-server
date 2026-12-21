@@ -40,6 +40,9 @@ export type PopulatedBookedLead = {
   deposit_amount: number;
   merchant: string;
   source: string;
+  source_granularity?: { label?: string | null } | null;
+  employee_source_snapshot?: { crm_source_label_snapshot?: string | null } | null;
+  is_referral_booking?: boolean | null;
   lead_model?: "FormLead" | "CallLead" | null;
   local?: string | null;
   cancelled?: unknown;
