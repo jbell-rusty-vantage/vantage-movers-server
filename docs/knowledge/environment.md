@@ -81,7 +81,7 @@ Admin has its own variables. Three names must match across the two processes: `V
 
 The two pages are a sequence, not alternatives:
 
-1. **Network login.** `GET /wc.dll?mp~NetLogonWc~VANTAGE`. This is the frame `/vantage/admin.htm` loads before anyone is signed in. The page title is Network Login. The posted fields are `LOGON_USER` and `PASSWORD`. Fill them from `GRANOT_NETWORK_USERNAME` and `GRANOT_NETWORK_PASSWORD`, or from `MAIN_LOGIN_USERNAME` and `MAIN_LOGIN_PASSWORD` when the network pair is unset.
+1. **Network login.** `GET /wc.dll?mp~NetLogonWc~VANTAGE`. This is the frame `/vantage/admin.htm` loads before anyone is signed in. The page title is Network Login. The posted fields are `LOGON_USER` and `PASSWORD`, plus `LOGON=Login`: since the December 2026 redesign the Login control is a `<button name="LOGON">`, which a browser submits. Fill them from `GRANOT_NETWORK_USERNAME` and `GRANOT_NETWORK_PASSWORD`, or from `MAIN_LOGIN_USERNAME` and `MAIN_LOGIN_PASSWORD` when the network pair is unset.
 2. **User login.** Granot shows this page only after the network POST succeeds. The title is User Login. The posted fields are `USERNAME` and `PASSWORD`, and the submit control sends `LOGON=Login`. Fill them from `GRANOT_USERNAME` and `GRANOT_PASSWORD`, or from `SPECIFIC_USERNAME` and `SPECIFIC_PASSWORD` when that pair is unset.
 
 The network POST lands on `mp~netlogonret`. The user POST lands on `mp~loginret` and then the main menu, `mv~mainmenuwc`. Later `wc.dll` paths carry a session id, and the cookie jar from this login has to travel with them. A copied menu URL without those cookies is rejected.
