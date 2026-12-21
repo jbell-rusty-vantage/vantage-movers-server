@@ -297,10 +297,14 @@ async function applyConfirmation(input: {
     throw lifecycle("Selected Lead is already cancelled", "IDENTITY_CONFLICT", 409, input.input.request_id);
   }
   if (existingByJob) {
+    // Book lead (`/booked-leads/from-source`) files the Booking without stamping the job's
+    // Record Link, so an identical Booking may sit behind a link with no booking_ref yet.
+    const linkHoldsBooking = Boolean(activeLink) &&
+      (String(activeLink!.booking_ref ?? "") === String(existingByJob._id) || !activeLink!.booking_ref);
     if (!sameOfficialBooking(existingByJob, input.input, catalogs.merchant_name) ||
       String(existingByJob.lead_ref ?? "") !== selectedLead.lead_id ||
       existingByJob.lead_model !== selectedLead.lead_model ||
-      !activeLink || String(activeLink.booking_ref ?? "") !== String(existingByJob._id) ||
+      !activeLink || !linkHoldsBooking ||
       !sameLeadRef(activeLink.lead_ref, linkLead!)) {
       throw lifecycle("A conflicting Booking or Record Link already exists", "IDENTITY_CONFLICT", 409, input.input.request_id);
     }

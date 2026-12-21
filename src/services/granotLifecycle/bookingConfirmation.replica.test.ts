@@ -296,6 +296,37 @@ test("[AC-21][AC-22][AC-23][AC-32] replica confirm is atomic, replay-safe, exact
   assert.equal(await getEntityChangeModel().countDocuments({ "provenance.case_id": alreadyCaseId }), 0);
   assert.equal(await SheetSyncJob.countDocuments({ entity_id: first.booking_ref!.id }), 1);
 
+  // Fixed bug (2026-12-20): Book lead files the identical Booking without stamping the
+  // Record Link booking_ref. Confirm must close the case, not report a conflict.
+  await getGranotRecordLinkModel().collection.updateOne(
+    { _id: toObjectId(first.record_link_ref!.id) },
+    { $unset: { booking_ref: "" } },
+  );
+  const bookLeadCaseId = id();
+  await getGranotBookingReconciliationCaseModel().collection.insertOne({
+    _id: bookLeadCaseId,
+    normalized_job_no: fixture.job,
+    job_no_snapshot: originalCase!.job_no_snapshot,
+    action_kind: "booked",
+    sequence_number: 3,
+    mode: "create_missing_booking",
+    state: "open",
+    case_revision: 1,
+    evidence_revision: 1,
+    source_scope: originalCase!.source_scope,
+    evidence: originalCase!.evidence,
+    observed_context: {},
+    opened_at: new Date("2026-08-19T12:02:00.000Z"),
+    last_evidence_at: new Date("2026-08-19T12:02:00.000Z"),
+  });
+  const bookLead = await confirmBooking({
+    ...body,
+    case_id: String(bookLeadCaseId),
+    idempotency_key: `unit24-booklead-${bookLeadCaseId}`,
+  }, { flags: { ...GRANOT_LIFECYCLE_FLAG_DEFAULTS, booking_commands_enabled: true } });
+  assert.equal(bookLead.outcome, "already_satisfied");
+  assert.equal(await BookedLead.countDocuments({ normalized_job_no: fixture.job }), 1);
+
   await assert.rejects(
     confirmBooking({ ...body, official_booking_details: { ...body.official_booking_details, deposit_amount: 2500.51 } }, {
       flags: { ...GRANOT_LIFECYCLE_FLAG_DEFAULTS, booking_commands_enabled: true },
