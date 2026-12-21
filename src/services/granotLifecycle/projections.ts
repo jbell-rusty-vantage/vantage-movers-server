@@ -47,6 +47,7 @@ import mongoose from "mongoose";
 import { toObjectId } from "../../utils/objectId";
 import { readArchivedEntityChanges, withArchived } from "../domainCommands/retirement/archivedEntityChanges";
 import {
+  isBookingCandidateRefreshEligible,
   projectBookingCandidateBrowserPolicy,
   searchBookingLeadCandidates,
   type BookingLeadCandidateProjection,
@@ -94,14 +95,8 @@ import {
   isConnectableLeadlessBooking,
   leadMatchesBookingSource,
 } from "./connectLead";
-import {
-  CALL_LEAD_CONTACT_EMAIL_PATHS,
-  CALL_LEAD_CONTACT_NAME_PATHS,
-  CALL_LEAD_CONTACT_PHONE_PATHS,
-  FORM_LEAD_CONTACT_EMAIL_PATHS,
-  FORM_LEAD_CONTACT_NAME_PATHS,
-  FORM_LEAD_CONTACT_PHONE_PATHS,
-} from "../search/leadBrowseShared";
+import { candidateSearchOr, matchesCaseSearch } from "./candidateSearch";
+import { resolveConfirmAttachment } from "./confirmAttachment";
 
 export const DEFAULT_TIMELINE_LIMIT = 100;
 export const JOB_PROJECTION_LIMIT = DEFAULT_TIMELINE_LIMIT;
@@ -320,7 +315,7 @@ export type GranotLifecycleCaseDetail = {
     match_method: string;
     reason_codes: string[];
   };
-  candidate_search: { available: boolean; default_scope: "source"; all_scope_warning: boolean };
+  candidate_search: { available: boolean; default_scope: "source"; all_scope_warning: boolean; attaches_saved_lead: boolean };
   /** Form–Call sibling pair behind this booking (Owner 2026-12-19): credit the original Form. */
   form_call_pair?: CaseFormCallPairProjection;
   record_link?: SafeRecordLinkProjection;
@@ -918,6 +913,8 @@ export async function getGranotLifecycleCaseDetail(
       reason_codes: row.suggested_lead.reason_codes,
     } : undefined,
     candidate_search: {
+      attaches_saved_lead: mode === "create_missing_booking" &&
+        resolveConfirmAttachment({ suggested_lead: bookingRow?.suggested_lead }).kind === "attach",
       available: kind === "booking" && mode !== "create_referral_booking" &&
         booking?.is_referral_booking !== true,
       default_scope: "source",
@@ -970,29 +967,40 @@ export async function listGranotLifecycleCaseCandidates(
   const referralBooking = row.deterministic_booking_id
     ? await BookedLead.exists({ _id: row.deterministic_booking_id, is_referral_booking: true })
     : null;
-  if (row.mode === "create_referral_booking" || referralBooking) {
+  if (row.mode === "create_referral_booking" || referralBooking || (query.scope === "source" && !row.source_scope)) {
     return { items: [], next_cursor: null };
   }
   const latest = [...row.evidence].sort((a, b) =>
     new Date(b.captured_at).getTime() - new Date(a.captured_at).getTime())[0];
   if (!latest) return { items: [], next_cursor: null };
+  const now = new Date();
   const policyRows = await searchBookingLeadCandidates({
     observation_id: String(latest.observation_id),
     opened_at: row.opened_at,
+    now,
   });
   const cursor = query.cursor ? decodeCursor<{ key: string }>(query.cursor, isCandidateCursor) : undefined;
-  const browsed = await browseCandidateLeadViews(query, row.source_scope, cursor?.key);
+  // Old cases keep their original evidence. Offer the saved Lead for manual review
+  // without running identity resolution again or making it a new automatic match.
+  const saved = row.state === "open" && row.mode === "create_missing_booking" &&
+    !isBookingCandidateRefreshEligible(row.opened_at, now) ? row.suggested_lead?.lead_ref : undefined;
+  const pin = saved && (!query.lead_model || saved.model === query.lead_model) &&
+    (!query.q || matchesCaseSearch(query.q, row.normalized_job_no, row.observed_context?.contact))
+    ? { model: saved.model, id: String(saved.id) } : undefined;
+  const filters = caseCandidateFilters(query, row);
+  const [browsed, previous, ranked] = await Promise.all([
+    browseCandidateLeadViews(query, filters, cursor?.key, pin),
+    pin && !cursor ? loadCandidateLeadView(pin, filters) : null,
+    cursor || query.q ? [] : loadRankedCandidateLeadViews(policyRows, filters, query.lead_model),
+  ]);
   const ordered = browsed.sort((left, right) => candidateKey(left).localeCompare(candidateKey(right)));
   const after = cursor ? ordered.filter((entry) => candidateKey(entry) > cursor.key) : ordered;
   const pageRows = after.slice(0, query.limit + 1);
   const visible = pageRows.slice(0, query.limit);
-  // Ranked identity matches are pinned ahead of the unranked browse page so the
-  // strongest match is reachable without paging. An explicit search owns its own page.
-  const ranked = cursor || query.q
-    ? []
-    : await loadRankedCandidateLeadViews(policyRows, query.lead_model);
   const rows = assembleCandidateEntries(query, ranked, visible);
+  if (pin && previous) rows.unshift({ ref: pin, lead: previous });
   const items = rows.map(({ ref, lead }) => {
+    const savedMatch = saved?.model === ref.model && String(saved.id) === ref.id;
     const policy = projectBookingCandidateBrowserPolicy({
       lead_ref: ref,
       lead_normalized_job_no: lead.normalized_job_no ?? undefined,
@@ -1027,9 +1035,9 @@ export async function listGranotLifecycleCaseCandidates(
         source_granularity_id: lead.source_granularity_id ? String(lead.source_granularity_id) : undefined,
         source_granularity_label: lead.source_granularity_label_snapshot ?? undefined,
       },
-      confidence: policy.confidence,
-      reason_codes: policy.reason_codes,
-      match_method: policy.match_method,
+      confidence: savedMatch ? "medium" : policy.confidence,
+      reason_codes: savedMatch ? ["saved_case_suggestion"] : policy.reason_codes,
+      match_method: savedMatch ? "saved_case_suggestion" : policy.match_method,
       in_source_scope: policy.in_source_scope,
       eligibility: "eligible",
       suggested: policy.suggested,
@@ -1133,8 +1141,7 @@ async function browseConnectLeadViews(
   query: GranotLifecycleConnectLeadCandidateQuery,
   cursorKey?: string,
 ): Promise<CandidateLeadEntry[]> {
-  const search = query.q ? new RegExp(escapeRegExp(query.q), "i") : undefined;
-  if (!search) return [];
+  if (!query.q) return [];
   const [cursorModel, cursorId] = cursorKey?.split(":") ?? [];
   const available: Record<string, unknown> = {
     duplicate: { $ne: true },
@@ -1146,12 +1153,12 @@ async function browseConnectLeadViews(
   const formFilter: Record<string, unknown> = {
     ...available,
     bad_lead: null,
-    $or: formLeadCandidateSearchOr(search),
+    $or: candidateSearchOr("FormLead", query.q),
   };
   const callFilter: Record<string, unknown> = {
     ...available,
     created_on_unmatched: { $ne: true },
-    $or: callLeadCandidateSearchOr(search),
+    $or: candidateSearchOr("CallLead", query.q),
   };
   if (cursorModel === "FormLead" && cursorId) formFilter._id = { $gt: cursorId };
   if (cursorModel === "CallLead" && cursorId) callFilter._id = { $gt: cursorId };
@@ -1542,29 +1549,48 @@ const FORM_CANDIDATE_LEAD_PROJECTION = {
   granot_contact_snapshot: 1,
 } as const;
 
+type CandidateFilters = Record<CandidateLeadEntry["ref"]["model"], Record<string, unknown>>;
+
+/** A saved or ranked lead must pass the same current scope and availability checks as a typed search. */
+function caseCandidateFilters(
+  query: GranotLifecycleCandidateQuery,
+  row: Pick<GranotBookingReconciliationCaseDocument, "mode" | "source_scope">,
+): CandidateFilters {
+  const common: Record<string, unknown> = {};
+  if (query.scope === "source" && row.source_scope) {
+    common.lead_source_company = row.source_scope.lead_source_company;
+    common.source_granularity_id = row.source_scope.source_granularity_id;
+  }
+  if (row.mode === "create_missing_booking") {
+    Object.assign(common, { duplicate: { $ne: true }, booked: null, cancelled: null });
+  }
+  return {
+    FormLead: { ...common, duplicate: { $ne: true }, bad_lead: null },
+    CallLead: common,
+  };
+}
+
 async function browseCandidateLeadViews(
   query: GranotLifecycleCandidateQuery,
-  sourceScope?: {
-    lead_source_company: unknown;
-    source_granularity_id: unknown;
-  },
+  filters: CandidateFilters,
   cursorKey?: string,
+  pin?: CandidateLeadEntry["ref"],
 ): Promise<CandidateLeadEntry[]> {
-  const common: Record<string, unknown> = {};
-  if (query.scope === "source" && sourceScope) {
-    common.lead_source_company = sourceScope.lead_source_company;
-    common.source_granularity_id = sourceScope.source_granularity_id;
-  }
-  const search = query.q ? new RegExp(escapeRegExp(query.q), "i") : undefined;
   const [cursorModel, cursorId] = cursorKey?.split(":") ?? [];
-  const formFilter: Record<string, unknown> = { ...common, duplicate: { $ne: true }, bad_lead: null };
-  const callFilter: Record<string, unknown> = { ...common };
-  if (search) {
-    formFilter.$or = formLeadCandidateSearchOr(search);
-    callFilter.$or = callLeadCandidateSearchOr(search);
+  const formFilter = { ...filters.FormLead };
+  const callFilter = { ...filters.CallLead };
+  if (query.q) {
+    formFilter.$or = candidateSearchOr("FormLead", query.q);
+    callFilter.$or = candidateSearchOr("CallLead", query.q);
   }
-  if (cursorModel === "FormLead" && cursorId) formFilter._id = { $gt: cursorId };
-  if (cursorModel === "CallLead" && cursorId) callFilter._id = { $gt: cursorId };
+  for (const [model, filter] of [["FormLead", formFilter], ["CallLead", callFilter]] as const) {
+    if (cursorModel === model || pin?.model === model) {
+      filter._id = {
+        ...(cursorModel === model ? { $gt: cursorId } : {}),
+        ...(pin?.model === model ? { $ne: pin.id } : {}),
+      };
+    }
+  }
   const [forms, calls] = await Promise.all([
     query.lead_model === "CallLead"
       ? Promise.resolve([] as CandidateLeadView[])
@@ -1591,26 +1617,6 @@ async function browseCandidateLeadViews(
 
 function candidateKey(entry: CandidateLeadEntry): string {
   return `${entry.ref.model}:${entry.ref.id}`;
-}
-
-export function formLeadCandidateSearchOr(search: RegExp): Record<string, RegExp>[] {
-  return [
-    ...FORM_LEAD_CONTACT_NAME_PATHS.map((path) => ({ [path]: search })),
-    ...FORM_LEAD_CONTACT_EMAIL_PATHS.map((path) => ({ [path]: search })),
-    ...FORM_LEAD_CONTACT_PHONE_PATHS.map((path) => ({ [path]: search })),
-    { job_no: search },
-    { ref_no: search },
-  ];
-}
-
-export function callLeadCandidateSearchOr(search: RegExp): Record<string, RegExp>[] {
-  return [
-    ...CALL_LEAD_CONTACT_NAME_PATHS.map((path) => ({ [path]: search })),
-    ...CALL_LEAD_CONTACT_EMAIL_PATHS.map((path) => ({ [path]: search })),
-    ...CALL_LEAD_CONTACT_PHONE_PATHS.map((path) => ({ [path]: search })),
-    { job_no: search },
-    { ref_no: search },
-  ];
 }
 
 /** Ranked identity pins first when `q` is empty and this is the first page. */
@@ -1708,13 +1714,13 @@ export function rankBookingCandidateProjections<
 
 async function loadRankedCandidateLeadViews(
   policyRows: readonly BookingLeadCandidateProjection[],
+  filters: CandidateFilters,
   leadModel?: "FormLead" | "CallLead",
 ): Promise<CandidateLeadEntry[]> {
   const wanted = rankBookingCandidateProjections(policyRows)
     .filter((candidate) => !leadModel || candidate.lead_ref.model === leadModel);
   const loaded = await Promise.all(
-    wanted.map((candidate) =>
-      loadCandidateLeadView(candidate.lead_ref.model, String(candidate.lead_ref.id))),
+    wanted.map(candidate => loadCandidateLeadView(candidate.lead_ref, filters)),
   );
   return wanted.flatMap((candidate, index) => {
     const lead = loaded[index];
@@ -1725,12 +1731,13 @@ async function loadRankedCandidateLeadViews(
 }
 
 function loadCandidateLeadView(
-  model: "FormLead" | "CallLead",
-  id: string,
+  ref: CandidateLeadEntry["ref"],
+  filters: CandidateFilters,
 ): Promise<CandidateLeadView | null> {
-  return model === "FormLead"
-    ? getFormLeadModel().findById(id).select(FORM_CANDIDATE_LEAD_PROJECTION).lean<CandidateLeadView | null>()
-    : getCallLeadModel().findById(id).select(CANDIDATE_LEAD_PROJECTION).lean<CandidateLeadView | null>();
+  const filter = { _id: ref.id, ...filters[ref.model] };
+  return ref.model === "FormLead"
+    ? getFormLeadModel().findOne(filter).select(FORM_CANDIDATE_LEAD_PROJECTION).lean<CandidateLeadView | null>()
+    : getCallLeadModel().findOne(filter).select(CANDIDATE_LEAD_PROJECTION).lean<CandidateLeadView | null>();
 }
 
 async function loadLeadContactProjection(
@@ -1901,10 +1908,6 @@ function validationError(path: string, message: string): GranotLifecycleError {
 
 function stringOrUndefined(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value : undefined;
-}
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
 export function flagsToNamedBooleans(
