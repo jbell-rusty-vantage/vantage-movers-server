@@ -293,6 +293,8 @@ export async function persistCancelledLeadCreateInTransaction(
       reason: input.reason,
       notes: input.notes,
       cancelled_by: input.cancelled_by,
+      ...(input.kind ? { kind: input.kind } : {}),
+      ...(input.provenance ? { provenance: input.provenance } : {}),
     });
     await created.save({ session });
 
