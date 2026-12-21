@@ -42,6 +42,10 @@ import {
 
 const OWNER_SHEET_COPY = "1jjqfDB6SYU9PqE_e1Cbj-BVcts6WwtyaAkJ9aiSQeDY";
 
+// Master Booked rows go through the durable outbox (drained by the production worker), never as
+// best-effort direct writes from this short-lived process: batch 1 lost 3 direct writes when it exited.
+process.env.SHEET_SYNC_MODE = "queued";
+
 const { values } = parseArgs({
   options: {
     owner: { type: "string" }, from: { type: "string", default: "2026-04-30" }, to: { type: "string", default: "2026-08-31" },
