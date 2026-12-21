@@ -466,7 +466,7 @@ export function classifyBookingCompare(
       if (side.customer && v.customer && !sharesWord(side.customer, v.customer, 2)) {
         flags.push({ kind: "customer_name", detail: "no_shared_word", severity: "info", amount_at_stake: 0 });
       }
-      if (g && /cancel|release/i.test(g.status ?? "") && !v.cancellation) {
+      if (g && /cancel|releas/i.test(g.status ?? "") && !v.cancellation) {
         flags.push({ kind: "granot_status", detail: norm(g.status), severity: "check", amount_at_stake: v.deposit, expected: "granot" });
       }
     }
@@ -527,7 +527,7 @@ export function classifyBookingCompare(
     }));
   }
   for (const [digits, g] of granot) {
-    if (seen.has(digits) || ownerByJob.has(digits) || byDigits.has(digits)) continue;
+    if (seen.has(digits) || ownerByJob.has(digits) || byDigits.has(digits) || byAlias.has(digits)) continue;
     if (!/book/i.test(g.status ?? "") || !g.book_date || g.book_date < options.from) continue;
     results.push(finish({
       key: digits, job: g.job_no, period: period(g.book_date), matched_by: null,
