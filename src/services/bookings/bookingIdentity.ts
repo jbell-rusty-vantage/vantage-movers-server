@@ -4,6 +4,11 @@ export function normalizeJobNo(value?: string | null): string | undefined {
 
 const DIGIT_CORE_JOB = /^[A-Z]*(\d+)$/;
 
+/** The booking's job digits key: "P5561881" and "5561881" are one job. Undefined when blank or not a job number. */
+export function bookingJobDigits(jobNo?: string | null): string | undefined {
+  return jobNumberDigitCore(normalizeJobNo(jobNo));
+}
+
 export function jobNumberDigitCore(normalized?: string | null): string | undefined {
   if (!normalized) return undefined;
   return DIGIT_CORE_JOB.exec(normalized)?.[1];

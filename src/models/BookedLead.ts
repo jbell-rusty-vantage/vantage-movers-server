@@ -9,7 +9,7 @@ import {
   sheetSyncSchema,
   type SheetSyncEntry,
 } from "./schemaHelpers";
-import { normalizeJobNo } from "../services/bookings/bookingIdentity";
+import { bookingJobDigits, normalizeJobNo } from "../services/bookings/bookingIdentity";
 import {
   bookingJobNumberWriteOrigin,
   checkBookingJobNumber,
@@ -31,6 +31,13 @@ const BookedLeadSchema = new Schema(
     book_date: { type: Date, required: true },
     job_no: { type: String, trim: true },
     normalized_job_no: { type: String, trim: true },
+    /**
+     * The job number's digits only ("5561881" for both P5561881 and 5561881), so one job is one key
+     * whatever its prefix. Kept in step with `job_no` by the same hooks as `normalized_job_no`.
+     */
+    job_digits: { type: String, trim: true },
+    /** Other job numbers for the same sale (for example a second Granot job). */
+    job_aliases: { type: [String], default: undefined },
     /**
      * Book lead (Owner, 2026-12-17): why staff filed this booking under a job number different from the
      * linked lead's. 10–500 trimmed characters; written once at create and kept in the change history.
@@ -184,6 +191,20 @@ export const BOOKED_LEAD_NORMALIZED_JOB_INDEX = {
   accepted_names: ["booked_lead_normalized_job_no_unique", "normalized_job_no_1"],
 } as const;
 
+/** One booking per job digits; blank job numbers are left out until they are fixed. */
+export const BOOKED_LEAD_JOB_DIGITS_INDEX = {
+  name: "booked_lead_job_digits_unique",
+  key: { job_digits: 1 },
+  unique: true as const,
+  partialFilterExpression: { job_digits: { $type: "string" } },
+} as const;
+
+BookedLeadSchema.index(BOOKED_LEAD_JOB_DIGITS_INDEX.key, {
+  unique: true,
+  name: BOOKED_LEAD_JOB_DIGITS_INDEX.name,
+  partialFilterExpression: BOOKED_LEAD_JOB_DIGITS_INDEX.partialFilterExpression,
+});
+
 BookedLeadSchema.index(BOOKED_LEAD_NORMALIZED_JOB_INDEX.key, {
   unique: true,
   name: BOOKED_LEAD_NORMALIZED_JOB_INDEX.name,
@@ -194,6 +215,7 @@ applyAggregateRevisionGuards(BookedLeadSchema);
 
 BookedLeadSchema.pre("validate", function () {
   this.normalized_job_no = normalizeJobNo(this.job_no);
+  this.job_digits = bookingJobDigits(this.job_no);
   if (this.is_referral_booking !== true && this.is_leadless_booking !== true) {
     if (!this.lead_ref) {
       this.invalidate(
@@ -280,9 +302,19 @@ BookedLeadSchema.pre(["updateOne", "updateMany", "findOneAndUpdate"], async func
     });
   }
   const normalizedOf = (value: unknown) => normalizeJobNo(typeof value === "string" ? value : null) ?? null;
-  for (const target of operators) target.normalized_job_no = normalizedOf(target.job_no);
-  if (top) update.normalized_job_no = normalizedOf(update.job_no);
-  if (unsetsJob) unset!.normalized_job_no = "";
+  const digitsOf = (value: unknown) => bookingJobDigits(typeof value === "string" ? value : null) ?? null;
+  for (const target of operators) {
+    target.normalized_job_no = normalizedOf(target.job_no);
+    target.job_digits = digitsOf(target.job_no);
+  }
+  if (top) {
+    update.normalized_job_no = normalizedOf(update.job_no);
+    update.job_digits = digitsOf(update.job_no);
+  }
+  if (unsetsJob) {
+    unset!.normalized_job_no = "";
+    unset!.job_digits = "";
+  }
 });
 
 BookedLeadSchema.pre(["replaceOne", "findOneAndReplace"], async function checkJobNumberReplacement() {
@@ -296,6 +328,7 @@ BookedLeadSchema.pre(["replaceOne", "findOneAndReplace"], async function checkJo
     write_path: "update_query",
   });
   replacement.normalized_job_no = normalizeJobNo(typeof replacement.job_no === "string" ? replacement.job_no : null) ?? null;
+  replacement.job_digits = bookingJobDigits(typeof replacement.job_no === "string" ? replacement.job_no : null) ?? null;
 });
 
 BookedLeadSchema.virtual("agent").get(function () {
