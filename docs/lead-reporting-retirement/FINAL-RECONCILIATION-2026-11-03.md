@@ -1,5 +1,9 @@
 # Best Relocation final reconciliation — November 3, 2026
 
+> **December 18 coverage correction.** The ten November adoption receipts for Booked Deals identify another workbook of the same title. All ten job numbers match that copy at their recorded row numbers. Its last response is May 13, 2026. The final-run verification below applies only to the captured files. It does not establish coverage of the owner's active Booked Deals tab.
+>
+> A read-only comparison of Best Relocation Forms and Inbounds sales dated April 30 through November 3 in the owner workbook found 138 responses for 133 distinct job numbers. Forty had a corresponding official Booking by job number, allowing for the P prefix. The other 93 require individual review for duplicates, alternate numbers, cancellations, refunds and prior decisions. Ten of those 93 had a Form match by reference or job. Keep the import retired. Before any separately authorized reconciliation, verify the exact workbook and tab IDs, the latest response and the expected date span for every input.
+
 The Owner-directed final source reconciliation is complete in production. Canonical application, physical delivery, financial readback, independent verification and unchanged same-plan replay passed. The connection now records `retirement_reconciliation_status: complete` and the final run reference. Recurring external ingestion and Granot creation remain closed. **The Source Company remains active for the Owner to deactivate separately.**
 
 The frozen scope is April 30, 2026 midnight New York through **November 3, 2026, 7:49:27 p.m. New York** (`2026-11-04T00:49:27.955Z`). Later source changes are outside this completed run.

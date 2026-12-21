@@ -76,7 +76,7 @@ test("[AC-18][AC-20][AC-35][AC-39] replica lifecycle reads leave aggregate and e
   if (!(await replicaReady(t))) return;
 
   const suffix = Date.now().toString().slice(-9);
-  const job = `923${suffix}`;
+  const job = `P9${suffix.slice(-6)}`;
   const leadId = new mongoose.Types.ObjectId();
   const observationId = new mongoose.Types.ObjectId();
   const receiptId = new mongoose.Types.ObjectId();
@@ -89,11 +89,12 @@ test("[AC-18][AC-20][AC-35][AC-39] replica lifecycle reads leave aggregate and e
 
   await insert("form_leads", {
     _id: leadId,
-    name: "Synthetic Read Proof",
-    phone_number: "0000004321",
+    first_name: "Original",
+    last_name: "Sender",
+    phone_number: "(555) 000-4321",
     email: "unit23-read@example.invalid",
-    job_no: job,
-    normalized_job_no: job,
+    lid: `LID${suffix}`,
+    ref_no: `Form_${suffix}`,
     lead_source_company: sourceId,
     source_granularity_id: granularityId,
     duplicate: false,
@@ -187,8 +188,51 @@ test("[AC-18][AC-20][AC-35][AC-39] replica lifecycle reads leave aggregate and e
 
   assert.ok(queue.items.some((item) => item.case_id === String(caseId)));
   assert.equal(detail?.case_id, String(caseId));
-  assert.ok(candidates?.items.some((item) => item.lead_ref.id === String(leadId)));
+  assert.equal(detail?.candidate_search.attaches_saved_lead, true);
+  assert.equal(candidates?.items[0]?.lead_ref.id, String(leadId));
+  assert.equal(candidates?.items[0]?.confidence, "medium");
+  assert.equal(candidates?.items[0]?.suggested, false);
+  for (const q of [`#${job}`, job.slice(1), "Proof Synthetic", "Sender, Original", "5550004321", `lid${suffix}`, `Form_${suffix}`, "unit23-read@example.invalid"]) {
+    const page = await listGranotLifecycleCaseCandidates(String(caseId), { scope: "source", q, limit: 1 });
+    assert.deepEqual(page?.items.map(item => item.lead_ref.id), [String(leadId)], q);
+    assert.equal(page?.items[0]?.match_method, "saved_case_suggestion");
+  }
+  const unrelated = await listGranotLifecycleCaseCandidates(String(caseId), { scope: "source", q: ".*", limit: 1 });
+  assert.deepEqual(unrelated?.items, []);
+  const callsOnly = await listGranotLifecycleCaseCandidates(String(caseId), { scope: "source", lead_model: "CallLead", q: job, limit: 1 });
+  assert.deepEqual(callsOnly?.items, []);
   assert.ok(jobTimeline.items.some((item) => item.type === "case"));
   assert.ok(leadTimeline?.items.some((item) => item.type === "record_link_change"));
   assert.deepEqual(await mutationCounts(), before);
+});
+
+test("a saved case match stays subject to live eligibility, source override and cursor boundaries", async t => {
+  if (!(await replicaReady(t))) return;
+  const id = () => new mongoose.Types.ObjectId();
+  const scope = { lead_source_company: id(), source_granularity_id: id() };
+  const caseId = id();
+  const leadId = id();
+  const job = `P8${Date.now().toString().slice(-6)}`;
+  const opened = new Date("2020-01-01");
+  await insert("granot_booking_reconciliation_cases", {
+    _id: caseId, state: "open", mode: "create_missing_booking", normalized_job_no: job,
+    opened_at: opened, source_scope: scope, evidence: [{ observation_id: id(), captured_at: opened }],
+    suggested_lead: { lead_ref: { model: "FormLead", id: leadId }, confidence: "high", match_method: "form_ref_no_exact" },
+  });
+  for (const _id of [id(), id(), leadId]) await insert("form_leads", { _id, ...scope });
+  const page = await listGranotLifecycleCaseCandidates(String(caseId), { scope: "source", limit: 1 });
+  assert.ok(page?.next_cursor);
+  const next = await listGranotLifecycleCaseCandidates(String(caseId), { scope: "source", limit: 1, cursor: page.next_cursor });
+  assert.equal(next?.next_cursor, null);
+  assert.equal(next?.items.length, 1);
+  assert.ok(!next?.items.some(item => item.lead_ref.id === String(leadId)));
+  const search = (scope: "all" | "source") => listGranotLifecycleCaseCandidates(String(caseId), { scope, q: job, limit: 5 });
+  const leads = mongoose.connection.db!.collection("form_leads");
+  await leads.updateOne({ _id: leadId }, { $set: { source_granularity_id: id() } });
+  assert.deepEqual((await search("source"))?.items, []);
+  assert.equal((await search("all"))?.items[0]?.requires_override_reason, true);
+  for (const patch of [{ booked: id() }, { cancelled: id() }, { duplicate: true }, { bad_lead: id() }]) {
+    await leads.replaceOne({ _id: leadId }, { ...scope, ...patch });
+    assert.deepEqual((await search("all"))?.items, []);
+  }
 });
