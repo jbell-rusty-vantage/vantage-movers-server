@@ -7,6 +7,7 @@ import {
   collectEstimatesInProcess,
   parseEstimatesInProcessHtml,
 } from "./estimatesInProcess";
+import { GranotCollectorError, GranotRequestTimeout, isGranotAccessFailure, openGranotNetworkSession } from "./index";
 
 const ESTIMATES_FORM = `<form action="/wc.dll?mv~estprocessret~SYNTHETIC" method="post">
 <input name="STATUS" value="V9"><select name="TYPEDTE"><option value="OPEN">Open Date</option></select>
@@ -72,6 +73,31 @@ test("Estimates retries an unverified provider page once and records only comple
       assert.equal(requests, replies.length);
     }
   }
+});
+
+test("network login posts LOGON like a browser, names Granot's rejection, and is not redelivered", async () => {
+  const page = '<title>Network Login</title><form name="theForm"><input name="CUSTID" value="1"><input name="LOGON_USER">' +
+    '<input type="password" name="PASSWORD"><input type="checkbox" name="SAVEPASS" value="ON"><button name="LOGON" value="Login">Login</button></form>' +
+    '<script>frm.action="/wc.dll?mp~netlogonret~SYNTHETIC";</script>';
+  const posted: URLSearchParams[] = [];
+  const login = openGranotNetworkSession({ networkUsername: "net-user", networkPassword: "net-pass" }, {
+    fetch: async (_url, init) => {
+      if (!init?.body) return new Response(page);
+      posted.push(new URLSearchParams(String(init.body)));
+      return new Response('<title>Network Login</title><body><div id="loginError">Invalid password</div><input value="net-user"></body>');
+    },
+  });
+  const error = await login.then(() => assert.fail("login should be rejected"), (e: unknown) => e);
+  assert.match(String(error), /user login page \(title: Network Login; text: Invalid password\)/);
+  assert.doesNotMatch(String(error), /net-pass/);
+  assert.deepEqual(Object.fromEntries(posted[0]!), { CUSTID: "1", LOGON_USER: "net-user", PASSWORD: "net-pass", LOGON: "Login" });
+  for (const [failure, acknowledged] of [
+    [error, true],
+    [new GranotCollectorError("schema_drift", "drift"), true],
+    [new GranotCollectorError("provider_error", "down"), false],
+    [new GranotRequestTimeout(), false],
+    [new Error("Granot automation continuation could not be queued"), false],
+  ] as const) assert.equal(isGranotAccessFailure(failure), acknowledged, String(failure));
 });
 
 test("Pool selection posts verified priority9 and refuses a non-Pool returned row", async () => {
