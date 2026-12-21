@@ -12,6 +12,7 @@ import { adminBrowseQuerySchema } from "../../validation/v1.validation";
 import { getLeadSourceCompanyModel } from "../../models/LeadSourceCompany";
 import { getLeadSourceGranularityModel } from "../../models/LeadSourceGranularity";
 import { browseAdminResource } from "./adminBrowse.service";
+import { Customer } from "../../models/Customer";
 import { resetAdminFacetsCacheForTests } from "./adminFacets.service";
 import { exportAdminResourceCsv } from "./adminExport.service";
 
@@ -147,6 +148,33 @@ test("admin booked lead browse filters leadless bookings", async () => {
   const filterPreview = inspect(capture.filter, { depth: null });
   assert.match(filterPreview, /is_leadless_booking/);
   assert.match(filterPreview, /true/);
+});
+
+// Fixed bug (2026-12-20): a Lead-linked Booking keeps the name on its Customer, so "Mattie" missed Mattie Spencer.
+test("admin booked lead text search also matches the linked Customer, and never for an ObjectId", async () => {
+  const originalCustomerFind = Customer.find as unknown;
+  const customerId = new mongoose.Types.ObjectId();
+  let customerFilter: unknown;
+  (Customer as unknown as MutableModel).find = (filter: unknown) => {
+    customerFilter = filter;
+    const chain = { select: () => chain, limit: () => chain, lean: () => chain, exec: async () => [{ _id: customerId }] };
+    return chain;
+  };
+  try {
+    for (const [q, matchesCustomer] of [["Mattie", true], [String(new mongoose.Types.ObjectId()), false]] as const) {
+      customerFilter = undefined;
+      const capture: QueryCapture = { populated: [] };
+      stubFind(BookedLead, capture, []);
+      stubCount(BookedLead, 0);
+      await browseAdminResource("booked-leads", adminBrowseQuerySchema.parse({ q, limit: 10 }));
+      const preview = inspect(capture.filter, { depth: null });
+      assert.equal(preview.includes(String(customerId)), matchesCustomer, q);
+      assert.equal(customerFilter !== undefined, matchesCustomer, q);
+      if (matchesCustomer) assert.match(inspect(customerFilter, { depth: null }), /full_name/);
+    }
+  } finally {
+    (Customer as unknown as MutableModel).find = originalCustomerFind;
+  }
 });
 
 test("booking summary counts and sums the full filtered list before pagination", async () => {
