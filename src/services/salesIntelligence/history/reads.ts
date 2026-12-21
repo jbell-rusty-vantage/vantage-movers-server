@@ -1,3 +1,4 @@
+import { changePage, changeQuery, type ChangeOptions } from "./changePage";
 import { getContactNumberModel } from "../../../models/ContactNumber";
 
 import { getFormLeadModel } from "../../../models/FormLead";
@@ -21,7 +22,7 @@ import type { HistoryLeadRef } from "./candidates";
 type Row = Record<string, unknown>;
 type LeadModel = HistoryLeadRef["model"];
 
-const LIMITS = { numbers: 50, changes: 50, bookings: 10, messages: 50 } as const;
+const LIMITS = { numbers: 50, bookings: 10, messages: 50 } as const;
 
 const isOid = (v: object) => ["ObjectId", "ObjectID"].includes(String((v as { _bsontype?: unknown })._bsontype));
 const sid = (v: unknown) => v == null ? null : String(v);
@@ -69,18 +70,34 @@ const linkView = (link: Row | null | undefined) => link ? ({ source: link.source
   excluded: ((link.excluded as Row[] | undefined) ?? []).map((e) => ({ model: e.model, id: sid(e.id) })) }) : null;
 
 /** Lead projection, linked Contact Numbers, entity changes, bookings, cancellations and messages (no bodies). */
-export async function readLeadHistory(lead: HistoryLeadRef) {
+export async function readLeadHistory(lead: HistoryLeadRef & ChangeOptions): Promise<unknown> {
+  const query = changeQuery(lead);
   const oid = toObjectId(lead.id);
-  const hidden = "-email -sheet_sync -ingested_contact_snapshot -granot_contact_snapshot -ringcentral";
+  const hidden = lead.changes_only ? "_id" : "-email -sheet_sync -ingested_contact_snapshot -granot_contact_snapshot -ringcentral";
   const row = (await (lead.model === "FormLead" ? getFormLeadModel().findById(oid).select(hidden).lean()
     : getCallLeadModel().findById(oid).select(hidden).lean())) as unknown as Row | null;
   if (!row) return null;
+  const pageRead = getEntityChangeModel().find(query.filter).sort(query.sort).limit(query.limit + 1)
+    .select("changed_paths fields applied_at provenance command_name revision_before revision_after").lean()
+    .then(rows => {
+      const { changes, change_page } = changePage(lead, query.limit, rows);
+      // Keep the opaque position out of free-text redaction.
+      const projected = (changes as unknown as Row[]).map(change => ({
+        id: String(change._id), applied_at: iso(change.applied_at), command_name: change.command_name,
+        source_system: (change.provenance as Row | null)?.source_system ?? null, changed_paths: change.changed_paths ?? [],
+        revision_before: change.revision_before ?? null, revision_after: change.revision_after ?? null,
+        fields: ((change.fields as Row[] | undefined) ?? []).map(field => hashed(field)
+          ? { path: field.path, changed: true }
+          : { path: field.path, before: field.before ?? null, after: field.after ?? null }),
+      }));
+      return { change_page, changes: serialize(projected) };
+    });
+  if (lead.changes_only) return { lead: { model: lead.model, id: String(row._id) }, ...await pageRead };
   const leadRef = { "lead_ref.model": lead.model, "lead_ref.id": oid };
-  const [numbers, changes, bookings, cancellations, messages] = await Promise.all([
+  const [numbers, page, bookings, cancellations, messages] = await Promise.all([
     getContactNumberModel().find({ purged_at: null, $or: [{ "lead.id": oid }, { "other_leads.id": oid }] }, { e164: 1, lead: 1, lead_link: 1 })
       .sort({ _id: 1 }).limit(LIMITS.numbers).lean(),
-    getEntityChangeModel().find({ "entity.model": lead.model, "entity.id": lead.id } as Row).sort({ applied_at: -1 }).limit(LIMITS.changes)
-      .select("changed_paths fields applied_at provenance command_name revision_before revision_after").lean(),
+    pageRead,
     BookedLead.find({ lead_ref: oid, lead_model: lead.model }).sort({ _id: -1 }).limit(LIMITS.bookings)
       .select("job_no normalized_job_no book_date timestamp binder_amount total_binder_amount deposit_amount agent_name_snapshot source booking_origin is_referral_booking cancelled createdAt").lean(),
     CancelledLead.find({ lead_ref: oid }).sort({ _id: -1 }).limit(LIMITS.bookings)
@@ -88,7 +105,7 @@ export async function readLeadHistory(lead: HistoryLeadRef) {
     getLeadMessageModel().find(lead.model === "FormLead" ? { $or: [leadRef, { form_lead: oid }] } : leadRef).sort({ createdAt: -1 }).limit(LIMITS.messages)
       .select("purpose origin status dispatch_mode template_version to from sent_at delivered_at accepted_at attempt_count skip_reason last_error_code provider_status createdAt").lean(),
   ]);
-  return serialize({
+  const related = serialize({
     lead: leadProjection(row, lead.model),
     contact_numbers: (numbers as unknown as Row[]).map((number) => {
       const current = number.lead as Row | null | undefined;
@@ -96,15 +113,11 @@ export async function readLeadHistory(lead: HistoryLeadRef) {
       return { contact_number_id: String(number._id), e164: number.e164, link: isLead ? "lead" : "other_lead",
         link_source: (number.lead_link as Row | null | undefined)?.source ?? "automatic" };
     }),
-    changes: (changes as unknown as Row[]).map((change) => ({ id: String(change._id), applied_at: iso(change.applied_at), command_name: change.command_name,
-      source_system: (change.provenance as Row | null)?.source_system ?? null, changed_paths: change.changed_paths ?? [],
-      revision_before: change.revision_before ?? null, revision_after: change.revision_after ?? null,
-      fields: ((change.fields as Row[] | undefined) ?? []).map((field) => hashed(field) ? { path: field.path, changed: true }
-        : { path: field.path, before: field.before ?? null, after: field.after ?? null }) })),
     bookings: (bookings as unknown as Row[]).map((booking) => ({ ...booking, id: String(booking._id) })),
     cancellations: (cancellations as unknown as Row[]).map((cancellation) => ({ ...cancellation, id: String(cancellation._id) })),
     messages: (messages as unknown as Row[]).map((message) => ({ ...message, id: String(message._id), created_at: iso(message.createdAt), createdAt: undefined })),
   });
+  return { ...related as Row, ...page };
 }
 
 /** Contact Number (no search terms) with its All Numbers call summary and lead link (the Lead, other matches, Owner exclusions). */
