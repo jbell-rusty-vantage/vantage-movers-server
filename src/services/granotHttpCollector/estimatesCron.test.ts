@@ -6,7 +6,7 @@ import { poolCronDuties, poolLatestSlot } from "./poolCron";
 test("cron retries share a slot identity, while the next scheduled hour gets a new identity", () => {
   const first = estimatesCronDecision(new Date("2026-10-13T12:00:00Z"));
   const retry = estimatesCronDecision(new Date("2026-10-13T12:59:59Z"));
-  const next = estimatesCronDecision(new Date("2026-10-13T17:00:00Z"));
+  const next = estimatesCronDecision(new Date("2026-10-13T15:00:00Z"));
   assert.ok(first.run && retry.run && next.run);
   assert.equal(first.slotKey, retry.slotKey);
   assert.notEqual(first.slotKey, next.slotKey);
@@ -33,11 +33,11 @@ test("scheduled chunks cover every day exactly once across month/year and DST bo
 });
 
 test("exact ordinary, spring and fall local slots and independent 08:00 Pool duties", () => {
-  const ordinaryHours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20];
+  const ordinaryHours = [8, 11, 14, 17, 20];
   for (const [start, end, count] of [
-    ['2026-11-04T05:00:00Z', '2026-11-05T05:00:00Z', 13],
-    ['2026-03-08T05:00:00Z', '2026-03-09T04:00:00Z', 13],
-    ['2026-11-01T04:00:00Z', '2026-11-02T05:00:00Z', 13],
+    ['2026-11-04T05:00:00Z', '2026-11-05T05:00:00Z', 5],
+    ['2026-03-08T05:00:00Z', '2026-03-09T04:00:00Z', 5],
+    ['2026-11-01T04:00:00Z', '2026-11-02T05:00:00Z', 5],
   ] as const) {
     const slots: string[] = [], hours: number[] = [];
     for (let ms = +new Date(start); ms < +new Date(end); ms += 3600000) {
