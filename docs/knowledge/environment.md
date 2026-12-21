@@ -168,6 +168,8 @@ Other Sales Intelligence settings:
 
 Sheet container ids are required through `getRequiredEnv` (`runtime.ts`, names in `sheets.ts`); in `TEST_MODE` the same names are read with a `TEST_` prefix. Not secrets: `MASTER_LEADS_SHEET_ID`, `MASTER_BOOKED_SHEET_ID`, `TBM_LEADS_SHEET_ID`, `TBM_PRIME_LEADS_SHEET_ID`, `TOP10_LEADS_SHEET_ID`, `BEST_RELOCATION_LEADS_SHEET_ID`, `GETMOVERS_LEADS_SHEET_ID`, `MAINSITE_LEADS_SHEET_ID`. `TARIFF_SHEET_ID` (`tariff.ts`) is the tariff adjustment workbook.
 
+`OWNER_BOOKED_DEALS_SHEET_ID` (`TEST_` prefix in `TEST_MODE`; not a secret, **optional**) is the Owner's own booking workbook, read by [Booking Compare](services/booking-compare.md) with a read-only scope. Unset means "Owner sheet not connected": the run is skipped, nothing fails. The run's on/off switch is Mongo runtime configuration (`booking_compare_control`), not a variable.
+
 The Cloud Storage service ([cloud-storage.md](services/cloud-storage.md), 2026-11-21) reuses the service-account credential above and adds no runtime names. Its bucket, prefix and recovery days are runtime configuration in Mongo: `cloud_storage_control` `{ _id: "<namespace>", bucket?, prefix?, recovery_days? }`; a missing document or field means today's code default.
 
 The Systems tab ([systems-capacity.md](services/systems-capacity.md), 2026-10-07) adds **no names**: its locations list is a Mongo document (`systems_locations`), its Master Sheet links reuse `MASTER_LEADS_SHEET_ID` / `MASTER_BOOKED_SHEET_ID`, its capacity reads use the existing Mongo user and Sheets service account, and its cron uses `CRON_SECRET`.

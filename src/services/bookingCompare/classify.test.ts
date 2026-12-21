@@ -192,21 +192,25 @@ const cases: Array<{
   },
   {
     name: "agent, book date and name; Granot cancelled; Granot only",
-    owner: { booked: [own("5000050"), own("5000051", { customer: "Ed Moor" }), own("5000060", { customer: "Vi Lane" })] },
+    owner: { booked: [own("5000050"), own("5000051", { customer: "Ed Moor" }), own("5000060", { customer: "Vi Lane" }), own("5000062", { customer: "Oz Park" })] },
     vantage: [
       book("5000050", { agents: ["Bob"], book_date: "2026-09-20", customer: "Sam Lee" }),
       book("5000051", { book_date: "2026-09-12", customer: "Ed Moor" }),
       book("5000060", { customer: "Vi Lane" }),
+      book("5000062", { customer: "Oz Park", job_aliases: ["5000063"] }),
     ],
     granot: [
       { job_no: "5000060", status: "Cancelled", source: "Top10 Inbounds" },
       { job_no: "P5000061", status: "Booked", book_date: "2026-09-12" },
+      { job_no: "5000062", status: "Releas" }, // Granot truncates it
+      { job_no: "P5000063", status: "Booked", book_date: "2026-09-12" }, // an alias, so Vantage holds it
     ],
     expected: {
       "5000050": "agent/job|agent:primary_differs,book_date:over_3_days,customer_name:no_shared_word",
       "5000051": "book_date/job|book_date:1_to_3_days",
       "5000060": "granot_status/job|granot_status:cancelled",
       "5000061": "granot_only/null|granot_only:booked_in_granot",
+      "5000062": "granot_status/job|granot_status:releas",
     },
   },
   {
