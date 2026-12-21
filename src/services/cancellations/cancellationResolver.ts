@@ -126,12 +126,12 @@ export async function getBookedLeadForCancellation(
       booking.cancelled.toString(),
     );
   }
-  if (
-    booking.is_referral_booking ||
-    (booking.is_leadless_booking && options.allowLeadless !== true) ||
-    (!booking.is_leadless_booking && (!booking.lead_ref || !booking.lead_model))
-  ) {
-    throw new V1ServiceError("Standalone booking cancellation is not supported yet", 409);
+  // No-lead and Referral bookings cancel on their own (B2, 2026-12-21); a lead-backed booking must
+  // still carry its lead. `allowLeadless` is kept for callers but no longer narrows anything.
+  void options;
+  const standalone = booking.is_referral_booking === true || booking.is_leadless_booking === true;
+  if (!standalone && (!booking.lead_ref || !booking.lead_model)) {
+    throw new V1ServiceError("Booked lead is missing linked lead metadata", 409);
   }
 
   return booking;

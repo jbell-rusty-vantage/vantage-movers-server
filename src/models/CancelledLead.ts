@@ -40,6 +40,13 @@ const CancelledLeadSchema = new Schema(
     booking_created_at_snapshot: { type: Date, default: null },
     customer_name: { type: String, trim: true },
     refund_amount: { type: Number, required: true },
+    /** A money refund (Owner Refunds tab) or a plain cancellation; unset on older records. */
+    kind: { type: String, enum: ["refund", "cancellation"] },
+    /** Where a backfilled cancellation came from (e.g. the Owner workbook row). */
+    provenance: {
+      type: new Schema({ source: { type: String, trim: true }, owner_row: Number, plan_checksum: { type: String, trim: true } }, { _id: false }),
+      required: false,
+    },
     merchant: { type: String, trim: true },
     source: { type: String, trim: true },
     sheet_sync: { type: [sheetSyncSchema], default: [] },
