@@ -268,9 +268,9 @@ export async function persistCancelledLeadCreateInTransaction(
         }
       }
     }
-    const leadlessBooking = booking.is_leadless_booking === true;
-    if (!leadlessBooking && (!booking.lead_ref || !booking.lead_model)) {
-      throw new V1ServiceError("Referral booking cancellation is not supported yet", 409);
+    const standaloneBooking = booking.is_leadless_booking === true || booking.is_referral_booking === true;
+    if (!standaloneBooking && (!booking.lead_ref || !booking.lead_model)) {
+      throw new V1ServiceError("Booked lead is missing linked lead metadata", 409);
     }
     const customer = booking.customer as
       | { _id?: mongoose.Types.ObjectId; full_name?: string }
