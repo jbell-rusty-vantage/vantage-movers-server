@@ -96,3 +96,6 @@ hooks_hold/
 
 # RingCentral app credentials downloaded from the developer console (never commit)
 rc-credentials.json
+
+# Owner bookings backfill plans, review CSVs and receipts (customer names; keep local)
+/outputs/owner-bookings-backfill/
