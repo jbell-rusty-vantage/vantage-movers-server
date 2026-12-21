@@ -243,6 +243,7 @@ export const BOOKED_LEAD_CHANGE_PATHS = [
   "is_referral_booking",
   "is_leadless_booking",
   "booking_origin",
+  "provenance",
   "customer_name",
   "customer_phone",
 ] as const;
@@ -250,6 +251,7 @@ export const BOOKED_LEAD_CHANGE_PATHS = [
 export const CANCELLED_LEAD_CHANGE_PATHS = [
   "cancel_date",
   "refund_amount",
+  "kind",
   "reason",
   "cancelled_by",
   "booked_lead",
