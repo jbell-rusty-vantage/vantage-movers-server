@@ -37,6 +37,8 @@ test("worker eligibility shares one queue for fresh collection, approved actions
   const filter = granotRecoverableFilter(new Date("2026-10-14T12:00:00Z"));
   const alternatives = filter.$or as Array<Record<string, unknown>>;
   assert.deepEqual(alternatives.map((item) => item.status), ["queued", "planning", "applying"]);
+  // A queued run past its expiry is never claimed, so it never logs in to Granot.
+  assert.deepEqual(alternatives[0]!.expires_at, { $gt: new Date("2026-10-14T12:00:00Z") });
   const ready = (alternatives[2]!.$and as Array<Record<string, unknown>>)[1]!;
   assert.deepEqual((ready.$or as Array<Record<string, unknown>>)[1], { last_attempt_at: { $lte: new Date("2026-10-14T11:59:00Z") } });
 });

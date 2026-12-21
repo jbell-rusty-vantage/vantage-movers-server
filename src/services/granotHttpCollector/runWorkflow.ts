@@ -242,6 +242,7 @@ export async function runGranotWorker(deps: {
     now,
   });
   if (!lease) return { claimed: false, status: "lease_busy" };
+  await expireStaleQueuedRuns(now);
   let runId: string | undefined;
   let recoveringTimeout = false;
   let accountReleased: boolean;
@@ -916,10 +917,38 @@ export function granotRecoverableFilter(now: Date): Record<string, unknown> {
     { leased_until: { $exists: false } },
   ] };
   return { ...scheduledRunFilter, 'request_snapshot.waiting_for_all': { $ne:true }, $or: [
-    { status: "queued" },
+    // A queued run past its expiry is never collected: the next slot rereads the same 90 days.
+    { status: "queued", expires_at: { $gt: now } },
     { status: "planning", ...leaseAvailable },
     { status: "applying", $and: [leaseAvailable, granotApplyReadyFilter(now)] },
   ] };
+}
+
+/**
+ * Retires queued scheduled runs that expired before collection, without a Granot request.
+ * After the December 2026 login outage, 1,470 such runs would otherwise each have logged in.
+ */
+export async function expireStaleQueuedRuns(now: Date): Promise<number> {
+  const result = await GranotAutomationRun.updateMany(
+    { ...scheduledRunFilter, status: "queued", expires_at: { $lte: now } },
+    {
+      $set: {
+        status: "expired",
+        completed_at: now,
+        lease_owner: null,
+        leased_until: null,
+        failure: {
+          code: "GRANOT_RUN_EXPIRED",
+          class: "structural",
+          retryable: false,
+          summary: "Expired while queued; no Granot request was made.",
+          phase: "worker",
+        },
+      },
+    },
+  ).exec();
+  if (result.modifiedCount) logger.info({ msg: "granot_automation.stale_runs_expired", count: result.modifiedCount });
+  return result.modifiedCount;
 }
 
 export async function continueGranotRuns(completedRunId: string): Promise<{

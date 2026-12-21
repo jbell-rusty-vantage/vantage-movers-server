@@ -1,5 +1,9 @@
-/** America/New_York hours at which the Estimates cron collects and applies. */
-export const ESTIMATES_RUN_HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20] as const;
+/**
+ * America/New_York hours at which the Estimates cron collects and applies: every three hours since
+ * December 21, 2026 (was hourly 08:00–20:00). Granot webhooks carry most changes between sweeps, and
+ * fewer logins keep the account clear of Granot's security review.
+ */
+export const ESTIMATES_RUN_HOURS = [8, 11, 14, 17, 20] as const;
 
 const NEW_YORK = "America/New_York";
 
