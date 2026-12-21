@@ -1,5 +1,7 @@
 # Resume the server optimization sprint from main
 
+**December 21 · Lead change pages.** Before release, check query plans on high-volume leads. The entity/time index covers the lead filter but lacks the descending ObjectId tie-break. Verify two pages against a known lead and confirm consumer response size limits before increasing the default.
+
 **December 18 Admin integration.** [Workspace contracts and configuration](grouped-workspaces.md) cover linked field checks, Registry images, pending-case inventory and Insights. The separate optimization sequence and employee backend retirement remain unchanged.
 
 For implementation lookup across Lead-to-Booking, Granot, GCS retirement and Sheets, start at the [workflow implementation map](implementation-map.md).
