@@ -19,7 +19,7 @@ export const CLOUD_STORAGE_CONTROL_COLLECTION = "cloud_storage_control";
 
 export type CloudStorageNamespace =
   | "granot-history" | "sales-intelligence-packs" | "sales-intelligence-retirement" | "ringcentral-webhook-receipts"
-  | "daily-operations-events" | "domain-records-retirement";
+  | "daily-operations-events" | "domain-records-retirement" | "booking-compare";
 
 type NamespaceDefinition = {
   bucket: string;
@@ -113,6 +113,19 @@ export const CLOUD_STORAGE_NAMESPACES: Record<CloudStorageNamespace, NamespaceDe
     reuse: { mode: "refuse_released" },
     sealedNames: /\/\d{4}-\d{2}-\d{2}\/[a-f0-9]{64}\.bson\.gz$/,
     timeouts: { readMs: 30_000, writeMs: 60_000 },
+  },
+  /**
+   * Booking Compare run results (docs/knowledge/services/booking-compare.md). Each is a recomputable copy, sealed at
+   * birth and deleted by the bucket 30 days later. Only the newest one has a locator (`booking_compare_state`).
+   */
+  "booking-compare": {
+    bucket: PRIVATE_BACKUP_BUCKET,
+    prefix: "compare/booking/v1/",
+    recoveryDays: 30,
+    holdKeys: {},
+    reuse: { mode: "refuse_released" },
+    sealedNames: /\/\d{4}-\d{2}-\d{2}\/[a-f0-9]{64}\.json\.gz$/,
+    timeouts: { readMs: 15_000, writeMs: 30_000 },
   },
 };
 
@@ -222,6 +235,11 @@ export function retirementPackObjectName(prefix: string, database: string, day: 
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !HASH.test(hash)) throw new CloudStorageError("invalid_name", "Invalid pack address");
   return `${prefix}${database}/${day}/${hash}.bson.gz`;
+}
+
+/** Booking Compare result address: `compare/booking/v1/<database>/<YYYY-MM-DD>/<sha256>.json.gz`, content-addressed. */
+export function bookingCompareObjectName(prefix: string, database: string, day: string, hash: string) {
+  return retirementPackObjectName(prefix, database, day, hash).replace(/\.bson\.gz$/, ".json.gz");
 }
 
 /**

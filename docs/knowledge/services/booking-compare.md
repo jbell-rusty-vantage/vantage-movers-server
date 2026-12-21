@@ -1,13 +1,16 @@
 ---
 type: Service
 title: "Booking Compare (`bookingCompare/`)"
-description: Pure classifier that matches the Owner's booking workbook, Vantage bookings and Granot job facts per job and labels every difference.
+description: Daily, read-only comparison of the Owner's booking workbook, Vantage bookings and Granot job facts. One classifier labels every difference per job; the result is one GCS object and one Mongo state document.
 tags: [booking, owner-workbook, compare]
 status: draft
 stale_after: 2027-01-31
-resource: src/services/bookingCompare/classify.ts
+resource: src/services/bookingCompare/
 applies_to:
-  - src/services/bookingCompare/classify.ts
+  - src/services/bookingCompare/**
+  - src/routes/booking-compare-admin.routes.ts
+  - src/routes/booking-compare-cron.routes.ts
+  - ops/booking-compare/cli.ts
 owners: [team:main-server]
 sources:
   - id: primary
@@ -19,15 +22,45 @@ sources:
 
 # Booking Compare
 
-Bookings restructure **B7a** (December 2026). Compare finds every disagreement between the Owner's
+Bookings restructure **B7a and B7b** (December 2026). Compare finds every disagreement between the Owner's
 "Booked Deal Form (Responses)" workbook, Vantage's bookings and cancellations, and Granot. The
 Conflicts tab (B8) turns its results into actionable rows.
 
-## What exists now
+## The run (B7b)
+
+`runBookingCompare(db, trigger)` in `run.ts` reads the three sides, classifies them and stores the result. It
+never writes a booking, a cancellation or the Owner's sheet.
+
+| Step | Where | Notes |
+|---|---|---|
+| Owner workbook | `ownerWorkbook.ts` | Own Sheets client with the `spreadsheets.readonly` scope; one `values.batchGet` over Booked Deals, QA Deals, Auto Deals and Refunds. Columns are found by header name. A missing tab or column fails the run and names it. A cell that is not a date or an amount is listed in `owner_cell_issues` (tab, row, column; never the value). |
+| Vantage and Granot | `loadInputs.ts` | Every booking and cancellation. Granot facts come from active record links (source), booking cases (status `booked`) and open release cases (`released`). Granot's book date is not stored, so an **open** case's opening day stands in; resolved cases carry none and never raise `granot_only`. |
+| Labels | `buildCompareInputs` | Source labels map to `granularity_key` (our `crm_label`, then active `sheet_lead_source` mappings, then owner labels and aliases). Agent names map to the agent catalog. A label two entries share maps to neither. |
+| Result | GCS namespace `booking-compare` | `compare/booking/v1/<db>/<day>/<sha256>.json.gz`, sealed at birth, deleted by the bucket after 30 days. Holds customer names: private bucket only. |
+| State | `booking_compare_state` | **One overwritten document** (`_id: "latest"`): the last attempt, the lease, and the last good result (inputs, counts, locator). A failed run keeps the last good result. |
+
+- **Schedule:** `/api/cron/booking-compare` daily at 11:15 UTC (06:15 New York in winter).
+- **Owner API:** `GET /api/v1/admin/booking-compare` (switch, last attempt, last result) and
+  `POST /api/v1/admin/booking-compare/runs` (Refresh). Refusals: 409 `disabled`, `lease_held` or
+  `not_connected`; 429 `too_soon`. A workbook problem answers 502 with its code.
+- **Limits:** one run at a time (15-minute lease) and one start per 2 minutes, whoever asks.
+- **Switch:** `booking_compare_control` `{ _id: "run", enabled_at }` in Mongo. **Off until enabled.**
+- **Window:** sales from 2026-04-30; before 2026-09-01 an Owner-only sale is a `gap` (`COMPARE_WINDOW`).
+
+### Turning it on
+
+1. Set `OWNER_BOOKED_DEALS_SHEET_ID` in Vercel (see [environment.md](../environment.md)). Unset means "not connected", not an error.
+2. `pnpm compare:booking install --target=vantagemovers` adds the 30-day bucket rule. This is a bucket change: Owner approval.
+3. `pnpm compare:booking enable --target=vantagemovers`. It refuses without the bucket rule.
+
+`status` and `dry-run` only read. `dry-run --sheet=<id>` prints counts for any readable copy; `--out=<file>` saves
+the rows, with customer names, to a local file that must stay out of every repository.
+
+## The classifier (B7a)
 
 `classifyBookingCompare({ owner, vantage, granot }, { from, currentFrom })` is a **pure function**.
-It has no Mongo, Sheets, GCS or clock access. The caller loads and normalizes the inputs
-(ISO `YYYY-MM-DD` dates, numbers) and stores the result. Nothing calls it yet.
+It has no Mongo, Sheets, GCS or clock access. The run loads and normalizes the inputs
+(ISO `YYYY-MM-DD` dates, numbers) and stores the result.
 
 - **Owner input:** Booked Deals, QA Deals, Auto Deals and Refunds rows (`OwnerWorkbookRows`).
 - **Vantage input:** bookings with job, aliases, money, agents (primary first), the printed source
@@ -85,8 +118,10 @@ conflicts found in the Dec 20–21 cross-checks (synthetic names). On the Dec 20
 classifier reproduced the cross-check: about 890 exact, 415 gap and 10 missing Owner-only jobs, and
 every known same-sale, partial-refund and QA-refund case.
 
+The run: `ownerWorkbook.test.ts` (header parsing and refusals), `loadInputs.test.ts` (records to inputs),
+`run.test.ts` (switch, lease, rate limit, sealed result, failure keeps the last result) and
+`src/routes/booking-compare.routes.test.ts`. A read-only production dry run on Dec 21 took 8 seconds.
+
 ## Next
 
-- **B7b:** read-only Owner workbook client (`OWNER_BOOKED_DEALS_SHEET_ID`), the run (daily cron and a
-  rate-limited Refresh), the result in GCS and one `booking_compare_state` document.
 - **B8:** the `conflicts` model, reconciliation pass and Admin Conflicts tab.
