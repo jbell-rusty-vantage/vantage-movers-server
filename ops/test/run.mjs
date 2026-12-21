@@ -32,6 +32,7 @@ const PATTERNS = [
   "ops/owner-refunds-backfill/*.test.ts",
   "ops/booking-job-digits/*.test.ts",
   "ops/booking-source-stamp/*.test.ts",
+  "ops/owner-bookings-backfill/*.test.ts",
   "ops/vantage/*.test.ts",
   "ops/local-runtime.test.ts",
 ];
