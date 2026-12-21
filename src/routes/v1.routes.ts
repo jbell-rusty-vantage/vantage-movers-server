@@ -212,6 +212,7 @@ import {
   cancelCplCorrectionSchema,
   type LeadSourceCompanyCreateInput,
   type LeadSourceCompanyUpdateInput,
+  type AnalyticsReport,
 } from "../validation/v1.validation";
 import {
   browseAdminResource,
@@ -442,6 +443,7 @@ for (const resource of adminResources) {
 }
 // The daily Owner report (vantage-critical-alerts) reads summary; Today › Money reads overview.
 router.get("/api/v1/admin/analytics/summary", handleAnalyticsSummary());
+router.get("/api/v1/admin/analytics/website-outcomes", handleAnalyticsSummary("website-outcomes"));
 router.get("/api/v1/admin/analytics/overview", handleOverviewReport());
 
 router.get("/api/v1/admin/operations-registry/identities", async(req,res)=>{
@@ -1843,12 +1845,12 @@ function handleOverviewReport() {
   };
 }
 
-function handleAnalyticsSummary() {
+function handleAnalyticsSummary(report: AnalyticsReport = "summary") {
   return async (req: Request, res: Response) => {
     try {
       const parsed = analyticsQuerySchema.parse(req.query);
       await connectMongo();
-      const data = await getAnalyticsReport("summary", parsed);
+      const data = await getAnalyticsReport(report, parsed);
       return res.json({ ok: true, data });
     } catch (error) {
       return sendError(req, res, error);

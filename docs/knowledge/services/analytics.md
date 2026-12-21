@@ -100,3 +100,7 @@ Admin auth (same family as browse and search). `analyticsReportSchema` is now `z
 - CPL on leads: [`form-lead.md`](./form-lead.md), [`call-lead.md`](./call-lead.md)
 
 `analytics.service.test.ts` covers Booking source attribution and the registry granularity match. `leadCost.service.test.ts` covers lead cost. `v1-admin-database-scope.routes.test.ts` covers rejection of retired database scopes on summary and overview.
+
+## Website outcomes
+
+The website-outcomes report reads the Main Site Form Lead cohort and official Booking/Cancellation references, with unknown attribution, eligible denominators, recorded-money completeness and maturity limits. It reuses analytics JSON/CSV and existing runtime models; the isolated preview uses its asserted test database. See [bounded report contract](../../website-attribution/README.md).
