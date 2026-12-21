@@ -113,7 +113,8 @@
     "quality:test": "node --test ops/quality/quality.test.mjs",
     "finish-work": "node ops/quality/cli.mjs run",
     "quality:smoke": "node ops/quality/smoke.mjs",
-    "ops:booking-job-digits": "node --env-file-if-exists=.env ./node_modules/tsx/dist/cli.mjs ops/booking-job-digits/cli.ts"
+    "ops:booking-job-digits": "node --env-file-if-exists=.env ./node_modules/tsx/dist/cli.mjs ops/booking-job-digits/cli.ts",
+    "ops:booking-source-stamp": "node --env-file-if-exists=.env ./node_modules/tsx/dist/cli.mjs ops/booking-source-stamp/cli.ts"
   },
   "keywords": [],
   "author": "",
