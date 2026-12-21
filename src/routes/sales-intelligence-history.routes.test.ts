@@ -31,7 +31,7 @@ test("history routes: secret guard, flag-off 404, validation, not-found, shapes 
     resolveSubject: async (input) => { calls.push(`resolve:${JSON.stringify(input)}`); return input.phone === "+10000000000" ? null : subject; },
     candidates: async (s, options) => { calls.push(`candidates:${s.contact_number_id}:${JSON.stringify(options)}`); return []; },
     contactNumber: async (id) => { calls.push(`number:${id}`); return { contact_number: { id, e164: "+15551234567" }, attachments: [] }; },
-    readLeadHistory: async (lead) => { calls.push(`lead:${lead.model}:${lead.id}`); return lead.id === leadId ? { lead: { model: lead.model, id: lead.id, name: "Ada" }, attachments: [], changes: [], granot_observations: [], bookings: [], cancellations: [], messages: [] } : null; },
+    readLeadHistory: async (lead) => { calls.push(JSON.stringify(lead)); calls.push(`lead:${lead.model}:${lead.id}`); return lead.id === leadId ? { lead: { model: lead.model, id: lead.id, name: "Ada" }, attachments: [], changes: [], granot_observations: [], bookings: [], cancellations: [], messages: [] } : null; },
   }));
   app.use(createSalesIntelligenceBoundaryRouter());
   const server = app.listen(0, "127.0.0.1");
@@ -67,6 +67,10 @@ test("history routes: secret guard, flag-off 404, validation, not-found, shapes 
     assert.equal(invalid.status, 400);
     assert.equal(invalid.body.code, "INVALID_INPUT");
     assert.ok(invalid.body.issues?.some((issue) => issue.path === "id"));
+    for (const param of ["change_limit=0", "change_limit=501", "change_limit=3.5", "change_limit=1&change_limit=2",
+      "change_cursor=", "change_cursor=x", "changes_only=yes"]) {
+      assert.equal((await get(`/lead?model=CallLead&id=${leadId}&${param}`)).status, 400, param);
+    }
     assert.equal((await get(`/lead?model=Customer&id=${leadId}`)).status, 400);
     assert.equal((await get(`/lead?model=FormLead&id=${leadId}&extra=1`)).status, 400);
     assert.equal((await get(`/contact-number?phone=%2B15551234567&id=${numberId}`)).status, 400);
@@ -89,6 +93,10 @@ test("history routes: secret guard, flag-off 404, validation, not-found, shapes 
     const lead = await get(`/lead?model=FormLead&id=${leadId}`);
     assert.equal(lead.status, 200);
     assert.equal((lead.body.data as { lead: { name: string } }).lead.name, "Ada");
+    for (const [limit, only] of [[1, false], [500, true]] as const) {
+      assert.equal((await get(`/lead?model=CallLead&id=${leadId}&change_limit=${limit}&changes_only=${only}`)).status, 200);
+      assert.ok(calls.includes(JSON.stringify({ model: "CallLead", id: leadId, change_limit: limit, changes_only: only })));
+    }
     const missing = await get(`/lead?model=CallLead&id=${oid()}`);
     assert.equal(missing.status, 404);
     assert.equal(missing.body.code, "NOT_FOUND");
