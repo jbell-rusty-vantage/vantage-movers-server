@@ -22,6 +22,7 @@ This sheet is the Owner's source of truth for sales, deposits and refunds. His o
 |---|---|---|
 | Owner's original (live) | `1cC--EN61jbPDeecZ8P0G6wtf36wnN2coP2OCUjEuaVE` | The Owner's working sheet. Not yet shared with the Sheets service account. |
 | jbell's shared copy | `1cWYxRiYcJWHlavotxCg6_0fPie-Af4gBoiTCtttR6jc` | A copy shared with jbell, used for cross-checking. |
+| jbell's second copy | `1jjqfDB6SYU9PqE_e1Cbj-BVcts6WwtyaAkJ9aiSQeDY` | Readable by the Sheets service account. Used by the December 2026 backfills and the [Booking Compare](../services/booking-compare.md) dry runs, until the original is shared. |
 | Dated snapshot (Dec 20, 2026) | `1Wp7TUUV7…` | "NEWEST COPY Dec 20". Read by the service account for the To Finish and refunds work. |
 
 Read any copy **read-only** (`spreadsheets.readonly`). Never write to it and never change its columns.

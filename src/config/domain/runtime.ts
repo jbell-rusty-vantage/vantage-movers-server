@@ -144,6 +144,16 @@ export function getMasterBookedSheetContainerId(): string {
   );
 }
 
+/**
+ * The Owner's own "Booked Deal Form (Responses)" workbook, read by Booking Compare with a read-only
+ * scope. Optional: unset means "Owner sheet not connected", never a failure. Not a Vantage-written
+ * container, so it is not part of `SHEET_CONTAINER_ENV_VARS`.
+ */
+export function getOwnerBookedDealsSheetId(): string | undefined {
+  const name = isTestMode() ? "TEST_OWNER_BOOKED_DEALS_SHEET_ID" : "OWNER_BOOKED_DEALS_SHEET_ID";
+  return process.env[name]?.trim() || undefined;
+}
+
 export function getSourceLeadSheetContainerId(
   sourceCompany: SourceCompany | string,
 ): string | undefined {

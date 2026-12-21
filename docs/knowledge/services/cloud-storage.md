@@ -57,6 +57,8 @@ generated:
 - Still to migrate: `ops/granot-release-archive-generation.ts` (its reference check is now `archiveObjectReferenced` in `src/`), the Sales Intelligence packs and the operator readers under `ops/` that build their own client.
 - The real-bucket proof has not been run. **The Nov 23 attempt (Owner-approved) was blocked before any write.** Creating the disposable bucket in the test project `just-cosmos-437222-b7` returned 403 *"The billing account for the owning project is disabled"*. No bucket or object was created, and `vantage-sheets-496816` was not touched. See [running the proof](#running-the-real-bucket-proof-owner-or-operator).
 
+**`booking-compare` namespace (2026-12-21).** Prefix `compare/booking/v1/`, **30** recovery days, sealed at birth (`<db>/<YYYY-MM-DD>/<sha256>.json.gz`), no holds. Recomputable results of [Booking Compare](booking-compare.md); only the newest has a locator (`booking_compare_state`). The bucket rule is added by `pnpm compare:booking install`.
+
 **`daily-operations-events` namespace (2026-11-23).** Prefix `history/daily-operations-events/v1/`, 90 recovery days, the same sealed pack shape. Used by validated retirement of closed-day Daily Operations Events ([Daily Operations](daily-operations.md#closed-day-retirement-and-the-dedupe-fence)); its catalog is `daily_operations_event_archive_packs`. The bucket rule is added by `pnpm dailyops:event-retirement install`.
 
 **`ringcentral-webhook-receipts` namespace (2026-11-23).** Prefix `history/ringcentral-webhook-receipts/v1/`, 90 recovery days, the same sealed pack shape as `sales-intelligence-retirement`. Used by validated retirement of RingCentral webhook receipts ([Number Activity capture](number-activity-capture.md#retention-and-what-stays-in-mongodb)); its catalog is `ringcentral_webhook_receipt_archive_packs`. The bucket rule is added by `pnpm ringcentral:receipt-retirement install`.
@@ -155,7 +157,7 @@ Namespaces and their defaults:
 | `granot-history` | `vantage-mongodb-backups-496816` | `history/granot/v1/` | `<prefix><database>/<hh>/<sha256>.bson.gz` | `publisher` → `granotPublisherHold`, `review` → `granotReleaseReview` (evidence in `granotReleaseEvidence`) | `rehold` | 15 s / 30 s |
 | `sales-intelligence-packs` | `vantage-mongodb-backups-496816` | `history/sales-intelligence/v1/` | `<prefix><database>/<run uuid>/<sha256>.bson.gz` or `catalog.json` | none | `refuse_released` | 30 s / 60 s |
 
-Every namespace has a 90-day recovery window (Owner decision 1, 2026-11-23; the retirement namespaces, `sales-intelligence-retirement`, `ringcentral-webhook-receipts` and `domain-records-retirement`, have had 90 days since they shipped). The bucket rule for each prefix must agree, or a release store refuses to open. Bucket soft delete adds seven days after lifecycle deletion.
+Every namespace except `booking-compare` (30 days, recomputable results) has a 90-day recovery window (Owner decision 1, 2026-11-23; the retirement namespaces, `sales-intelligence-retirement`, `ringcentral-webhook-receipts` and `domain-records-retirement`, have had 90 days since they shipped). The bucket rule for each prefix must agree, or a release store refuses to open. Bucket soft delete adds seven days after lifecycle deletion.
 
 Scopes stay least-privilege, as today:
 - reads, stat, list and lifecycle use `devstorage.read_only`;
