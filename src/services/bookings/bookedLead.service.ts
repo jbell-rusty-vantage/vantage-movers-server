@@ -572,13 +572,11 @@ export async function updateBookedLeadInTransaction(
   if (!booking) {
     throw new V1ServiceError("Booked lead not found", 404);
   }
-  if (booking.is_referral_booking) {
-    throw new V1ServiceError("Referral booking edits are not supported yet", 409);
+  const standalone = booking.is_referral_booking === true || booking.is_leadless_booking === true;
+  if (booking.is_referral_booking && input.source !== undefined && input.source.trim().toLowerCase() !== "referral") {
+    throw new V1ServiceError("A Referral booking keeps its Referral source", 409);
   }
-  if (booking.is_leadless_booking) {
-    throw new V1ServiceError("Leadless booking edits are not supported yet", 409);
-  }
-  if (!booking.lead_ref || !booking.lead_model) {
+  if (!standalone && (!booking.lead_ref || !booking.lead_model)) {
     throw new V1ServiceError("Booked lead is missing linked lead metadata", 409);
   }
   const before = booking.toObject() as Record<string, unknown>;
@@ -609,9 +607,9 @@ export async function updateBookedLeadInTransaction(
     );
   }
   const leadModel = booking.lead_model as LeadModelName;
-  const lead = await getLinkedLead(leadModel, booking.lead_ref!.toString(), tx.session);
-  const leadBefore = lead.toObject() as Record<string, unknown>;
-  booking.local = input.local ?? booking.local ?? lead.local;
+  const lead = standalone ? null : await getLinkedLead(leadModel, booking.lead_ref!.toString(), tx.session);
+  const leadBefore = (lead?.toObject() ?? {}) as Record<string, unknown>;
+  booking.local = input.local ?? booking.local ?? lead?.local;
   const after = booking.toObject() as Record<string, unknown>;
   const bookingFields = collectDocumentFieldChanges(
     before,
@@ -633,7 +631,7 @@ export async function updateBookedLeadInTransaction(
     };
   }
   await booking.save({ session: tx.session });
-  await mirrorBookingToLead(
+  if (lead) await mirrorBookingToLead(
     lead,
     leadModel,
     booking._id,
@@ -644,12 +642,12 @@ export async function updateBookedLeadInTransaction(
     tx.session,
   );
   const job: FullSheetSyncJob = {
-    resource: "booking_chain",
+    resource: lead ? "booking_chain" : "booked_lead",
     operation: "booked_lead.update",
     bookingId: booking._id.toString(),
   };
   await persistSheetSyncIntent(job, tx.session);
-  const leadFields = collectDocumentFieldChanges(
+  const leadFields = !lead ? [] : collectDocumentFieldChanges(
     leadBefore,
     lead.toObject() as Record<string, unknown>,
     leadModel === "FormLead" ? FORM_LEAD_CHANGE_PATHS : CALL_LEAD_CHANGE_PATHS,
@@ -689,11 +687,10 @@ export async function updateBookedLead(id: string, input: UpdateBookedLeadInput)
   if (!booking) {
     throw new V1ServiceError("Booked lead not found", 404);
   }
-  if (booking.is_referral_booking) {
-    throw new V1ServiceError("Referral booking edits are not supported yet", 409);
-  }
-  if (booking.is_leadless_booking) {
-    throw new V1ServiceError("Leadless booking edits are not supported yet", 409);
+  // This compatibility path always mirrors to a lead; no-lead and Referral edits go through
+  // `updateBookedLeadInTransaction` (the PATCH route).
+  if (booking.is_referral_booking || booking.is_leadless_booking) {
+    throw new V1ServiceError("Edit no-lead and Referral bookings through the booking update command", 409);
   }
   if (!booking.lead_ref || !booking.lead_model) {
     throw new V1ServiceError("Booked lead is missing linked lead metadata", 409);
