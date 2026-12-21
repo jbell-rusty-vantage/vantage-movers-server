@@ -3,8 +3,8 @@
  * `buildCompareInputs` turns the records into classifier inputs and the two registry resolvers.
  *
  * Granot facts come from what Vantage already stores: active record links (the source Granot filed the
- * job under), booking cases (Granot marked the job Booked) and open release cases. A resolved case was
- * decided by staff, so only an open one can raise `granot_only` or `granot_status`.
+ * job under), booking cases (their latest evidence says Booked or Release) and open release cases. A
+ * resolved case was decided by staff, so only an open one can raise `granot_only`.
  */
 import { Agent } from "../../models/Agent";
 import { BookedLead } from "../../models/BookedLead";
@@ -19,6 +19,7 @@ import { getLeadSourceGranularityModel } from "../../models/LeadSourceGranularit
 import { getLeadSourceLabelMappingModel } from "../../models/LeadSourceLabelMapping";
 import { floridaCalendarDateInputValue } from "../../utils/easternTime";
 import { bookingJobDigits } from "../bookings/bookingIdentity";
+import { selectBookingIntakeLatestAction, type BookingIntakeLatestActionEvidence } from "../granotLifecycle/bookingIntakeLatestAction";
 import { normalizeSourceLabel } from "../operationsRegistry/sourceLabelNormalize";
 import type { GranotJob, VantageBooking } from "./classify";
 
@@ -42,6 +43,7 @@ export type CompareRecords = {
   links: Array<{ normalized_job_no: string; source_scope?: SourceScope }>;
   bookingCases: Array<{
     normalized_job_no: string; state: string; sequence_number: number; opened_at: Date; source_scope?: SourceScope;
+    evidence?: Array<Omit<BookingIntakeLatestActionEvidence, "observation_id"> & { observation_id: Id }> | null;
     observed_context?: { contact?: { name?: string | null; phone_number?: string | null } | null; granot_username?: string | null } | null;
   }>;
   openReleaseJobs: string[];
@@ -119,7 +121,7 @@ export function buildCompareInputs(records: CompareRecords): CompareInputs {
     const link = granot.get(digits);
     granot.set(digits, {
       job_no: c.normalized_job_no,
-      status: "booked",
+      status: selectBookingIntakeLatestAction((c.evidence ?? []).map((e) => ({ ...e, observation_id: String(e.observation_id) }))) === "release" ? "released" : "booked",
       // Granot's own book date is not stored: the day the open case was raised stands in for it.
       ...(c.state === "open" ? { book_date: floridaCalendarDateInputValue(new Date(c.opened_at)) } : {}),
       source: link?.source ?? labelOf(c.source_scope),
@@ -154,6 +156,7 @@ export async function loadCompareRecords(): Promise<CompareRecords> {
     getGranotRecordLinkModel().find({ state: "active" }).select({ normalized_job_no: 1, source_scope: 1 }).lean().exec(),
     getGranotBookingReconciliationCaseModel().find({}).select({
       normalized_job_no: 1, state: 1, sequence_number: 1, opened_at: 1, source_scope: 1,
+      "evidence.action": 1, "evidence.captured_at": 1, "evidence.observation_id": 1,
       "observed_context.contact.name": 1, "observed_context.contact.phone_number": 1, "observed_context.granot_username": 1,
     }).lean().exec(),
     getGranotReleaseReconciliationCaseModel().find({ state: "open" }).select({ normalized_job_no: 1 }).lean().exec(),

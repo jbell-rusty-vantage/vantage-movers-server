@@ -33,6 +33,13 @@ const records: CompareRecords = {
   bookingCases: [
     { normalized_job_no: "P5000003", state: "open", sequence_number: 2, opened_at: new Date("2026-09-13T02:00:00Z"), source_scope: { source_granularity_id: "g2" }, observed_context: { contact: { name: "Kim Poe", phone_number: "5550100003" }, granot_username: "REP" } },
     { normalized_job_no: "P5000001", state: "resolved", sequence_number: 1, opened_at: new Date("2026-09-10T15:00:00Z") },
+    {
+      normalized_job_no: "P5000004", state: "resolved", sequence_number: 3, opened_at: new Date("2026-09-14T15:00:00Z"),
+      evidence: [
+        { action: "release", captured_at: new Date("2026-09-15T15:00:00Z"), observation_id: { toString: () => "o2" } },
+        { action: "booked", captured_at: new Date("2026-09-14T15:00:00Z"), observation_id: { toString: () => "o1" } },
+      ],
+    },
   ],
   openReleaseJobs: ["P5000002"],
 };
@@ -47,6 +54,7 @@ test("records become classifier inputs: names, dates, registry keys and Granot f
   // Resolved case: no book date, so it can never raise `granot_only`. Open case: the New York day it was raised.
   assert.deepEqual([jobs["5000001"]!.status, jobs["5000001"]!.book_date, jobs["5000001"]!.source], ["booked", undefined, "A Inbounds"]);
   assert.deepEqual([jobs["5000003"]!.book_date, jobs["5000003"]!.source, jobs["5000003"]!.phone], ["2026-09-12", "A Forms", "5550100003"]);
+  assert.equal(jobs["5000004"]!.status, "released", "the case's latest evidence decides, whatever its order");
   // Two links that disagree on the source leave it unknown; an open release case marks the job released.
   assert.deepEqual([jobs["5000002"]!.status, jobs["5000002"]!.source], ["released", undefined]);
   // Our own label beats an alias; an alias two entries share resolves to neither.
