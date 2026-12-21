@@ -189,7 +189,7 @@ export async function browseAdminResource(
     resource,
     query,
     mergeFilters(
-      buildFilter(config, query),
+      buildFilter(config, query, await linkedCustomerQClauses(resource, model, query.q)),
       await leadSourceGranularityFilter(resource, query),
     ),
   );
@@ -424,10 +424,10 @@ function mergeFilters(
   return { $and: [base, extra] };
 }
 
-function buildFilter(config: ResourceConfig, query: AdminBrowseQuery): AdminFilter {
+function buildFilter(config: ResourceConfig, query: AdminBrowseQuery, extraQClauses: AdminFilter[] = []): AdminFilter {
   const clauses: AdminFilter[] = [];
   addDateClause(clauses, config, query);
-  addQClause(clauses, config.qFields, query.q);
+  addQClause(clauses, config.qFields, query.q, extraQClauses);
   const granularitySelected =
     typeof query.source_granularity_key === "string" && Boolean(query.source_granularity_key.trim());
   for (const [param, fields] of Object.entries(config.stringFilters)) {
@@ -475,12 +475,32 @@ function addDateClause(
   clauses.push({ [field]: range });
 }
 
-function addQClause(clauses: AdminFilter[], fields: string[], q?: string) {
+function addQClause(clauses: AdminFilter[], fields: string[], q?: string, extra: AdminFilter[] = []) {
   if (!q) return;
   const objectIdClause = mongoose.isValidObjectId(q)
     ? [{ _id: toObjectId(q) }]
     : [];
-  clauses.push({ $or: [...objectIdClause, ...containsClauses(fields, q)] });
+  clauses.push({ $or: [...objectIdClause, ...containsClauses(fields, q), ...extra] });
+}
+
+const LINKED_CUSTOMER_SEARCH_LIMIT = 500;
+
+/**
+ * A Booking filed against a Lead keeps the name on its linked Customer, not in
+ * customer_name, so a name, phone or email search must also match that Customer.
+ */
+async function linkedCustomerQClauses(
+  resource: AdminResource,
+  model: { db: mongoose.Connection },
+  q?: string,
+): Promise<AdminFilter[]> {
+  const text = q?.trim();
+  if (resource !== "booked-leads" || !text || mongoose.isValidObjectId(text)) return [];
+  const Customer = model.db.models.Customer;
+  if (!Customer) return [];
+  const ids = await Customer.find({ $or: containsClauses(["full_name", "normalized_name", "phone_number", "email"], text) })
+    .select({ _id: 1 }).limit(LINKED_CUSTOMER_SEARCH_LIMIT).lean().exec();
+  return ids.length ? [{ customer: { $in: ids.map((row) => row._id) } }] : [];
 }
 
 async function leadSourceGranularityFilter(
