@@ -424,6 +424,9 @@ async function seedReferralReviewCase(options: {
   sourceEnabled?: boolean;
   jobMismatch?: boolean;
   preActivation?: boolean;
+  /** false = the opening decision pins no Referral policy (cases opened before the reviewed Referral source). */
+  pinsPolicy?: boolean;
+  mode?: "review_existing_booking" | "create_referral_booking" | "create_missing_booking";
 }) {
   const caseId = id();
   const bookingId = id();
@@ -446,7 +449,7 @@ async function seedReferralReviewCase(options: {
     job,
     jobRaw,
     sourceId,
-    includeSourcePolicy: true,
+    includeSourcePolicy: options.pinsPolicy ?? true,
     identityJob: options.jobMismatch ? `${job}X` : job,
   });
   const booked = await insertEvidenceRow({
@@ -546,7 +549,7 @@ async function seedReferralReviewCase(options: {
     job_no_snapshot: jobRaw,
     action_kind: "booked",
     sequence_number: 1,
-    mode: "review_existing_booking",
+    mode: options.mode ?? "review_existing_booking",
     state: "open",
     case_revision: 1,
     evidence_revision: evidence.length,
@@ -705,16 +708,30 @@ test("[AC-RRF-03] Release-first review latest Release Cancel creates Cancellatio
   assert.equal(String(booking?.cancelled), result.cancellation_ref?.id);
 });
 
-test("[AC-RRF-05] Release-first Referral review dead Registry is GRANOT_POLICY_BLOCKED", async (t) => {
+test("[AC-RRF-05] No action closes a sourceless case whatever its Referral policy; writes stay POLICY_BLOCKED", async (t) => {
   if (!(await replicaReady(t))) return;
-  const fixture = await seedReferralReviewCase({ latestAction: "booked", sourceEnabled: false });
-  await assert.rejects(
-    noAction(rrfNoActionCommand(fixture.caseId, "dead-policy"), { flags: rrfFlags }),
-    (error: unknown) =>
-      error instanceof GranotLifecycleError &&
-      error.code === GRANOT_LIFECYCLE_ERROR_CODES.POLICY_BLOCKED &&
-      error.statusCode === 422,
-  );
-  assert.equal((await getGranotBookingReconciliationCaseModel().findById(fixture.caseId).lean().exec())?.state, "open");
-  assert.equal(await BookedLead.countDocuments({ normalized_job_no: fixture.job }), 1);
+  const rows = [
+    { name: "disabled Referral source", seed: { sourceEnabled: false }, writeBlocked: true },
+    { name: "pre-policy Referral case (no pinned policy)", seed: { pinsPolicy: false, mode: "create_referral_booking" as const } },
+    { name: "sourceless create-missing case (Auto)", seed: { mode: "create_missing_booking" as const } },
+  ];
+  for (const row of rows) {
+    const fixture = await seedReferralReviewCase({ latestAction: "booked", ...row.seed });
+    if (row.writeBlocked) {
+      await assert.rejects(
+        updateExistingBooking(rrfUpdateCommand(fixture, `blocked-${row.name.length}`), { flags: rrfFlags }),
+        (error: unknown) =>
+          error instanceof GranotLifecycleError &&
+          error.code === GRANOT_LIFECYCLE_ERROR_CODES.POLICY_BLOCKED &&
+          error.statusCode === 422,
+        row.name,
+      );
+    }
+    const result = await noAction(rrfNoActionCommand(fixture.caseId, `close-${row.name.length}`), { flags: rrfFlags });
+    assert.equal(result.outcome, "no_action", row.name);
+    assert.equal((await getGranotBookingReconciliationCaseModel().findById(fixture.caseId).lean().exec())?.state, "resolved", row.name);
+    const booking = await BookedLead.findById(fixture.bookingId).lean().exec();
+    assert.equal(booking?.domain_revision, 0, row.name);
+    assert.equal(booking?.cancelled, undefined, row.name);
+  }
 });

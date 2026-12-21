@@ -366,12 +366,9 @@ async function applyNoAction(input: {
   test_fail_after_case?: boolean;
 }) {
   const caseRow = await loadOpenCase(input.input, input.session, ["create_missing_booking", "review_existing_booking", "create_referral_booking"]);
-  assertCommandAllowed(caseRow, input.flags, input.input.request_id);
-  if (caseRow.source_scope) {
-    await assertActiveSourceScope(caseRow, input.session, input.input.request_id);
-  } else {
-    await assertActiveReferralPolicy(caseRow, input.session, input.input.request_id);
-  }
+  // Closing a case writes no Booking, so it never needs a live source policy: cases pinned to an old or missing
+  // Referral policy (opened before the reviewed Referral source existed) and sourceless cases must still close.
+  assertCommandAllowed(caseRow, input.flags, input.input.request_id, "no_action");
   const result = await getGranotBookingReconciliationCaseModel().updateOne(
     { _id: caseRow._id, state: "open", case_revision: input.input.expected_case_revision },
     {
@@ -547,13 +544,19 @@ async function loadOpenCase(
   return row;
 }
 
-function assertCommandAllowed(row: GranotBookingReconciliationCaseDocument, flags: GranotLifecycleFlags, requestId?: string) {
+function assertCommandAllowed(
+  row: GranotBookingReconciliationCaseDocument,
+  flags: GranotLifecycleFlags,
+  requestId?: string,
+  command: "write" | "no_action" = "write",
+) {
   if (!flags.booking_commands_enabled) {
     throw lifecycle("Granot Booking commands are disabled", "POLICY_BLOCKED", 422, requestId);
   }
   if (!row.source_scope && !flags.referral_booking_enabled) {
     throw lifecycle("Granot Referral Booking commands are disabled", "POLICY_BLOCKED", 422, requestId);
   }
+  if (command === "no_action") return;
   if (!row.source_scope && row.mode !== "create_referral_booking" && row.mode !== "review_existing_booking") {
     throw lifecycle("Booking case source policy does not permit this command", "POLICY_BLOCKED", 422, requestId);
   }
