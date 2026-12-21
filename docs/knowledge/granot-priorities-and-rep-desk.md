@@ -132,7 +132,7 @@ Customer names, phones, emails, and street addresses from that proof are not sto
 
 Two pages, in order. Env names and which field they fill are in [environment.md](environment.md) and [granot-http-collector.md](services/granot-http-collector.md). `GRANOT_*` wins when it is set. The older names are used only when the matching `GRANOT_*` value is empty.
 
-1. **Network Login.** `GET /wc.dll?mp~NetLogonWc~VANTAGE`. `/vantage/admin.htm` is the unsigned frame that loads this page. Post `LOGON_USER` and `PASSWORD`. Do not post `SAVEPASS`.
+1. **Network Login.** `GET /wc.dll?mp~NetLogonWc~VANTAGE`. `/vantage/admin.htm` is the unsigned frame that loads this page. Post `LOGON_USER`, `PASSWORD` and `LOGON=Login`. Do not post `SAVEPASS`.
 2. **User Login.** Shown only after the network POST. Post `USERNAME`, `PASSWORD`, and `LOGON=Login`.
 
 The user POST opens the main menu, `mv~mainmenuwc~{session}~LOGIN`. Later paths need that session id and the cookie jar. A copied `wc.dll` URL without the cookies returns Granot’s cookie security alert.
