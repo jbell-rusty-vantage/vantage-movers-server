@@ -1,3 +1,4 @@
+import { changePosition } from "../services/salesIntelligence/history/changePage";
 import { Router, type Request, type Response } from "express";
 import { z, ZodError } from "zod";
 import { connectMongo } from "../db";
@@ -40,7 +41,13 @@ export const historyQuerySchemas = {
     reference: z.union([z.string().trim().min(1).max(200), z.array(z.string().trim().min(1).max(200)).max(10)]).optional() }).strict()
     .refine(one(["phone", "contact_number_id"]), "Provide exactly one of phone or contact_number_id"),
   empty: z.object({}).strict(),
-  lead: z.object({ model: leadModel, id: csiIdSchema }).strict(),
+  lead: z.object({
+    model: leadModel, id: csiIdSchema,
+    change_limit: z.string().regex(/^[1-9]\d{0,2}$/).transform(Number).pipe(z.number().max(500)).optional(),
+    change_cursor: z.string().max(160).optional(),
+    changes_only: z.enum(["true", "false"]).transform(v => v === "true").optional(),
+  }).strict().refine(q => q.change_cursor === undefined || changePosition(q, q.change_cursor) !== null,
+    { path: ["change_cursor"], message: "Invalid history cursor" }),
 };
 
 const ISSUE_PATH = /^[A-Za-z0-9_.:[\]]{1,160}$/;
@@ -111,6 +118,6 @@ export function createSalesIntelligenceHistoryRouter(deps: SalesIntelligenceHist
     return { subject, candidates: await (deps.candidates ?? findLeadCandidates)(subject, { stated_name: q.stated_name ?? null, reference_mentions: mentions }) };
   }));
   router.get(`${CSI_HISTORY_PREFIX}/lead`, handle((req) => historyQuerySchemas.lead.parse(req.query), (q) =>
-    (deps.readLeadHistory ?? readLeadHistory)({ model: q.model, id: q.id })));
+    (deps.readLeadHistory ?? readLeadHistory)(q)));
   return router;
 }
