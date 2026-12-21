@@ -285,6 +285,7 @@ async function applyReferralBooking(input: {
     deposit_amount: cents(input.input.official_booking_details.deposit_amount) / 100,
     merchant: catalogs.merchant_name,
     source: "referral",
+    source_granularity: { label: "Referral", basis: "referral", resolved_at: input.now },
     is_referral_booking: true,
     is_leadless_booking: false,
     over_2000: input.input.official_booking_details.deposit_amount > 2000,

@@ -1,6 +1,8 @@
 import {
+  CRM_SOURCE_LABELS,
   getCallLeadSourceCompanyLabel,
   getFormLeadSourceCompanyLabel,
+  getSourceCompanyLabel,
   resolveSourceCompany,
   type LocalType,
 } from "../../../config/domain";
@@ -36,22 +38,32 @@ export function bookedLeadToRow(booking: BookedLeadSheetSource): string[] {
   ];
 }
 
-function bookedLeadSourceCell(booking: BookedLeadSheetSource): string {
+const REFERRAL_LABEL = "Referral";
+
+/**
+ * Master Booked's Source cell: always a granularity label ("10best Inbounds") or "Referral",
+ * never a company slug such as `tbm_leads` (Owner decision 2026-12-20).
+ */
+export function bookedLeadSourceCell(booking: BookedLeadSheetSource): string {
+  const resolved = booking.source_granularity?.label?.trim();
+  if (resolved) return resolved;
+  if (booking.is_referral_booking || booking.source.trim().toLowerCase() === "referral") {
+    return REFERRAL_LABEL;
+  }
+  const entered = booking.employee_source_snapshot?.crm_source_label_snapshot?.trim();
+  if (entered) return entered;
+  if ((CRM_SOURCE_LABELS as readonly string[]).includes(booking.source)) return booking.source;
+
   const sourceCompany = resolveSourceCompany(booking.source);
-  if (!sourceCompany) {
-    return booking.source;
-  }
-
+  if (!sourceCompany) return booking.source;
   if (booking.lead_model === "FormLead") {
-    return getFormLeadSourceCompanyLabel(
-      sourceCompany,
-      booking.local as LocalType | undefined,
-    );
+    return getFormLeadSourceCompanyLabel(sourceCompany, booking.local as LocalType | undefined);
   }
-
-  if (booking.lead_model === "CallLead") {
-    return getCallLeadSourceCompanyLabel(sourceCompany);
-  }
-
-  return booking.source;
+  if (booking.lead_model === "CallLead") return getCallLeadSourceCompanyLabel(sourceCompany);
+  // No lead and no resolved granularity: a company with one label prints it; otherwise the
+  // company's own name (the source-granularity stamp script reports these so none remain).
+  const formLabel = getFormLeadSourceCompanyLabel(sourceCompany);
+  return formLabel === getCallLeadSourceCompanyLabel(sourceCompany)
+    ? formLabel
+    : getSourceCompanyLabel(sourceCompany);
 }
