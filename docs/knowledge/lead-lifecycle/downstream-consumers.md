@@ -377,6 +377,7 @@ The timeline does not read the Sheets disposition, `form_fill`, `bad_lead` or th
 | `/api/cron/sales-intelligence-job-recovery` and the `sales-intelligence-events` queue | every minute | Only through the `outreach_contact_change` stage (Rule D7). `lead_link` writes Contact Numbers. |
 | `/api/cron/daily-operations-close` | hourly at :05 | No. |
 | `/api/cron/capacity-snapshot` | 08:45 UTC daily | No. |
+| `/api/cron/booking-compare` | 11:15 UTC daily | No. Reads bookings and cancellations; writes only its own state document and a GCS result. |
 | `ops/sales-outreach/call-lead-form-siblings.ts` (`pnpm granot:call-lead-form-siblings --apply`) | operator | **Yes**: runs `mirrorFormLeadToCallSibling` per Form ([granot-effects.md](granot-effects.md)). |
 | `ops/sales-outreach/call-leads-without-job.ts` | operator | No. Nominates Desk jobs. |
 | `ops/sales-outreach/seed-synthetic-pilot.ts`, `ops/insights/seed-synthetic.ts` | test databases only | Insert synthetic Leads; refuse production. |
