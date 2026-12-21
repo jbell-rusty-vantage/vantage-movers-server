@@ -104,6 +104,30 @@ const BookedLeadSchema = new Schema(
       crm_source_label_snapshot: { type: String, trim: true },
       channel: { type: String, enum: ["form", "call"] },
     },
+    /**
+     * The one spelling of this booking's source (Owner decision 2026-12-20): the granularity's
+     * `crm_label` ("10best Inbounds"), or "Referral". Granot picks the granularity when it knows
+     * the job (`basis: "granot"`); Master Booked's Source cell prints `label`. One subdocument,
+     * overwritten in place. `source` keeps the company slug for the readers that need it.
+     */
+    source_granularity: {
+      type: new Schema(
+        {
+          granularity_id: { type: Schema.Types.ObjectId, ref: "LeadSourceGranularity" },
+          granularity_key: { type: String, trim: true, lowercase: true },
+          label: { type: String, required: true, trim: true },
+          lead_source_company: { type: Schema.Types.ObjectId, ref: "LeadSourceCompany" },
+          basis: {
+            type: String,
+            required: true,
+            enum: ["owner_override", "granot", "granot_snapshot", "booking_input", "lead_origin", "referral", "company_channel"],
+          },
+          resolved_at: { type: Date, required: true },
+        },
+        { _id: false },
+      ),
+      required: false,
+    },
     auto_match: {
       rule: {
         type: String,
