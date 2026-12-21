@@ -1,8 +1,8 @@
 import type { ClientSession } from "mongoose";
-import { BOOKED_LEAD_NORMALIZED_JOB_INDEX, BookedLead } from "../../models/BookedLead";
+import { BOOKED_LEAD_JOB_DIGITS_INDEX, BOOKED_LEAD_NORMALIZED_JOB_INDEX, BookedLead } from "../../models/BookedLead";
 import { AppError } from "../errors/AppError";
 import { ERROR_CODES } from "../errors/errorCodes";
-import { normalizeJobNo } from "./bookingIdentity";
+import { bookingJobDigits, normalizeJobNo } from "./bookingIdentity";
 
 /**
  * Commit-time rechecks for a *new* booking from a lead (`POST /api/v1/booked-leads/from-source` with
@@ -92,7 +92,8 @@ export async function assertLeadBookableForNewBooking(input: {
 
   const normalized = normalizeJobNo(input.jobNo ?? null);
   if (normalized) {
-    const holder = await BookedLead.findOne({ normalized_job_no: normalized })
+    const digits = bookingJobDigits(input.jobNo ?? null);
+    const holder = await BookedLead.findOne(digits ? { $or: [{ normalized_job_no: normalized }, { job_digits: digits }] } : { normalized_job_no: normalized })
       .session(session ?? null)
       .select("_id")
       .lean()
@@ -102,7 +103,7 @@ export async function assertLeadBookableForNewBooking(input: {
 }
 
 /**
- * A booking write that hit BookedLead's unique `normalized_job_no` index (any create path). Other collections'
+ * A booking write that hit BookedLead's unique `normalized_job_no` or `job_digits` index (any create path). Other collections'
  * compound indexes that include `normalized_job_no` (Granot links and cases) do not match.
  */
 export function isBookingJobNumberDuplicateKey(error: unknown): boolean {
@@ -111,10 +112,11 @@ export function isBookingJobNumberDuplicateKey(error: unknown): boolean {
   if (record.code !== 11000) return false;
   if (record.keyPattern && typeof record.keyPattern === "object") {
     const keys = Object.keys(record.keyPattern as Record<string, unknown>);
-    if (keys.length !== 1 || keys[0] !== "normalized_job_no") return false;
+    if (keys.length !== 1 || (keys[0] !== "normalized_job_no" && keys[0] !== "job_digits")) return false;
   }
   const message = typeof record.message === "string" ? record.message : "";
   // The collection (from the model, `booked_leads`) is checked too: CallLead has an index with the same default name.
   const collection = BookedLead.collection.collectionName;
-  return BOOKED_LEAD_NORMALIZED_JOB_INDEX.accepted_names.some((name) => message.includes(`.${collection} index: ${name} `));
+  return [...BOOKED_LEAD_NORMALIZED_JOB_INDEX.accepted_names, BOOKED_LEAD_JOB_DIGITS_INDEX.name]
+    .some((name) => message.includes(`.${collection} index: ${name} `));
 }
