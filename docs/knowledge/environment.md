@@ -70,6 +70,7 @@ Admin has its own variables. Three names must match across the two processes: `V
 | `EXTENSION_ACCESS_TOKEN_TTL_SECONDS` | `900` | no | no | Access-token lifetime. |
 | `EXTENSION_REFRESH_TOKEN_TTL_DAYS` | `90` | no | no | Refresh-token lifetime. |
 | `CRM_API_ID` | none | to submit Form Leads | yes | `crm/crmConfig.ts`: Granot lead-gateway credential. |
+| `CRM_FORM_LEAD_POSTING_ENABLED` | on when unset | no | no | `crm/crmConfig.ts`: only unset or `true` allows CRM posting. Set `false` on the isolated website preview API; requests cannot override it. `TEST_MODE` alone does not disable CRM. |
 | `CRM_MOVER_REF` | none | to submit Form Leads | yes | Granot mover-ref credential. |
 | `GRANOT_WEBHOOK_SECRET` | none | webhooks reject if unset | yes | `granotWebhook.ts`: shared secret for inbound Granot webhooks. |
 | `GRANOT_NETWORK_USERNAME` / `GRANOT_NETWORK_PASSWORD` | none | to pass Granot's network login | yes | First web login. Legacy aliases `MAIN_LOGIN_USERNAME` / `MAIN_LOGIN_PASSWORD`. |
@@ -222,7 +223,7 @@ Twilio (`leadMessaging.ts`). The account SID, primary auth token, from number an
 | `CRON_SECRET` | none | yes | Bearer secret for every `/api/cron/*` route. Required. |
 | `VERCEL`, `VERCEL_ENV`, `VERCEL_REGION` | injected | no | Runtime detection; queue publish needs `VERCEL=1` with a region, production topics need `VERCEL_ENV=production`. |
 | `VERCEL_DEPLOYMENT_ID`, `VERCEL_GIT_COMMIT_SHA` | injected | no | `deploymentStamp.ts`: deployed commit record (Vercel production only). |
-| `DEPLOYMENT_COMMIT_SHA` | none | no | Same stamp for CLI deploys (`vercel deploy --prod -e DEPLOYMENT_COMMIT_SHA=...`). |
+| `DEPLOYMENT_COMMIT_SHA` | none | no | Source stamp for CLI builds; the isolated website-preview workflow also sets it for its read-only outcome-report identity. It does not select a deployment target. |
 | `GRANOT_LIFECYCLE_QUEUE_TOPIC` | `granot-lifecycle-events` in Vercel production, else `-dev` | no | Lifecycle queue topic. |
 
 Granot lifecycle flags (`granotLifecycle.ts`), each `true` or `false` if set: `GRANOT_LIFECYCLE_PROCESSING_ENABLED` (default `true`), `GRANOT_LIFECYCLE_SHADOW_MODE` (`true`), and the eight effect flags `GRANOT_LIFECYCLE_{LEAD_WRITES,LEAD_CREATION,BOOKING_CASES,BOOKING_COMMANDS,RELEASE_CASES,RELEASE_COMMANDS,REFERRAL_BOOKING,EMAIL}_ENABLED` (default `false`). Granot Health state (`granot_lifecycle_health_state`) has no environment settings; its windows and thresholds are code constants.

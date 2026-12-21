@@ -78,6 +78,7 @@ Canonical bodies live under `docs/knowledge/`.
 | [insights.md](knowledge/services/insights.md) | **Start here for Insights › Analytics.** Period vs comparison, rankings with rank change, Reviews, the Desk's lead cost per rep, the live daily lead spend and Today’s Finance tab. Pricing uses the live lead-cost schedule. |
 | [catalog.md](knowledge/services/catalog.md) | Agents/merchants read facade; mutations go through Operations Registry. |
 | [testimonial.md](knowledge/services/testimonial.md) | Read-only public and admin testimonials; ingest stays in helpers and ops scripts. |
+| [site-preview-cms.md](knowledge/services/site-preview-cms.md) | Isolated Main Site preview copy/image catalog, Owner revision commands and testimonial selection. |
 | [granot-http-collector.md](knowledge/services/granot-http-collector.md) | Scheduled Estimates and Priority Pool collection, retries and freshness. |
 | [job-number-timeline.md](knowledge/services/job-number-timeline.md) | Owner-only typed Job Number chain; production module `src/services/jobNumberTimeline/`, not Granot lifecycle projections. |
 | [lead-messaging.md](knowledge/services/lead-messaging.md) | Persist and dispatch outbound confirmation SMS for public Form Leads and Granot create-if-missing Leads. |

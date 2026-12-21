@@ -1,4 +1,5 @@
 import { externalSheetReviewField } from "./externalSheetReviewSchema";
+import { websiteAttributionField, applyWebsiteAttributionGuards } from "./websiteAttributionSchema";
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 import { granotJobFormLinkField } from "./granotJobFormLinkSchema";
 import {
@@ -36,6 +37,7 @@ const FormLeadSchema = new Schema(
     // source_company_1, lead_source_company_1 and source_granularity_id_1 are prefixes of declared
     // compound indexes (retired 2026-11-20), so these fields declare no single-field index.
     source_company: { ...sourceCompanyField, index: false },
+    website_attribution: websiteAttributionField,
     lead_source_company: {
       type: Schema.Types.ObjectId,
       ref: "LeadSourceCompany",
@@ -208,6 +210,7 @@ for (const index of FORM_LEAD_S08_INDEXES) {
 }
 
 applyLeadProvenanceGuards(FormLeadSchema);
+applyWebsiteAttributionGuards(FormLeadSchema);
 applyAggregateRevisionGuards(FormLeadSchema);
 
 FormLeadSchema.pre("validate", function normalizeEmployeeBookingFields() {

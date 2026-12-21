@@ -16,7 +16,7 @@ const optionalObjectIdString = optionalTrimmedString.refine(
   "Invalid Mongo ObjectId",
 );
 
-export const analyticsReportSchema = z.enum(["summary"]);
+export const analyticsReportSchema = z.enum(["summary", "website-outcomes"]);
 
 export const analyticsQuerySchema = z
   .object({
