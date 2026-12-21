@@ -21,6 +21,7 @@ import { connectMongo } from "../../src/db";
 import { getMongoDatabaseName } from "../../src/config/domain";
 import { Agent } from "../../src/models/Agent";
 import { BookedLead } from "../../src/models/BookedLead";
+import { Customer } from "../../src/models/Customer";
 import { getCallLeadModel } from "../../src/models/CallLead";
 import { getFormLeadModel } from "../../src/models/FormLead";
 import { getGranotBookingReconciliationCaseModel } from "../../src/models/GranotBookingReconciliationCase";
@@ -58,15 +59,27 @@ const catalog = (rows: Array<Record<string, any>>): CatalogEntry[] => rows.map((
 
 async function loadSnapshot(workbook: OwnerWorkbook): Promise<PlanSnapshot> {
   await connectMongo();
-  const booked = await BookedLead.find({}).select({ job_digits: 1, job_no: 1, job_aliases: 1, customer_name: 1, book_date: 1 }).lean().exec();
+  const booked = await BookedLead.find({}).select({
+    job_digits: 1, job_no: 1, job_aliases: 1, customer_name: 1, customer: 1, lead_ref: 1, lead_model: 1, book_date: 1,
+  }).lean().exec() as Array<Record<string, any>>;
+  // A lead-backed booking usually has no `customer_name` of its own: its name is on the Customer and the lead.
+  const ids = (pick: (b: Record<string, any>) => unknown) => booked.map(pick).filter(Boolean).map((v) => String(v));
+  const [customers, formNames, callNames] = await Promise.all([
+    Customer.find({ _id: { $in: ids((b) => b.customer) } }).select({ full_name: 1 }).lean().exec(),
+    getFormLeadModel().find({ _id: { $in: ids((b) => b.lead_model === "FormLead" && b.lead_ref) } }).select({ name: 1 }).lean().exec(),
+    getCallLeadModel().find({ _id: { $in: ids((b) => b.lead_model === "CallLead" && b.lead_ref) } }).select({ name: 1 }).lean().exec(),
+  ]);
+  const nameOf = new Map<string, string>([
+    ...customers.map((c: Record<string, any>) => [String(c._id), String(c.full_name ?? "")] as [string, string]),
+    ...[...formNames, ...callNames].map((l: Record<string, any>) => [String(l._id), String(l.name ?? "")] as [string, string]),
+  ]);
   const bookedDigits = new Set<string>();
   const bookedByCustomer: PlanSnapshot["bookedByCustomer"] = new Map();
-  for (const b of booked as Array<Record<string, any>>) {
+  for (const b of booked) {
     for (const v of [b.job_digits, bookingJobDigits(b.job_no), ...(b.job_aliases ?? []).map((a: string) => bookingJobDigits(a))]) if (v) bookedDigits.add(String(v));
-    const key = customerKey(b.customer_name);
-    if (key) (bookedByCustomer.get(key) ?? bookedByCustomer.set(key, []).get(key)!).push({
-      job_no: String(b.job_no ?? ""), book_date: b.book_date ? new Date(b.book_date).toISOString().slice(0, 10) : "",
-    });
+    const entry = { job_no: String(b.job_no ?? ""), book_date: b.book_date ? new Date(b.book_date).toISOString().slice(0, 10) : "" };
+    const names = [b.customer_name, nameOf.get(String(b.customer)), nameOf.get(String(b.lead_ref))];
+    for (const key of new Set(names.map(customerKey).filter(Boolean))) (bookedByCustomer.get(key) ?? bookedByCustomer.set(key, []).get(key)!).push(entry);
   }
   const [agents, merchants, granularities, companies] = await Promise.all([
     Agent.find({}).lean().exec(), Merchant.find({}).lean().exec(),
