@@ -30,6 +30,7 @@ const PATTERNS = [
   "api/queues/**/*.test.ts",
   "ops/lib/*.test.ts",
   "ops/owner-refunds-backfill/*.test.ts",
+  "ops/booking-job-digits/*.test.ts",
   "ops/vantage/*.test.ts",
   "ops/local-runtime.test.ts",
 ];
