@@ -48,6 +48,15 @@ test("a Compare result becomes one conflict per job and kind, with the prefilled
     ["an Owner-only sale is filed with its first payment", derive([own("5000013")], []), {
       "5000013:owner_only": 'money 500 file_booking {"job_no":"5000013","customer":"Pat Doe","book_date":"2026-09-10","deposit_amount":500,"agents":["Ann"],"source":"A Inbounds"}',
     }],
+    ["filing takes a split sale whole, several payments' first, and mixed rows' none; the job number is cleaned", derive([
+      own("p 5000017 p 5000017", { deposit: 250 }), own("5000017", { row: 11, agent: "Bob", deposit: 250 }),
+      own("5000018", { customer: "Al One" }), own("5000018", { row: 11, customer: "Al One", book_date: "2026-09-15", deposit: 300 }),
+      own("5000019", { customer: "Bo Two" }), own("5000019", { row: 11, customer: "Bo Two", deposit: 300 }), own("5000019", { row: 12, customer: "Bo Two", agent: "Bob" }),
+    ], []).map((c) => ({ ...c, suggested_fix: { ...c.suggested_fix!, payload: { job: c.suggested_fix!.payload.job_no, deposit: c.suggested_fix!.payload.deposit_amount } } })), {
+      "5000017:owner_only": 'money 500 file_booking {"job":"P5000017","deposit":500}',
+      "5000018:owner_only": 'money 800 file_booking {"job":"5000018","deposit":500}',
+      "5000019:owner_only": 'money 1300 file_booking {"job":"5000019","deposit":null}',
+    }],
     ["an Owner-only job on Auto Deals is never filed as a booking", derive([own("5000014")], [], { auto: ["5000014"] }), { "5000014:owner_only": "money 500 -" }],
   ] as Array<[string, ConflictFacts[], Record<string, string>]>) assert.deepEqual(brief(found), expected, name);
 
