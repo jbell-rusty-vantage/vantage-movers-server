@@ -167,11 +167,20 @@ export const updateBookedLeadSchema = z
     submission_id: bookedLeadFields.submission_id,
     agent_allocation_mode: z.enum(["patch", "replace"]).optional(),
     agent_allocations: z.array(agentAllocationInputSchema).min(1).optional(),
+    /** Owner only: this one change may credit an agent who has left. Nobody is reactivated. */
+    allow_former_agents: z.literal(true).optional(),
+    /** Owner only: one of our source labels (`crm_label`), stored as `source_granularity` with basis `owner_override`. */
+    source_granularity_label: nonEmptyString.optional(),
   })
   .partial()
   .strict()
   .refine(binderTotalMatches, "total_binder_amount must equal the sum of agent binder amounts")
+  .refine((value) => !value.allow_former_agents || value.agent_allocations !== undefined, "allow_former_agents needs agent_allocations")
+  .refine((value) => value.source === undefined || value.source_granularity_label === undefined, "Send source or source_granularity_label, not both")
   .refine(requireAtLeastOne, "At least one booked lead field must be provided");
+
+/** Fields of the booking update that only the Owner may send. */
+export const OWNER_ONLY_BOOKING_UPDATE_FIELDS = ["allow_former_agents", "source_granularity_label"] as const;
 
 export type CreateBookedLeadInput = z.infer<typeof createBookedLeadSchema>;
 export type CreateBookedLeadFromSourceInput = z.infer<typeof createBookedLeadFromSourceSchema>;

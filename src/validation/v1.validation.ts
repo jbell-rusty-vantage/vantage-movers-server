@@ -54,6 +54,7 @@ export {
   createBookedLeadFromSourceSchema,
   createReferralBookingSchema,
   createLeadlessBookingSchema,
+  OWNER_ONLY_BOOKING_UPDATE_FIELDS,
   updateBookedLeadSchema,
   type CreateBookedLeadInput,
   type CreateBookedLeadFromSourceInput,

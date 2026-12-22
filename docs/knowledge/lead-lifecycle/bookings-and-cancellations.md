@@ -159,6 +159,11 @@ Every route below runs `existingWriteContextFromRequest` (`domainCommands/existi
 
 **Source:** `existingWrites.ts` L558–L597 → `bookedLead.service.ts:updateBookedLeadInTransaction` L555–L674. 409 for referral, leadless, or Lead-less Bookings. No cancelled check. Lead re-mirrored with `preserveExistingCpl: false` (CPL recomputed on every edit). EntityChange BookedLead + Lead. Sheet `booking_chain`/`booked_lead.update`. No fact. Production: 2 (2026-10-28).
 
+**Owner-only fields (2026-12-22, for Bookings → Conflicts).** `middleware/requireOwnerBookingFields.ts` refuses them without a signed Owner; the rest of the update stays open to Admins.
+
+- `allow_former_agents: true` (with `agent_allocations`): this one change may credit an inactive agent. Nobody is reactivated, and new bookings still refuse former agents.
+- `source_granularity_label`: one of our source labels (`crm_label`, exactly one match, else 422). Writes `source_granularity` with basis `owner_override` and `source` as that company's slug, so Master Booked and Booking Compare follow it. The Lead keeps its own company. 409 on a Referral booking; not together with `source`. The plain `source` field does not change `source_granularity`.
+
 ### 3.6 `updateBooking` — canonical `domainCommands/bookings.ts:updateBooking` L70–L160
 
 Registered only in `canonicalDomainCommands` (`domainCommands/index.ts` L45–L62), which has no runtime consumer. BookedLead only; it does not mirror `over_*` to the Lead. Sheet `booking_chain`/`booked_lead.update`. The single production `updateBooking` execution (2026-09-28) came from a Granot case command sharing the name.
