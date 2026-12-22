@@ -71,8 +71,8 @@ None of the files linked above remain in the working tree. Read them from git hi
 | Linked path | Removed in | Read with |
 | --- | --- | --- |
 | `scripts/prototypes/granot-lead-lifecycle/specs/*` (FINAL SPEC) | `ce5f856c`, 2026-09-24 (`scripts/` became local-only) | `git show ce5f856c^:<path>` |
-| `docs/granot-lead-lifecycle/*`, `docs/call-lead-contact-provenance/*`, `docs/booking-intake-lead-attachment/*` | `259b8b72`, 2026-09-10 | `git show 259b8b72^:<path>` |
-| `docs/referral-review-release-first/*`, `docs/dashboard-delete-live-claims/*` | `b67f740f`, 2026-10-03 | `git show b67f740f^:<path>` |
+| `docs/granot-lead-lifecycle/*`, `docs/call-lead-contact-provenance/*`, `docs/booking-intake-lead-attachment/*`, `docs/exact-job-booking-attach/*` | `259b8b72`, 2026-09-10 | `git show 259b8b72^:<path>` |
+| `docs/referral-review-release-first/*`, `docs/dashboard-delete-live-claims/*`, `docs/owner-booking-intake-presentation/*` | `b67f740f`, 2026-10-03 | `git show b67f740f^:<path>` |
 
 The pointer Services in this folder remain the current code-facing summaries. Granot collections, indexes and read paths after the November 17–19 optimization releases are in [storage and retention](./storage-retention-operations.md#storage-indexes-and-read-paths).
 

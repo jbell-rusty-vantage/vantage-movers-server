@@ -4,7 +4,7 @@ title: Employee Bookings
 description: Public employee booking submit with auto-match, plus Owner booking-lead reconciliation cases.
 tags: [booking, employee-booking]
 status: draft
-stale_after: 2026-12-08
+stale_after: 2027-02-28
 resource: src/services/employeeBookings/submitEmployeeBooking.service.ts
 applies_to:
   - src/services/employeeBookings/submitEmployeeBooking.service.ts
@@ -29,6 +29,8 @@ generated:
 **Domain terms used:** [Employee Booking Submission](../../../../CONTEXT.md), [Exact Job Booking Attach](../../../../CONTEXT.md), [Booking Lead Reconciliation](../../../../CONTEXT.md), [Booking Lead Reconciliation Case](../../../../CONTEXT.md), [Leadless Booking](../../../../CONTEXT.md), [Booking](../../../../CONTEXT.md), [Form Lead](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [Sheet Sync](../../../../CONTEXT.md)
 
 # Employee Bookings
+
+**Status.** Reps report sales on the Owner's Google Form, not here ([overview](../lead-lifecycle/booking-intake.md)). Admin's public page and handlers need `EMPLOYEE_BOOKING_PUBLIC_ENABLED=true` (default `false`); its production value is not recorded, and production had no `submitEmployeeBooking` command on November 20, 2026. Admin's case workbench is closed, so a pending case needs the Owner API below.
 
 **System of Record:** MongoDB `booked_leads` plus `booking_lead_reconciliation_cases`. This path is **not** the Granot Booking Reconciliation Case ([`booking-reconciliation.md`](../granot-lifecycle/booking-reconciliation.md)).
 
