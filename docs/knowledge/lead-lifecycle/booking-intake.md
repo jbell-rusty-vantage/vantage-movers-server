@@ -74,7 +74,7 @@ A later Granot event on a closed job opens a new case with the next `sequence_nu
 **No action** closes the case and changes nothing else. Since December 21 (#298) it needs no live source policy, so old Referral cases and cases without a source can be closed. It still needs `GRANOT_LIFECYCLE_BOOKING_COMMANDS_ENABLED`, and `GRANOT_LIFECYCLE_REFERRAL_BOOKING_ENABLED` for a case without a source scope.
 
 - Reasons (optional): `already_handled_elsewhere`, `granot_action_not_authoritative`, `wrong_customer_or_job`, `duplicate_granot_action`, `booking_still_valid`, `granot_change_only`, `insufficient_information`, `legacy_data`, `other`.
-- **In Admin, `/intakes` offers No action only on reviews.** For a new-booking or Referral case, open `/ingestion/granot/lifecycle/cases/<case id>`. No menu links to it.
+- **In Admin,** a review has a No action button. A new-booking or Referral case has **Close without a booking** in its ⋯ menu and in the finish sheet; it warns that Vantage has no booking and needs a reason.
 
 **The saved lead.** A case can carry a suggested lead. Confirm with no lead chosen attaches it when the match is high confidence (`candidate_search.attaches_saved_lead`). Choosing No lead sends a customer name, which stops that. Once a case is more than 24 hours old, Change Lead stops looking for new identity matches but still lists the saved one (`saved_case_suggestion`).
 
@@ -120,7 +120,6 @@ Book lead and the employee form don't write `source_granularity`. The cell then 
 - **Edit:** `PATCH /api/v1/booked-leads/:id` works for lead, no-lead and Referral bookings since December 21 (#292). A Referral keeps its source. [Update rules](../services/bookings.md#update-updatebookedlead)
 - **Owner-only fields (#307):** `allow_former_agents` and `source_granularity_label`.
 - **Cancel:** `POST /api/v1/cancelled-leads` works for all three kinds. `CancelledLead.kind` is `refund` or `cancellation`, and unset on older records. Any cancellation marks the whole booking cancelled, so a partial refund has no proper place yet (B9). [Cancellations](../services/cancelled-lead.md)
-- **Admin is behind on Referrals:** it still hides Edit and Record cancellation for them.
 - **Connect a lead later:** only for no-lead bookings from To finish or the backfill. `owner_booking` and `employee_booking` are refused, so a Leadless booking from Book lead can't be connected in Admin.
 
 ## Decisions D1 to D8 (jbell acting as Owner, December 20, 2026)

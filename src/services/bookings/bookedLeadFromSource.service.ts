@@ -27,7 +27,7 @@ import { requireBestRelocationImportSource } from "./bestRelocationImportGuard";
 import { createLeadlessBookingInTransaction } from "./leadlessBooking.service";
 import { finalizeSheetSync } from "../sheetSync";
 import { assertLeadBookableForNewBooking, NewBookingRefusedError } from "./newBookingGuard";
-import { normalizeJobNo } from "./bookingIdentity";
+import { jobNumbersEquivalent, normalizeJobNo } from "./bookingIdentity";
 import { V1ServiceError } from "../v1ServiceError";
 import {
   evaluateOwnerCallLeadMatch,
@@ -524,7 +524,8 @@ export function requiredJobNoOverrideReason(
 ): string | undefined {
   const lead = normalizeJobNo(typeof leadJobNo === "string" ? leadJobNo : null);
   const booking = normalizeJobNo(bookingJobNo ?? null);
-  if (!lead || !booking || lead === booking) return undefined;
+  // "P5561881" and "5561881" are one job, so the prefix alone needs no reason.
+  if (!lead || !booking || jobNumbersEquivalent(lead, booking)) return undefined;
   const trimmed = reason?.trim();
   if (!trimmed) {
     throw new V1ServiceError(
