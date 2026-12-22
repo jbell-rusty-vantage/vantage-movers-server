@@ -234,6 +234,7 @@ export const BOOKED_LEAD_CHANGE_PATHS = [
   "merchant",
   "agent_allocations",
   "source",
+  "source_granularity",
   "local",
   "over_2000",
   "over_4000",
