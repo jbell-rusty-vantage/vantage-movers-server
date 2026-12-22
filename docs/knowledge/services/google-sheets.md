@@ -76,7 +76,7 @@ Ordinary `no_sync` leads are suppressed. Effective duplicate/bad Calls and bad/d
 
 ## Bookings and Cancellations
 
-Official Bookings project to Master Booked / Booked Deals (`master_booked`), and Cancellations to Cancelled Deals (`master_cancelled`). Their financial values and independent reporting eligibility do not change with source Lead disposition. Booking/Cancellation Chain jobs refresh the official rows and then use the current source Lead policy. Referral/leadless jobs can write only the official row.
+Official Bookings project to Master Booked / Booked Deals (`master_booked`), and Cancellations to Cancelled Deals (`master_cancelled`). Their financial values and independent reporting eligibility do not change with source Lead disposition. Booking/Cancellation Chain jobs refresh the official rows and then use the current source Lead policy. Referral/leadless jobs can write only the official row. Booked Deals' Source cell comes from `bookedLeadSourceCell`: the booking's `source_granularity.label` first ([booking source](../lead-lifecycle/booking-intake.md#booking-source)).
 
 ## Delivery and recovery
 

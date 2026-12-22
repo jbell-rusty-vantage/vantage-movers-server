@@ -50,7 +50,7 @@ Canonical idempotent write surface for ingest and existing v1 write adapters. Mo
 
 Public v1 mutating routes derive trusted context via `existingWriteContextFromRequest` and enter `runExisting*` adapters. Those adapters call `executeCanonicalCommandWithPostCommit` once. Granot / RingCentral modules may call the executor directly without going through `canonicalDomainCommands`.
 
-**Gap (labeled):** Checked-in Granot Lead-write / Booking-command / Release-command / Referral-command effect flags default to false (`config/domain/granotLifecycle.ts`). Registry entries and Owner command modules exist; HTTP/processor gates keep them off unless enabled. Do not describe those Owner paths as live owner operations.
+**Gap (labeled):** Checked-in Granot Lead-write / Booking-command / Release-command / Referral-command effect flags default to false (`config/domain/granotLifecycle.ts`). Registry entries and Owner command modules exist; HTTP/processor gates keep them off unless enabled. Production has the Booking and Referral command flags on: the Owner files and closes To finish cases through them ([overview](../lead-lifecycle/booking-intake.md)).
 
 ## Registry vs executor callers
 
@@ -67,7 +67,7 @@ Public v1 mutating routes derive trusted context via `existingWriteContextFromRe
 | `adoptRingCentralCall` / `markRingCentralConvergenceConflict` | `ringcentral/callLeadConvergence.service.ts` |
 | `reEvaluateGranotDiscrepancy` / `correctGranotRecordLink` / `resolveGranotDiscrepancyNoAction` | `discrepancyOwnerCommands.ts` |
 
-`existingWriteCanonicalCommands` adds `updateBookedLead`, `updateCancelledLead`, `createExistingReferralBooking` and the four `delete*` adapters.
+`backfillOwnerBooking` (`runOwnerBackfillBooking` in `existingWrites.ts`) calls the executor directly and has no route. `existingWriteCanonicalCommands` adds `updateBookedLead`, `updateCancelledLead`, `createExistingReferralBooking` and the four `delete*` adapters.
 
 **Not on the registry object** (they still call the executor): `confirmGranotBooking`, Connect Booking to Lead (`connectBookingToLead.ts`), Owner Booking No Action and Owner Release commands (`bookingConfirmation.ts` / `bookingOwnerCommands.ts` / `releaseOwnerCommands.ts`), `recordRingCentralFinalCallLogResult` (`ringcentralFinalResult.ts`) and `repairCallFormFillForReporting` (`callFormFillBackfill.ts`).
 
@@ -128,7 +128,7 @@ Update adapters skip `EntityChange` + outbox + finalize when `collectDocumentFie
 
 Owner Booking commands use `assertOwnerCommandIdempotencyKey` (8–200 printable, no leading/trailing whitespace). Official details are one Binder plus `primary_agent_id` / optional `secondary_agent_id`; `bookings.ts` persists `officialBookingAllocations` (even-cent split), not client per-agent amounts. Booking No Action uses workflow-specific `resolveGranotBookingCaseNoAction`. Already-satisfied, No Action, and replay create no aggregate Change or Sheet work.
 
-Owner Release commands (gated) use the same executor and envelope. Exact names in that module are `createCancellation`, `updateBooking`, and `resolveGranotReleaseCaseNoAction`. Public `POST /api/v1/cancelled-leads` is a different `createCancellation` adapter and still 409s Referral Bookings — see CONTRADICTIONS `public-v1-referral-cancel-vs-gated-release`.
+Owner Release commands (gated) use the same executor and envelope. Exact names in that module are `createCancellation`, `updateBooking`, and `resolveGranotReleaseCaseNoAction`. Public `POST /api/v1/cancelled-leads` is a different `createCancellation` adapter. It accepts lead-backed, leadless and Referral Bookings since December 21, 2026 (#292).
 
 ## RingCentral final result and Form Fill repair
 

@@ -22,9 +22,10 @@ sources:
 
 # Booking Compare
 
-Bookings restructure **B7a, B7b and B8a** (December 2026). Compare finds every disagreement between the Owner's
-"Booked Deal Form (Responses)" workbook, Vantage's bookings and cancellations, and Granot. The
-Conflicts tab (B8) turns its results into actionable rows.
+Bookings restructure **B7a, B7b, B8a and B8b** (December 2026). Compare finds every disagreement between the Owner's
+"Booked Deal Form (Responses)" workbook, Vantage's bookings and cancellations, and Granot. Admin's
+**Bookings → Conflicts** (Owner only) turns its results into actionable rows. How bookings get in: the
+[booking intake overview](../lead-lifecycle/booking-intake.md).
 
 ## The run (B7b)
 
@@ -65,7 +66,7 @@ about 220 in all, overwritten in place. `conflicts.ts` is the pure half (derive 
 and writes. Nothing here changes a booking, a lead or a sheet.
 
 - **Switch:** `conflicts_enabled_at` on `booking_compare_control` (`pnpm compare:booking enable-conflicts` /
-  `disable-conflicts`). Without it a run only stores its result.
+  `disable-conflicts`). **On in production since 2026-12-22 (UTC).** Without it a run only stores its result.
 - **What becomes a conflict:** every flag, except a book date 1 to 3 days apart. `owner_only` folds into
   `same_sale_other_job`, and `vantage_only` into `auto_sale`, so one disagreement shows once with the larger
   severity and amount.
@@ -159,5 +160,4 @@ The run: `ownerWorkbook.test.ts` (header parsing and refusals), `loadInputs.test
 
 ## Next
 
-- **B8b:** the Admin Conflicts tab on this API.
 - **B9:** payment ledgers (`payments[]`, `total_paid`), which settle the extra-payment, partial-refund and QA-refund conflicts.

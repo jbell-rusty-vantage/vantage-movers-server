@@ -69,7 +69,7 @@ There is **no** `upsertAgentByName` in this module anymore. Standard API require
 
 ## `splitBinderEvenly` / `officialBookingAllocations`
 
-Shared integer-cent Binder split. Authority for the Granot Owner path: [`owner-booking-intake-and-lead-attachment-specification.md`](../../granot-lead-lifecycle/owner-booking-intake-and-lead-attachment-specification.md) §5 only.
+Shared integer-cent Binder split. Authority for the Granot Owner path: [`owner-booking-intake-and-lead-attachment-specification.md`](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/0a3095a8e2d76646230de34646be78b7654976bd/docs/granot-lead-lifecycle/owner-booking-intake-and-lead-attachment-specification.md) §5 only.
 
 - `splitBinderEvenly(total, 1 | 2)` — one Agent keeps the full Binder. Two Agents: secondary gets `floor(total_cents / 2)`; primary gets the remainder (`$100.01` → `$50.01` / `$50.00`).
 - `officialBookingAgentIds` — `[primary]` or `[primary, secondary]`.
@@ -118,7 +118,7 @@ When `agent_allocation_mode` is omitted or `"patch"`:
 
 When `agent_allocation_mode === "replace"`: incoming list replaces the full set.
 
-Referral and leadless booking updates are blocked (409) in `updateBookedLead` — allocations are not editable there.
+Referral and leadless bookings take the same allocation update through `PATCH /api/v1/booked-leads/:id`. An inactive agent is refused unless the Owner sends `allow_former_agents: true` ([bookings](./bookings.md#update-updatebookedlead)).
 
 Booking-update warnings come from the **incoming** resolved list (`buildBookedLeadWarnings(resolvedAllocations)`), not the merged patch result.
 
