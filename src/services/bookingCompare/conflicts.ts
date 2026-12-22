@@ -148,9 +148,10 @@ function suggestedFix(kind: CompareKind, details: string[], r: CompareResult): S
       if (!v || has("partial")) return null;
       const rows = r.attached.refunds.filter((row) => !/no refund/i.test(row.status));
       const last = rows.at(-1);
-      const refunded = Math.round(rows.reduce((sum, row) => sum + row.amount, 0) * 100) / 100;
+      // Marked refunded on Booked Deals with no Refunds row: the classifier takes the whole deposit, so this does too.
+      const refunded = rows.length ? Math.round(rows.reduce((sum, row) => sum + row.amount, 0) * 100) / 100 : o?.deposit ?? null;
       if (has("no_cancellation")) {
-        return { action: "record_cancellation", label: "Record cancellation", payload: { ...booking, cancel_date: last?.date || null, refund_amount: last && !has("qa_refund") ? refunded : null } };
+        return { action: "record_cancellation", label: "Record cancellation", payload: { ...booking, cancel_date: last?.date || null, refund_amount: has("qa_refund") ? null : refunded } };
       }
       return has("amount") && !has("qa_refund") ? { action: "update_refund", label: "Use Owner's refund", payload: { ...booking, refund_amount: refunded } } : null;
     }

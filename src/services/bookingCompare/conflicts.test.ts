@@ -37,6 +37,10 @@ test("a Compare result becomes one conflict per job and kind, with the prefilled
       "5000009:refund": 'money 500 record_cancellation {"booking_id":"b-5000009","cancel_date":"2026-09-20","refund_amount":500}',
       "5000010:refund": "money 400 -",
     }],
+    ["a sale only marked refunded uses its deposit, never $0", derive([own("5000015", { refunded: "Refunded" }), own("5000016", { refunded: "Refunded", customer: "Al One" })], [book("5000015"), book("5000016", { customer: "Al One", cancellation: { date: "2026-09-20", refund_amount: 100 } })]), {
+      "5000015:refund": 'money 500 record_cancellation {"booking_id":"b-5000015","cancel_date":null,"refund_amount":500}',
+      "5000016:refund": 'money 400 update_refund {"booking_id":"b-5000016","refund_amount":500}',
+    }],
     ["Granot decides the source; an Owner-sheet difference has nothing to fix here", derive([own("5000011"), own("5000012", { source: "B Forms", customer: "Bo Two" })], [book("5000011"), book("5000012", { customer: "Bo Two" })], { granot: [{ job_no: "5000011", source: "C Locals" }, { job_no: "5000012", source: "A Inbounds" }] }), {
       "5000011:source": 'check 500 apply_source {"booking_id":"b-5000011","source_label":"C Locals"}',
       "5000012:source": "info 0 -",
