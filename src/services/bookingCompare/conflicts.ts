@@ -118,6 +118,13 @@ function factsOf(kind: CompareKind, details: string[], s: ConflictSides, otherJo
   }
 }
 
+/** The Owner types "P5550001 P5550001" or "p 5550001": one clean number for the form. */
+const cleanJob = (job: string | null) => job?.toUpperCase().match(/P?\s*\d{5,}/)?.[0].replace(/\s+/g, "") ?? job;
+
+/** Deposit = first payment (D1). A two-agent split is one payment on two rows; mixed rows need a person. */
+const firstPayment = (o: NonNullable<CompareResult["owner"]>) =>
+  o.shape === "extra_payment_rows" ? o.first_deposit : o.shape === "mixed_multi_row" ? null : o.deposit;
+
 function suggestedFix(kind: CompareKind, details: string[], r: CompareResult): SuggestedFix | null {
   const { owner: o, vantage: v, granot: g } = r;
   const has = (d: string) => details.includes(d);
@@ -125,12 +132,12 @@ function suggestedFix(kind: CompareKind, details: string[], r: CompareResult): S
   switch (kind) {
     case "owner_only":
       // A job on Auto Deals is an Auto sale, never a booking.
-      return o && !r.attached.auto.length && { action: "file_booking", label: "File booking", payload: { job_no: r.job, customer: o.customer, book_date: o.book_date, deposit_amount: o.first_deposit, agents: o.agents, source: g?.source ?? o.source } } || null;
+      return o && !r.attached.auto.length && { action: "file_booking", label: "File booking", payload: { job_no: cleanJob(r.job), customer: o.customer, book_date: o.book_date, deposit_amount: firstPayment(o), agents: o.agents, source: g?.source ?? o.source } } || null;
     case "granot_only":
       return g && { action: "file_booking", label: "File booking", payload: { job_no: g.job_no, customer: g.customer ?? null, book_date: g.book_date ?? null, source: g.source ?? null } };
     case "same_sale_other_job":
       // Only when Vantage's booking is this very sale; "same customer" is a hint, not a match.
-      return v ? { action: "change_job_number", label: "Change job number", payload: { ...booking, job_no: r.job } } : null;
+      return v ? { action: "change_job_number", label: "Change job number", payload: { ...booking, job_no: cleanJob(r.job) } } : null;
     case "money":
       // Deposit = first payment (D1). Several payments need the ledger (B9), so their sum is never offered as the deposit.
       return o && v && (o.shape === "single_row" || o.shape === "identical_duplicate_rows" || o.shape === "same_day_correction" || o.shape === "split_two_agents")
