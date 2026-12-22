@@ -125,7 +125,7 @@ The queue message is only a wake-up (`kind: "sheet_sync_wakeup"`). Payload is ig
 | `resource` | Entity id field | Typical `operation` examples |
 |------------|-----------------|------------------------------|
 | `source_lead` | `leadId` + `leadModel` (`FormLead` / `CallLead`) | `form_lead.create`, `call_lead.update`, `call_lead.enrichment.sync` |
-| `booked_lead` | `bookingId` | `referral_booking.create`, `leadless_booking.create` |
+| `booked_lead` | `bookingId` | `referral_booking.create`, `leadless_booking.create`, `owner_backfill.create`, `booked_lead.update` (no Lead) |
 | `booking_chain` | `bookingId` | `booking_chain.create`, `booked_lead.update` |
 | `cancellation_chain` | `cancellationId` | `cancellation.create` |
 

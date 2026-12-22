@@ -12,6 +12,8 @@ Use the [workflow implementation map](operations/implementation-map.md) to go di
 
 For duplicate calls, Form Fill, RingCentral-only minting, duplicate forms and bad-lead placement, start with the [lead processing and routing guide](knowledge/lead-lifecycle/README.md). Its [December 7 backfill](knowledge/lead-lifecycle/README.md#december-7-backfill) records the scoped historical exception. The [November coverage audit](knowledge/lead-lifecycle/COVERAGE.md) retains its original evidence.
 
+**Bookings:** for how a booking gets in and what is waiting on whom, start with the [booking intake overview](knowledge/lead-lifecycle/booking-intake.md).
+
 Optimization program: [service sequence and progress ledger](operations/SERVICE-OPTIMIZATION-ROADMAP.md), with the [current next-session prompt](operations/NEXT-SESSION.md). The November 17–19 service storage releases are complete. The next phase is collection-wide index and read optimization, which starts from the [November 19 baseline](operations/INDEX-READ-BASELINE-2026-11-19.md). Each Service doc lists its collections, declared indexes and query shapes under "Storage, indexes and read paths".
 
 November 17 capacity continuation: [isolated W0/W5 release and qualification record](capacity-review-2026-11-16/QUALIFIED-RELEASE-2026-11-17.md), [fresh all-member capacity/recovery audit](capacity-review-2026-11-16/PRODUCTION-CAPACITY-AUDIT-2026-11-17.md), and [bounded retention-query/index proposal](capacity-review-2026-11-16/W4-ATLAS-DIAGNOSIS-2026-11-17.md). Application deployment, sustained qualification and database-operation approval remain separate.
@@ -60,10 +62,10 @@ Canonical bodies live under `docs/knowledge/`.
 | [number-activity-reads.md](knowledge/services/number-activity-reads.md) | **Start here for All Numbers + Accounts.** Owner-only All Numbers list/detail/lead search and pin/unlink, the number's lead link (candidates, newest wins, Owner pin, exclusions, triggers), Accounts, Owner coverage, directory snapshot sync, the MCP history reads and the v2 migrate/cleanup scripts. |
 | [extension-users.md](knowledge/services/extension-users.md) | Owner-only Admin Dashboard create, list, edit, and delete for Extension User email, password, and roles[]. Leftover Employee dual-reads as Sales plus Customer Service; credential or roles change increments access-token token_version. |
 | [enrichment.md](knowledge/services/enrichment.md) | Preview and sync Granot Follow Up rows onto Call Leads. |
-| [bookings.md](knowledge/services/bookings.md) | Booked Lead create/update/delete, from-source, referral, leadless, and booking-chain sync. |
+| [bookings.md](knowledge/services/bookings.md) | Booked Lead create/update/delete, from-source, referral, leadless, Owner backfill, job digits, booking source, and booking-chain sync. |
 | [booking-compare.md](knowledge/services/booking-compare.md) | Booking Compare and Conflicts: the daily read-only run (Owner workbook vs Vantage bookings vs Granot), its switches, state and result, the `booking_conflicts` model and "Keep as is", and the classifier's matching, kinds and expected sides. |
 | [booked-call-lead-reconciliation.md](knowledge/services/booked-call-lead-reconciliation.md) | Refresh Call Leads and bookings from Granot Booked Jobs rows. |
-| [cancelled-lead.md](knowledge/services/cancelled-lead.md) | Cancelled Lead CRUD, booking resolve, snapshots, and cancellation-chain sync. |
+| [cancelled-lead.md](knowledge/services/cancelled-lead.md) | Cancelled Lead CRUD for every booking kind, refund or cancellation (`kind`), booking resolve, snapshots, and cancellation-chain sync. |
 | [cancellation-mirror.md](knowledge/services/cancellation-mirror.md) | Stamp or clear `cancelled` on the source lead after a cancellation. |
 | [customer.md](knowledge/services/customer.md) | Customer CRUD and booking-time upsert from lead or contact. |
 | [agent-allocation.md](knowledge/services/agent-allocation.md) | Binder splits, catalog resolve, primary agent, and cancellation snapshot. |
@@ -95,7 +97,7 @@ Canonical bodies live under `docs/knowledge/`.
 | [processor.md](knowledge/granot-lifecycle/processor.md) | Channel-neutral orchestration; no official Booking/Cancellation writes. |
 | [drainer.md](knowledge/granot-lifecycle/drainer.md) | Fenced claim/lease, queue/cron drain, dead letter, Owner requeue. |
 | [revisions.md](knowledge/granot-lifecycle/revisions.md) | Aggregate revision CAS and Lead provenance storage fields. |
-| [booking-reconciliation.md](knowledge/granot-lifecycle/booking-reconciliation.md) | Booking-case open/refresh and gated Owner booking commands. |
+| [booking-reconciliation.md](knowledge/granot-lifecycle/booking-reconciliation.md) | To finish cases: open/refresh, saved lead, Owner confirm, update, Referral, cancel and No action. |
 | [release-reconciliation.md](knowledge/granot-lifecycle/release-reconciliation.md) | Separate Release cases and gated Owner cancellation/update commands. |
 | [projections.md](knowledge/granot-lifecycle/projections.md) | Masked Admin case/job/lead reads plus Owner-only creating-observation; reads never invoke mutations. |
 | [observability.md](knowledge/granot-lifecycle/observability.md) | Lifecycle events as structured logs, closed metric labels, bounded `granot_lifecycle_health_state` counters and the health projection. |
@@ -132,13 +134,14 @@ From the server repository root, run `pnpm okf:query --type Reference --tag dupl
 | Path | Description |
 | --- | --- |
 | [lead-lifecycle/README.md](knowledge/lead-lifecycle/README.md) | **Start here.** Current processing rules and reporting precedence, December 7 backfill scope and dated production snapshots. |
+| [lead-lifecycle/booking-intake.md](knowledge/lead-lifecycle/booking-intake.md) | **Start here for bookings.** Every way a booking gets in and what it writes, what is waiting on whom, To finish and No action, job identity, booking source, later edits, and decisions D1 to D8. |
 | [lead-lifecycle/form-leads.md](knowledge/lead-lifecycle/form-leads.md) | Every Form minting path, normalization, source and granularity, CPL at creation, updates and deletion. |
 | [lead-lifecycle/call-leads.md](knowledge/lead-lifecycle/call-leads.md) | RingCentral-only Call minting, the 120-second rule, adoption, final result and watermark, preserved and Best Relocation admissions, updates and deletion. |
 | [lead-lifecycle/duplicates-and-form-fill.md](knowledge/lead-lifecycle/duplicates-and-form-fill.md) | Form duplicate rule, 90-day Call repeat, Form Fill, and how each flag routes and bills. |
 | [lead-lifecycle/bad-leads.md](knowledge/lead-lifecycle/bad-leads.md) | Every path to Bad Form Leads and Bad Call Leads, the overnight missed call, and reversal. |
 | [lead-lifecycle/granot-effects.md](knowledge/lead-lifecycle/granot-effects.md) | Everything Granot writes on a Lead: job, priority, receiver, Record Links and the Form→Call sibling mirror. |
 | [lead-lifecycle/form-call-siblings.md](knowledge/lead-lifecycle/form-call-siblings.md) | Form–Call sibling pair and the second Granot job: the shared same-customer rule, intake pair card, Move to the original Form, `booked_via` on Duplicate Calls, and why deposits never double. |
-| [lead-lifecycle/owner-booking-workbook.md](knowledge/lead-lifecycle/owner-booking-workbook.md) | The Owner's hand-made booking workbook (Booked Deal Form Responses): copies, tabs, how it differs from Master Booked, and the cross-check method behind a future Compare. |
+| [lead-lifecycle/owner-booking-workbook.md](knowledge/lead-lifecycle/owner-booking-workbook.md) | The Owner's hand-made booking workbook (Booked Deal Form Responses): copies, tabs, how it differs from Master Booked, and how to cross-check beyond the daily Compare. |
 | [lead-lifecycle/bookings-and-cancellations.md](knowledge/lead-lifecycle/bookings-and-cancellations.md) | How a Lead becomes booked or cancelled, leadless and referral Bookings, and the cancellation mirror. |
 | [lead-lifecycle/reporting-and-sheets.md](knowledge/lead-lifecycle/reporting-and-sheets.md) | The complete routing table (tab, billable, CPL), tab moves, stale-row removal, tombstones and managed cells. |
 | [lead-lifecycle/downstream-consumers.md](knowledge/lead-lifecycle/downstream-consumers.md) | What each state means to the Desk, Pool, Daily Operations, Insights, Numbers and the Job Number timeline. |
@@ -191,7 +194,7 @@ Workspace ADRs are outside this repo. This standalone checkout does not contain 
 | [dashboard-delete-live-claims/dashboard-delete-live-claims-specification.md](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/becf8de02ed46aa6a4625e8188c299af6caa98ba/docs/dashboard-delete-live-claims/dashboard-delete-live-claims-specification.md) | Implementation-ready: dashboard Booking delete releases the active Granot Record Link `booking_ref` and an open booking case `deterministic_booking_id`. Cancellation delete keeps its current unwind. Confirm identity check stays strict. |
 | [granot-lifecycle/referral-review-release-first.md](knowledge/granot-lifecycle/referral-review-release-first.md) | Pointer to the Referral review Release-first contract. Does not copy spec rules. |
 | [granot-lead-lifecycle/release-into-booking-intake-specification.md](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/0a3095a8e2d76646230de34646be78b7654976bd/docs/granot-lead-lifecycle/release-into-booking-intake-specification.md) | Implementation-ready: Releas / Release upsert onto the booking intake; cancellation intakes retired; Live Events → booking intake link (the Live Events page was retired in the 2026-10 slimming). |
-| [granot-lifecycle/owner-booking-intake.md](knowledge/granot-lifecycle/owner-booking-intake.md) | Pointer to the owner booking-intake contract. Does not copy spec rules. |
+| [granot-lifecycle/owner-booking-intake.md](knowledge/granot-lifecycle/owner-booking-intake.md) | History pointer: which 2026 specs shaped owner booking intake. For today's behaviour read [booking-intake.md](knowledge/lead-lifecycle/booking-intake.md). |
 | [owner-booking-intake-presentation/owner-booking-intake-presentation-specification.md](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/becf8de02ed46aa6a4625e8188c299af6caa98ba/docs/owner-booking-intake-presentation/owner-booking-intake-presentation-specification.md) | Implementation-ready: Owner `/intakes` Finalize / Possibly Fix copy, list-level No Action, no Confirm Granot Cancellation on that desk. |
 | [granot-lifecycle/release-into-booking-intake.md](knowledge/granot-lifecycle/release-into-booking-intake.md) | Pointer to the Release-into-intake contract. Does not copy spec rules. |
 | [granot-lead-lifecycle/owner-booking-intake-and-lead-attachment-specification.md](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/0a3095a8e2d76646230de34646be78b7654976bd/docs/granot-lead-lifecycle/owner-booking-intake-and-lead-attachment-specification.md) | Owner booking intake. §5 even Binder, BILA-01 search/display, BILA-02 optional Lead on Confirm, and BILA-03 Connect Booking to Lead from `/bookings` are current; unmasking is not implemented. Prerequisite for Owner Daily. |
