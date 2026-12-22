@@ -22,9 +22,14 @@ test("Compare routes: Owner-only reads and Refresh, cron secret, and one status 
   let ran = 0;
   let next: () => unknown = () => ({ status: "disabled" });
   const run = (async () => { ran += 1; return next(); }) as never;
-  const deps = { connect: async () => undefined, overview: (async () => ({ enabled: true })) as never, run };
+  const lists: string[] = [], decisions: unknown[][] = [];
+  let decided: unknown;
+  const deps = {
+    listConflicts: (async (state: string) => { lists.push(state); return {}; }) as never,
+    decideConflict: (async (...args: unknown[]) => { decisions.push(args); return decided; }) as never,
+    connect: async () => undefined, overview: (async () => ({ enabled: true })) as never, run };
   const gated = await serve(createBookingCompareAdminRouter(deps));
-  const open = await serve(createBookingCompareAdminRouter({ ...deps, requireOwner: () => undefined }));
+  const open = await serve(createBookingCompareAdminRouter({ ...deps, requireOwner: () => ({ actorId: "o1", actorLabel: "Owner" }) }));
   const cron = await serve(createBookingCompareCronRouter({ connect: async () => undefined, run }));
   const post = (base: string) => fetch(`${base}/api/v1/admin/booking-compare/runs`, { method: "POST" });
   const tick = (secret: string) => fetch(`${cron}/api/cron/booking-compare`, { headers: { authorization: `Bearer ${secret}` } });
@@ -50,6 +55,24 @@ test("Compare routes: Owner-only reads and Refresh, cron secret, and one status 
     assert.deepEqual([a.status, b.status], [refresh, daily]);
     assert.doesNotMatch(await a.text() + await b.text(), /secret detail/);
   }
+
+  const decide = (base: string, body: object) => fetch(`${base}/api/v1/admin/booking-conflicts/${encodeURIComponent("booking:1:money")}/decision`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  const keep = { action: "keep_as_is", fingerprint: "a".repeat(64), note: "agreed by phone" };
+  assert.equal((await fetch(`${gated}/api/v1/admin/booking-conflicts`)).status, 403);
+  assert.equal((await decide(gated, keep)).status, 403);
+  assert.deepEqual(decisions, []);
+  assert.equal((await fetch(`${open}/api/v1/admin/booking-conflicts`)).status, 200);
+  assert.equal((await fetch(`${open}/api/v1/admin/booking-conflicts?state=closed`)).status, 400);
+  assert.deepEqual(lists, ["open"]);
+  assert.equal((await decide(open, { ...keep, fingerprint: "short" })).status, 400);
+  for (const [status, expected] of [["applied", 200], ["stale", 409], ["not_found", 404]] as const) {
+    decided = { status, conflict: {} };
+    assert.equal((await decide(open, keep)).status, expected);
+  }
+  assert.deepEqual(decisions[0], ["booking:1:money", keep, { id: "o1", label: "Owner" }]);
+
   const { crons } = JSON.parse(readFileSync("vercel.json", "utf8")) as { crons: Array<{ path: string; schedule: string }> };
   assert.equal(crons.find((c) => c.path === "/api/cron/booking-compare")?.schedule, "15 11 * * *");
 });

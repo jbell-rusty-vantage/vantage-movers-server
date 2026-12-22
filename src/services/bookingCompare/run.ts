@@ -8,6 +8,7 @@
  *
  * Runtime switch (Mongo, never an env var): `booking_compare_control` `{ _id: "run", enabled_at }`.
  * Without `enabled_at` nothing runs. `pnpm compare:booking enable` sets it once the bucket rule exists.
+ * `conflicts_enabled_at` on the same document lets a run also reconcile `booking_conflicts` (B8a).
  */
 import { randomUUID } from "node:crypto";
 import { gzipSync } from "node:zlib";
@@ -16,6 +17,8 @@ import { getOwnerBookedDealsSheetId } from "../../config/domain";
 import { floridaCalendarDateInputValue } from "../../utils/easternTime";
 import { bookingCompareObjectName, openObjectStore, sha256Hex, type ObjectStore } from "../cloudStorage";
 import { classifyBookingCompare, type CompareResult } from "./classify";
+import { reconcileBookingConflicts } from "./conflictStore";
+import type { ConflictPlanCounts } from "./conflicts";
 import { buildCompareInputs, loadCompareRecords } from "./loadInputs";
 import { OwnerWorkbookError, readOwnerWorkbook, type OwnerWorkbook } from "./ownerWorkbook";
 
@@ -69,6 +72,8 @@ export type CompareStoredResult = {
   counts: CompareCounts;
   owner_cell_issues: OwnerWorkbook["issues"];
   locator: { name: string; generation: string; sha256: string; size: number };
+  /** What the run did to `booking_conflicts`; null while conflicts are switched off. */
+  conflicts?: ConflictPlanCounts | null;
 };
 export type CompareState = {
   _id: string;
@@ -126,7 +131,7 @@ export async function computeBookingCompare(
 }
 
 export type CompareStateStore = {
-  enabled(): Promise<boolean>;
+  switches(): Promise<{ run: boolean; conflicts: boolean }>;
   read(): Promise<CompareState | null>;
   /** Claims the lease and records the attempt, or answers false when a run is active or started too recently. */
   acquire(attempt: CompareAttempt, leaseUntil: Date): Promise<boolean>;
@@ -137,10 +142,10 @@ export type CompareStateStore = {
 export function mongoCompareStateStore(db: Db): CompareStateStore {
   const state = db.collection<CompareState>(BOOKING_COMPARE_STATE_COLLECTION);
   return {
-    async enabled() {
-      const row = await db.collection<{ _id: string; enabled_at?: unknown }>(BOOKING_COMPARE_CONTROL_COLLECTION)
+    async switches() {
+      const row = await db.collection<{ _id: string; enabled_at?: unknown; conflicts_enabled_at?: unknown }>(BOOKING_COMPARE_CONTROL_COLLECTION)
         .findOne({ _id: BOOKING_COMPARE_CONTROL_ID });
-      return row?.enabled_at instanceof Date;
+      return { run: row?.enabled_at instanceof Date, conflicts: row?.conflicts_enabled_at instanceof Date };
     },
     read: () => state.findOne({ _id: BOOKING_COMPARE_STATE_ID }),
     async acquire(attempt, leaseUntil) {
@@ -185,13 +190,15 @@ export type CompareRunDeps = {
   compute?: (ownerSheetId: string) => Promise<ComputedCompare>;
   /** Opens the result store. The default also checks the 30-day bucket rule and refuses without it. */
   openStore?: () => Promise<Pick<ObjectStore, "prefix" | "put">>;
+  reconcile?: (results: CompareResult[], run: { run_id: string; at: Date }) => Promise<ConflictPlanCounts>;
   now?: () => Date;
 };
 
 export async function runBookingCompare(db: Db, trigger: CompareTrigger, deps: CompareRunDeps = {}): Promise<CompareRunOutcome> {
   const state = deps.state ?? mongoCompareStateStore(db);
   const now = deps.now ?? (() => new Date());
-  if (!(await state.enabled())) return { status: "disabled" };
+  const switches = await state.switches();
+  if (!switches.run) return { status: "disabled" };
 
   const startedAt = now();
   const runId = randomUUID();
@@ -218,10 +225,15 @@ export async function runBookingCompare(db: Db, trigger: CompareTrigger, deps: C
       name: bookingCompareObjectName(store.prefix, db.databaseName, floridaCalendarDateInputValue(finishedAt), sha256Hex(bytes)),
       bytes, contentType: "application/gzip", customTime: finishedAt,
     });
+    // Inside the lease, so two runs never reconcile at once. A failure here fails the run; the pass is safe to repeat.
+    const conflicts = switches.conflicts
+      ? await (deps.reconcile ?? ((results, run) => reconcileBookingConflicts(db, results, run)))(computed.results, { run_id: runId, at: finishedAt })
+      : null;
     const result: CompareStoredResult = {
       run_id: runId, finished_at: finishedAt, window: COMPARE_WINDOW, inputs: computed.inputs, counts: computed.counts,
       owner_cell_issues: computed.issues.slice(0, ISSUES_IN_STATE),
       locator: { name: stored.name, generation: stored.generation, sha256: stored.sha256, size: stored.size },
+      conflicts,
     };
     if (!(await state.finish(runId, { finished_at: finishedAt, status: "succeeded", error: null }, result))) {
       throw new Error("Booking Compare lost its lease before it could record the result");
@@ -240,6 +252,7 @@ export async function runBookingCompare(db: Db, trigger: CompareTrigger, deps: C
 
 export type CompareOverview = {
   enabled: boolean;
+  conflicts_enabled: boolean;
   owner_sheet_connected: boolean;
   running: boolean;
   attempt: CompareAttempt | null;
@@ -248,9 +261,10 @@ export type CompareOverview = {
 
 export async function readBookingCompareOverview(db: Db, deps: Pick<CompareRunDeps, "state" | "sheetId" | "now"> = {}): Promise<CompareOverview> {
   const state = deps.state ?? mongoCompareStateStore(db);
-  const [enabled, row] = await Promise.all([state.enabled(), state.read()]);
+  const [switches, row] = await Promise.all([state.switches(), state.read()]);
   return {
-    enabled,
+    enabled: switches.run,
+    conflicts_enabled: switches.conflicts,
     owner_sheet_connected: Boolean((deps.sheetId ?? getOwnerBookedDealsSheetId)()),
     running: Boolean(row?.lease_until && row.lease_until > (deps.now ?? (() => new Date()))()),
     attempt: row?.attempt ?? null,
