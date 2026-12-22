@@ -1,7 +1,7 @@
 ---
 type: Service
 title: "Booking Compare (`bookingCompare/`)"
-description: Daily, read-only comparison of the Owner's booking workbook, Vantage bookings and Granot job facts. One classifier labels every difference per job; the result is one GCS object and one Mongo state document.
+description: Daily, read-only comparison of the Owner's booking workbook, Vantage bookings and Granot job facts. One classifier labels every difference per job; the result is one GCS object, one Mongo state document and one `booking_conflicts` document per disagreement.
 tags: [booking, owner-workbook, compare]
 status: draft
 stale_after: 2027-01-31
@@ -22,7 +22,7 @@ sources:
 
 # Booking Compare
 
-Bookings restructure **B7a and B7b** (December 2026). Compare finds every disagreement between the Owner's
+Bookings restructure **B7a, B7b and B8a** (December 2026). Compare finds every disagreement between the Owner's
 "Booked Deal Form (Responses)" workbook, Vantage's bookings and cancellations, and Granot. The
 Conflicts tab (B8) turns its results into actionable rows.
 
@@ -34,7 +34,7 @@ never writes a booking, a cancellation or the Owner's sheet.
 | Step | Where | Notes |
 |---|---|---|
 | Owner workbook | `ownerWorkbook.ts` | Own Sheets client with the `spreadsheets.readonly` scope; one `values.batchGet` over Booked Deals, QA Deals, Auto Deals and Refunds. Columns are found by header name. A missing tab or column fails the run and names it. A cell that is not a date or an amount is listed in `owner_cell_issues` (tab, row, column; never the value). |
-| Vantage and Granot | `loadInputs.ts` | Every booking and cancellation. Granot facts come from active record links (source), booking cases (`booked` or `released`, from the latest evidence) and open release cases (`released`). Granot's book date is not stored, so an **open** case's opening day stands in; resolved cases carry none and never raise `granot_only`. |
+| Vantage and Granot | `loadInputs.ts` | Every booking and cancellation. Granot facts come from active record links (source), booking cases (`booked` or `released`, from the latest evidence; Priority 5 alone has no status) and open release cases (`released`). Granot's book date is not stored, so an **open** case's opening day stands in; resolved cases carry none and never raise `granot_only`. |
 | Labels | `buildCompareInputs` | Source labels map to `granularity_key` (our `crm_label`, then active `sheet_lead_source` mappings, then owner labels and aliases). Agent names map to the agent catalog. A label two entries share maps to neither. |
 | Result | GCS namespace `booking-compare` | `compare/booking/v1/<db>/<day>/<sha256>.json.gz`, sealed at birth, deleted by the bucket after 30 days. Holds customer names: private bucket only. |
 | State | `booking_compare_state` | **One overwritten document** (`_id: "latest"`): the last attempt, the lease, and the last good result (inputs, counts, locator). A failed run keeps the last good result. |
@@ -44,10 +44,12 @@ never writes a booking, a cancellation or the Owner's sheet.
   `POST /api/v1/admin/booking-compare/runs` (Refresh). Refusals: 409 `disabled`, `lease_held` or
   `not_connected`; 429 `too_soon`. A workbook problem answers 502 with its code.
 - **Limits:** one run at a time (15-minute lease) and one start per 2 minutes, whoever asks.
-- **Switch:** `booking_compare_control` `{ _id: "run", enabled_at }` in Mongo. **Off until enabled.**
+- **Switch:** `booking_compare_control` `{ _id: "run", enabled_at }` in Mongo. **On in production since 2026-12-21**; without it nothing runs.
 - **Window:** sales from 2026-04-30; before 2026-09-01 an Owner-only sale is a `gap` (`COMPARE_WINDOW`).
 
 ### Turning it on
+
+Done in production on 2026-12-21. For another database, or after a `disable`:
 
 1. Set `OWNER_BOOKED_DEALS_SHEET_ID` in Vercel (see [environment.md](../environment.md)). Unset means "not connected", not an error.
 2. `pnpm compare:booking install --target=vantagemovers` adds the 30-day bucket rule. This is a bucket change: Owner approval.
@@ -55,6 +57,38 @@ never writes a booking, a cancellation or the Owner's sheet.
 
 `status` and `dry-run` only read. `dry-run --sheet=<id>` prints counts for any readable copy; `--out=<file>` saves
 the rows, with customer names, to a local file that must stay out of every repository.
+
+## Conflicts (B8a)
+
+After storing its result, a run turns the differences into `booking_conflicts`: **one document per (job, kind)**,
+about 220 in all, overwritten in place. `conflicts.ts` is the pure half (derive and plan), `conflictStore.ts` reads
+and writes. Nothing here changes a booking, a lead or a sheet.
+
+- **Switch:** `conflicts_enabled_at` on `booking_compare_control` (`pnpm compare:booking enable-conflicts` /
+  `disable-conflicts`). Without it a run only stores its result.
+- **What becomes a conflict:** every flag, except a book date 1 to 3 days apart. `owner_only` folds into
+  `same_sale_other_job`, and `vantage_only` into `auto_sale`, so one disagreement shows once with the larger
+  severity and amount.
+- **Each document holds** the three sides ready for one table row (no phone numbers), `details`, `severity`,
+  `amount_at_stake`, a `suggested_fix { action, label, payload }` that prefills an existing workflow, the
+  `fingerprint`, and the last 5 `transitions`.
+- **No suggested fix** when the answer isn't ours to give: a partial refund, an Owner-sheet source difference, the
+  same customer on another job, an Owner-only job on Auto Deals, or several payments (the deposit is the first payment, and the rest waits for B9).
+
+| State | Meaning | Leaves it when |
+|---|---|---|
+| `open` | Nobody has decided | A run no longer finds it (`resolved`), or the Owner keeps it as is (`dismissed`) |
+| `dismissed` | "Keep as is" for exactly these facts | That kind's facts change (`open` again), or the sides agree (`resolved`) |
+| `resolved` | The sides agree now | The difference returns: `dismissed` if the Owner already kept those same facts, otherwise `open` |
+
+The fingerprint covers only the facts of its own kind, never sheet row numbers, so fixing a job's agent does not reopen a
+dismissed source difference. A run and an Owner's click never overwrite each other: replacements are guarded by
+`revision`, and a skipped document is picked up by the next run. If the pass fails, the run fails and can be repeated.
+
+**Owner API:** `GET /api/v1/admin/booking-conflicts?state=open|dismissed|resolved` (open: worst first; the others: newest
+200) with counts by kind and the money at stake, each job counted once. `POST /api/v1/admin/booking-conflicts/:id/decision`
+with `{ action: "keep_as_is" | "undo_keep_as_is", fingerprint, note? }`; 409 `stale` returns the current document when the
+facts moved. A fixed booking leaves the list at the next run (daily, or Refresh).
 
 ## The classifier (B7a)
 
@@ -119,9 +153,11 @@ classifier reproduced the cross-check: about 890 exact, 415 gap and 10 missing O
 every known same-sale, partial-refund and QA-refund case.
 
 The run: `ownerWorkbook.test.ts` (header parsing and refusals), `loadInputs.test.ts` (records to inputs),
-`run.test.ts` (switch, lease, rate limit, sealed result, failure keeps the last result) and
+`run.test.ts` (switches, lease, rate limit, sealed result, failure keeps the last result),
+`conflicts.test.ts` (derive, fingerprint and state rules), `conflictStore.replica.test.ts` (real MongoDB) and
 `src/routes/booking-compare.routes.test.ts`. A read-only production dry run on Dec 21 took 8 seconds.
 
 ## Next
 
-- **B8:** the `conflicts` model, reconciliation pass and Admin Conflicts tab.
+- **B8b:** the Admin Conflicts tab on this API.
+- **B9:** payment ledgers (`payments[]`, `total_paid`), which settle the extra-payment, partial-refund and QA-refund conflicts.

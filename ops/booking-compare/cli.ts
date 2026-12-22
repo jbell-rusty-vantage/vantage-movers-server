@@ -7,6 +7,8 @@
  *   pnpm compare:booking enable   --target=vantagemovers                          # the cron and Refresh start running
  *   pnpm compare:booking disable  --target=vantagemovers
  *   pnpm compare:booking run      --target=vantagemovers                          # one run now (same code as the cron)
+ *   pnpm compare:booking enable-conflicts  --target=vantagemovers                 # each run also updates booking_conflicts
+ *   pnpm compare:booking disable-conflicts --target=vantagemovers
  *
  * Prints one JSON summary with counts only. The `--out` file holds customer names: keep it out of every repository.
  */
@@ -20,12 +22,13 @@ import {
   BOOKING_COMPARE_CONTROL_COLLECTION, BOOKING_COMPARE_CONTROL_ID, BOOKING_COMPARE_NAMESPACE, computeBookingCompare,
   readBookingCompareOverview, runBookingCompare,
 } from "../../src/services/bookingCompare/run";
+import { previewBookingConflicts } from "../../src/services/bookingCompare/conflictStore";
 import { checkRecoveryPolicy, openObjectStore, readCloudStorageConfig, type LifecycleRule } from "../../src/services/cloudStorage";
 import { createGoogleServiceAccountAuth } from "../../src/services/googleAuth/serviceAccount";
 import { assertProductionWriterMatchesDeployment } from "../lib/production-writer-guard";
 import { assertTargetMatchesDatabase } from "../lib/sales-outreach-indexes";
 
-const MODES = ["status", "dry-run", "install", "enable", "disable", "run"] as const;
+const MODES = ["status", "dry-run", "install", "enable", "disable", "enable-conflicts", "disable-conflicts", "run"] as const;
 type Mode = (typeof MODES)[number];
 
 function parse(argv: string[]) {
@@ -54,7 +57,7 @@ async function main() {
   assertTargetMatchesDatabase(args.target, database);
   await connectMongo();
   const db = mongoose.connection.db!;
-  if (["install", "enable", "disable", "run"].includes(args.mode)) await assertProductionWriterMatchesDeployment();
+  if (args.mode !== "status" && args.mode !== "dry-run") await assertProductionWriterMatchesDeployment();
   const config = await readCloudStorageConfig(db, BOOKING_COMPARE_NAMESPACE);
   const scope = `${config.prefix}${database}/`;
   const controls = db.collection<{ _id: string; [k: string]: unknown }>(BOOKING_COMPARE_CONTROL_COLLECTION);
@@ -67,8 +70,11 @@ async function main() {
     const sheet = args.sheet ?? getOwnerBookedDealsSheetId();
     if (!sheet) throw new Error("No Owner sheet: set OWNER_BOOKED_DEALS_SHEET_ID or pass --sheet=<id>");
     const { results, ...summary } = await computeBookingCompare(sheet);
-    if (args.out) writeFileSync(args.out, JSON.stringify({ ...summary, results }));
-    out = { ...out, writes: "none", ...summary, ...(args.out ? { out: args.out } : {}) };
+    const conflicts = await previewBookingConflicts(db, results, { run_id: "dry-run", at: new Date() });
+    if (args.out) writeFileSync(args.out, JSON.stringify({ ...summary, results, conflicts }));
+    const tally = (keys: string[]) => keys.reduce<Record<string, number>>((all, key) => ({ ...all, [key]: (all[key] ?? 0) + 1 }), {});
+    out = { ...out, writes: "none", ...summary, conflicts: conflicts.counts, new_conflicts: tally(conflicts.inserts.map((c) => c.kind)),
+      new_fixes: tally(conflicts.inserts.map((c) => c.suggested_fix?.action ?? "none")), ...(args.out ? { out: args.out } : {}) };
   } else if (args.mode === "install") {
     const { storage, metageneration, rules } = await bucketRules(config.bucket, "full_control");
     const covering = rules.filter((r) => r.action?.type === "Delete" && (r.condition?.matchesPrefix ?? [""]).some((p) => scope.startsWith(p) || p.startsWith(scope)));
@@ -83,9 +89,10 @@ async function main() {
     out = { ...out, outcome: await runBookingCompare(db, "operator") };
   } else {
     const now = new Date();
+    const field = args.mode.endsWith("-conflicts") ? "conflicts_enabled_at" : "enabled_at";
     if (args.mode === "enable") await openObjectStore(db, BOOKING_COMPARE_NAMESPACE, { capability: "release" }); // refuses without the bucket rule
     await controls.updateOne({ _id: BOOKING_COMPARE_CONTROL_ID },
-      args.mode === "enable" ? { $set: { enabled_at: now, updated_at: now } } : { $unset: { enabled_at: "" }, $set: { updated_at: now } }, { upsert: true });
+      args.mode.startsWith("enable") ? { $set: { [field]: now, updated_at: now } } : { $unset: { [field]: "" }, $set: { updated_at: now } }, { upsert: true });
     out = { ...out, control: await controls.findOne({ _id: BOOKING_COMPARE_CONTROL_ID }) };
   }
   console.log(JSON.stringify(out, null, 2));

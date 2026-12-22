@@ -60,6 +60,12 @@ export type CompareInputs = {
 const isoDay = (d: Date) => new Date(d).toISOString().slice(0, 10);
 const words = (v: string) => v.trim().toLowerCase().replace(/\s+/g, " ");
 
+/** Priority 5 on its own is not a booking, so a case holding nothing else has no status. */
+function caseStatus(evidence: CompareRecords["bookingCases"][number]["evidence"]) {
+  const latest = selectBookingIntakeLatestAction((evidence ?? []).map((e) => ({ ...e, observation_id: String(e.observation_id) })));
+  return latest === "release" ? "released" : latest === "booked" ? "booked" : undefined;
+}
+
 /** First entry wins; a key that later points somewhere else is ambiguous only among equals, so callers add the strongest first. */
 function addAll(map: Map<string, string>, entries: Array<[string, string]>) {
   const fresh = new Map<string, Set<string>>();
@@ -121,7 +127,7 @@ export function buildCompareInputs(records: CompareRecords): CompareInputs {
     const link = granot.get(digits);
     granot.set(digits, {
       job_no: c.normalized_job_no,
-      status: selectBookingIntakeLatestAction((c.evidence ?? []).map((e) => ({ ...e, observation_id: String(e.observation_id) }))) === "release" ? "released" : "booked",
+      status: caseStatus(c.evidence),
       // Granot's own book date is not stored: the day the open case was raised stands in for it.
       ...(c.state === "open" ? { book_date: floridaCalendarDateInputValue(new Date(c.opened_at)) } : {}),
       source: link?.source ?? labelOf(c.source_scope),

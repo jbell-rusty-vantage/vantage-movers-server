@@ -4,6 +4,7 @@ import { test } from "node:test";
 import type { Db } from "mongodb";
 import { createFakeBucket, openObjectStore } from "../cloudStorage";
 import { classifyBookingCompare } from "./classify";
+import type { ConflictPlanCounts } from "./conflicts";
 import { OwnerWorkbookError } from "./ownerWorkbook";
 import { MIN_INTERVAL_MS, runBookingCompare, summarizeCompare, type CompareState, type CompareStateStore } from "./run";
 
@@ -11,9 +12,9 @@ const db = { databaseName: "vantagemovers", collection: () => ({ findOne: async 
 const rule = { action: { type: "Delete" }, condition: { daysSinceCustomTime: 30, matchesPrefix: ["compare/booking/v1/vantagemovers/"] } };
 
 function memoryState(enabled = true) {
-  const box: { enabled: boolean; row: CompareState | null } = { enabled, row: null };
+  const box: { enabled: boolean; conflicts: boolean; row: CompareState | null } = { enabled, conflicts: false, row: null };
   const store: CompareStateStore = {
-    enabled: async () => box.enabled,
+    switches: async () => ({ run: box.enabled, conflicts: box.conflicts }),
     read: async () => box.row,
     async acquire(attempt, leaseUntil) {
       const { row } = box;
@@ -42,8 +43,11 @@ test("a Compare run is switched, leased, rate limited, stored once and keeps the
     inputs: { owner_sheet_id: id, owner_rows: { booked: 1, qa: 0, auto: 0, refunds: 0 }, owner_cell_issues: 0, bookings: 0, cancellations: 0, granot_jobs: 0 },
     counts: summarizeCompare(results), issues: [], results,
   });
+  const working = compute;
+  const reconciled: string[] = [];
+  let reconcile = async (rows: unknown[], at: { run_id: string }) => { reconciled.push(at.run_id); return { found: rows.length } as ConflictPlanCounts; };
   const run = () => runBookingCompare(db, "refresh", {
-    state: store, sheetId: () => sheetId, compute: (id) => compute(id), now: () => new Date(clock),
+    state: store, reconcile: (rows, at) => reconcile(rows, at), sheetId: () => sheetId, compute: (id) => compute(id), now: () => new Date(clock),
     openStore: async () => (await openObjectStore(db, "booking-compare", { capability: "release", driver: bucket })).store,
   });
 
@@ -71,12 +75,25 @@ test("a Compare run is switched, leased, rate limited, stored once and keeps the
   const stored = JSON.parse(gunzipSync(await reader.readVerified(good.locator)).toString("utf8"));
   assert.deepEqual([stored.run_id, stored.results.length, stored.results[0].key], [good.run_id, 1, "5000001"]);
   assert.ok((await reader.stat(good.locator.name))!.recoveryClockStartedAt, "sealed: the bucket deletes it after 30 days");
+  assert.deepEqual([good.conflicts, reconciled], [null, []], "conflicts have their own switch");
 
   clock += MIN_INTERVAL_MS;
   compute = async () => { throw new OwnerWorkbookError("column_missing", 'Owner workbook tab "Refunds": column "Status" is missing'); };
   await assert.rejects(run(), /column "Status" is missing/);
   assert.equal(box.row!.attempt.error!.code, "column_missing");
   assert.equal(box.row!.result, good);
+  assert.deepEqual(reconciled, []);
+
+  box.conflicts = true;
+  compute = working;
+  clock += MIN_INTERVAL_MS;
+  await run();
+  assert.deepEqual([box.row!.result!.conflicts, reconciled], [{ found: 1 }, [box.row!.result!.run_id]]);
+  const last = box.row!.result;
+  reconcile = async () => { throw new Error("mongo down"); };
+  clock += MIN_INTERVAL_MS;
+  await assert.rejects(run(), /mongo down/);
+  assert.deepEqual([box.row!.attempt.status, box.row!.result], ["failed", last]);
 
   clock += MIN_INTERVAL_MS;
   box.row!.lease_until = new Date(clock + 1);
