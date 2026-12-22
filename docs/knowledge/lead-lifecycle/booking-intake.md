@@ -102,7 +102,7 @@ A later Granot event on a closed job opens a new case with the next `sequence_nu
 | `source` | The company slug (`tbm_leads`) on To finish, backfill and `owner_override` bookings; the lead's or entered label on Book lead bookings. Release checks, cancellations and analytics read it |
 | `source_granularity` | The one spelling: our `crm_label` ("10best Inbounds") or "Referral", plus `basis` |
 
-Master Booked's Source cell prints `source_granularity.label` first (`bookedLeadSourceCell`). **Granot picks the source and we print our own label.** The lead keeps its own company, so lead cost doesn't move.
+Master Booked's Source cell prints `source_granularity.label` first (`bookedLeadSourceCell`). **Granot picks the source and we print our own label.** The lead keeps its own company. (Any later edit of a lead-backed booking still recalculates the lead's stamped cost.)
 
 | `basis` | Written by |
 | --- | --- |
