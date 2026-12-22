@@ -161,6 +161,33 @@ test("owner backfill booking: create, replay, refusals, then edit, refund and ro
   await runExistingUpdateBookedLead({ booking_id: created.booking_id!, patch: { deposit_amount: 2600 }, context: context("edit") });
   assert.equal((await BookedLead.findById(created.booking_id).lean())?.deposit_amount, 2600);
 
+  // Owner overrides on the normal booking update: a former agent only with the flag, and one of our source labels.
+  const formerName = `B8 Former ${tag}`;
+  await seed("agents", { name: formerName, normalized_name: formerName.toLowerCase(), active: false, role: "agent", created_from: "booked_lead" });
+  const otherCompany = await seed("lead_source_companies", { company_slug: `b8_${tag.replace(/-/g, "_")}`, name: "B8 Co", owner_label: "B8", active: true });
+  const otherLabel = `B8 Inbounds ${tag}`;
+  await seed("lead_source_granularities", {
+    source_company: otherCompany, granularity_key: `b8_calls_${tag}`, channel: "call", owner_label: otherLabel, crm_label: otherLabel, active: true, priority: 0,
+  });
+  const update = (key: string, patch: Record<string, unknown>, booking_id = created.booking_id!) => runExistingUpdateBookedLead({ booking_id, patch, context: context(key) });
+  const agents = { agent_allocation_mode: "replace", agent_allocations: [{ agent_name: formerName, binder_amount: 950 }], total_binder_amount: 950 };
+  await assert.rejects(update("former-refused", agents), /Unknown or inactive agent/);
+  await update("former", { ...agents, allow_former_agents: true });
+  await assert.rejects(update("label-unknown", { source_granularity_label: "No Such Source" }), /Unknown source/);
+  await assert.rejects(update("label-referral", { source_granularity_label: otherLabel }, referral.booking_id!), /keeps its Referral source/);
+  await update("label", { source_granularity_label: otherLabel });
+  const overridden = await BookedLead.findById(created.booking_id).lean();
+  assert.deepEqual(
+    [overridden?.agent_allocations.map((a) => [a.agent_name_snapshot, a.binder_amount]), overridden?.total_binder_amount, overridden?.source, overridden?.source_granularity?.label, overridden?.source_granularity?.basis],
+    [[[formerName, 950]], 950, `b8_${tag.replace(/-/g, "_")}`, otherLabel, "owner_override"],
+  );
+  assert.equal((await mongoose.connection.db!.collection("agents").findOne({ name: formerName }))?.active, false);
+  const recorded = await getEntityChangeModel().collection.find({ "entity.id": created.booking_id }).toArray();
+  assert.ok(JSON.stringify(recorded).includes("source_granularity"), "the override is in the booking's change history");
+  const revision = overridden?.domain_revision;
+  await update("label-again", { source_granularity_label: otherLabel });
+  assert.equal((await BookedLead.findById(created.booking_id).lean())?.domain_revision, revision, "the same source again changes nothing");
+
   await runExistingCreateCancellation({
     data: {
       booked_lead: created.booking_id, cancel_date: "2026-05-20", refund_amount: 2600, reason: "Refunded", kind: "refund",
