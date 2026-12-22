@@ -48,6 +48,8 @@ sources:
 
 Automatic duplicate classification stores a Form's `duplicate` flag. Marking it with the `duplicate_form` bad reason changes its sheet placement without setting that flag. Insights uses the stored flag for duplicate pricing. A row on Duplicate Forms alone does not establish zero CPL.
 
+**How does a booking get in, and what is waiting on whom?** Every way in, To finish, No action, job digits and booking source: [Booking intake overview](booking-intake.md).
+
 ## Find the rule from the terminal
 
 Run these exact-tag OKF queries from the server repository root.
@@ -59,6 +61,7 @@ pnpm okf:query --type Reference --tag form-fill
 pnpm okf:query --type Reference --tag form-call-sibling
 pnpm okf:query --type Reference --tag ringcentral
 pnpm okf:query --type Reference --tag bad-lead
+pnpm okf:query --type Reference --tag booking-intake
 ```
 
 When Corepack cannot fetch pnpm, the same search runs offline with `node scripts/okf-query.mjs --type Reference --tag duplicate-calls`. The following terminal searches find the executable rules and their tests.
@@ -78,6 +81,7 @@ rg -n 'expectedFormTabs|formBadReasonCell' src/services/googleSheets
 | Why is this Lead a Duplicate Lead or a Form Fill? | [duplicates-and-form-fill.md](duplicates-and-form-fill.md) |
 | Why is this Lead on Bad Form Leads or Bad Call Leads? | [bad-leads.md](bad-leads.md) |
 | What did Granot change on this Lead? | [granot-effects.md](granot-effects.md) |
+| How does a booking get in, which cases are open, who acts, and what did D1 to D8 decide? | [booking-intake.md](booking-intake.md) |
 | How did this Lead become booked or cancelled? | [bookings-and-cancellations.md](bookings-and-cancellations.md) |
 | Form and Call are the same customer (second Granot job): who is booked, and how do deposits stay single? | [form-call-siblings.md](form-call-siblings.md) |
 | What does the Owner's own booking sheet (Booked Deals, QA Deals, Auto Deals, Refunds) say, and how do I cross-check Vantage against it? | [owner-booking-workbook.md](owner-booking-workbook.md) |

@@ -5,7 +5,7 @@ title: Bookings and Cancellations on Leads
 description: How a Form Lead or Call Lead becomes booked, cancelled or re-booked at 9955430d, which flags each command writes, and how official Booking and Cancellation records stay reportable without a Lead.
 tags: [lead-lifecycle, granot-lifecycle, form-lead, call-lead, sheet-sync]
 status: current
-stale_after: 2027-01-20
+stale_after: 2027-02-28
 resource: docs/knowledge/lead-lifecycle/
 verified_at: 9955430d
 applies_to:
@@ -41,11 +41,13 @@ sources:
 
 # Bookings and Cancellations on Leads
 
+This page covers what each command writes **on the Lead**. For the ways a booking comes in and what is waiting on whom, start with the [booking intake overview](booking-intake.md).
+
 A Lead becomes **booked** when an official Booking (`BookedLead`) points at it and the Lead's `booked` holds that Booking's `_id`. **Form–Call sibling pair (December 19):** the Booking credits the original Form; its Call keeps `booked` empty and gets the display-only `booked_via` ("Booked through the original Form"). See [form-call-siblings.md](form-call-siblings.md). It becomes **cancelled** when an official Cancellation (`CancelledLead`) exists for that Booking and the Lead's `cancelled` holds the Cancellation's `_id`. Granot priority 5 never books a Lead ([granot-effects.md](granot-effects.md#8-priority-5-means-booked-in-granot-not-booked)).
 
 Owner directive (workspace `AGENTS.md`, Call Lead billing 2026-11-03): **official Booking and Cancellation rows remain reportable.** A Booking never qualifies a Call Lead, and a Booking does not need a Lead. Unmatched Call Lead creation is retired; a Booking without a stored Lead is a **Leadless Booking**.
 
-All line ranges are at `9955430d`. Tab routing details are in [reporting-and-sheets.md](reporting-and-sheets.md); Desk effects in [downstream-consumers.md](downstream-consumers.md).
+All line ranges are at `9955430d` and have since moved; search by function name. Sections 2.3, 3.5, 3.8, 5.1 and 7 were rechecked at `90bf6530` (December 21, 2026). Tab routing details are in [reporting-and-sheets.md](reporting-and-sheets.md); Desk effects in [downstream-consumers.md](downstream-consumers.md).
 
 ## 1. Flags written on the Lead
 
@@ -111,7 +113,7 @@ Production (read 2026-11-20 12:47 New York): 449 confirmations (2026-08-25 to 20
 | `createCancellation` (booking case, latest evidence must be `release`) | `bookingOwnerCommands.ts:confirmCancellation` L164–L203 | See §5.1. | `cancellation_chain`/`cancelled_lead.create`; `recordCancellationDailyOperationsFact`. |
 | `createCancellation` (release case) | `releaseOwnerCommands.ts:confirmCancellation` L97–L163 | See §5.1. | Same Sheet intent; **no** Daily Operations fact. |
 | `createReferralBooking` | `referralBooking.ts:createReferralBooking` L93–L184 | **Not Lead-mutating.** BookedLead `source: "referral"`, `is_referral_booking: true`, no Lead; Record Link `booking_ref`. | `booked_lead`/`referral_booking.create`. No fact. |
-| `resolveGranotBookingCaseNoAction`, `resolveGranotReleaseCaseNoAction` | `bookingOwnerCommands.ts:noAction` L143–L162; `releaseOwnerCommands.ts:noAction` L311–L346 | Not Lead-mutating: case `no_action`. | none |
+| `resolveGranotBookingCaseNoAction`, `resolveGranotReleaseCaseNoAction` | `bookingOwnerCommands.ts:noAction` L143–L162; `releaseOwnerCommands.ts:noAction` L311–L346 | Not Lead-mutating: case `no_action`. The booking-case command closes any mode and needs no live source policy (#298). | none |
 
 Production: 19 `createReferralBooking` (to 2026-11-20 16:42 UTC), 136 `resolveGranotBookingCaseNoAction`, 1 `updateBooking` (2026-09-28).
 
@@ -157,7 +159,7 @@ Every route below runs `existingWriteContextFromRequest` (`domainCommands/existi
 
 ### 3.5 `updateBookedLead` — `PATCH /api/v1/booked-leads/:id`
 
-**Source:** `existingWrites.ts` L558–L597 → `bookedLead.service.ts:updateBookedLeadInTransaction` L555–L674. 409 for referral, leadless, or Lead-less Bookings. No cancelled check. Lead re-mirrored with `preserveExistingCpl: false` (CPL recomputed on every edit). EntityChange BookedLead + Lead. Sheet `booking_chain`/`booked_lead.update`. No fact. Production: 2 (2026-10-28).
+**Source:** `existingWrites.ts` L558–L597 → `bookedLead.service.ts:updateBookedLeadInTransaction` L555–L674. Edits lead-backed, leadless and Referral Bookings (#292). 409 when a Referral's source would change, or when a lead-backed Booking lost its Lead reference. No cancelled check. A Lead, if there is one, is re-mirrored with `preserveExistingCpl: false` (CPL recomputed on every edit). EntityChange BookedLead, and the Lead when there is one. Sheet `booking_chain`/`booked_lead.update`, or `booked_lead`/`booked_lead.update` without a Lead. No fact.
 
 **Owner-only fields (2026-12-22, for Bookings → Conflicts).** `middleware/requireOwnerBookingFields.ts` refuses them without a signed Owner; the rest of the update stays open to Admins.
 
@@ -177,6 +179,10 @@ Registered only in `canonicalDomainCommands` (`domainCommands/index.ts` L45–L6
 - EntityChange: CancelledLead `$deleted`, Lead `booked` only (the `cancelled` and `over_*` clears are not recorded), Record Link, BookedLead `$deleted`.
 - Sheet (queued mode): tombstones `delete_cancelled_lead` and `delete_booked_lead` remove the Cancelled Deals and Booked Deals rows from the tombstone's `previous_targets`; `source_lead`/`delete_booked_lead` re-plans the Lead's row. A removal outside this command leaves the row (no tombstone).
 - Production: 3 Bookings (2026-09-28 to 2026-11-03).
+
+### 3.8 `backfillOwnerBooking` — no route
+
+**Source:** `existingWrites.ts:runOwnerBackfillBooking` → `bookings/ownerBackfillBooking.service.ts`, called only by `pnpm ops:owner-bookings-backfill`. **Not Lead-mutating:** it writes a no-lead or Referral Booking, `booking_origin: "owner_backfill"`, and opens no case. Sheet `booked_lead`/`owner_backfill.create`. No Daily Operations fact. [Contract](../services/bookings.md#6-owner-backfill-backfillownerbooking). Production: 403 Bookings (December 21, 2026).
 
 ## 4. Employee bookings and booking-Lead reconciliation
 
@@ -204,11 +210,12 @@ Two entry points share the command name.
 
 | Aspect | Granot case (`officialCancellationWrite.ts:applyOfficialCancellationWrite` L40–L168 → `cancelledLead.service.ts:createCancellationForVerifiedBookingInTransaction` L99–L222) | Admin (`POST /api/v1/cancelled-leads`; `existingWrites.ts:runExistingCreateCancellation` L461–L556 → `cancelledLead.service.ts:persistCancelledLeadCreateInTransaction` L224–L331) |
 |---|---|---|
-| Guards | Booking not cancelled and no CancelledLead (exact single match → `already_satisfied`, else conflict); booking `domain_revision`, job and not-cancelled CAS (L125–L135). | Resolver (`cancellationResolver.ts` L23–L91): 404 missing Booking; 409 already cancelled, referral, leadless, or Lead-less Booking; a given `lead_id` must be booked to this Booking. |
+| Guards | Booking not cancelled and no CancelledLead (exact single match → `already_satisfied`, else conflict); booking `domain_revision`, job and not-cancelled CAS (L125–L135). | Resolver (`cancellationResolver.ts` L23–L91): 404 missing Booking; 409 already cancelled, or a lead-backed Booking without its Lead reference; a given `lead_id` must be booked to this Booking. Leadless and Referral Bookings are accepted (#292). |
 | Booking write | `$set cancelled` (CAS). | `booking.cancelled` via save, no revision check (L299–L300). |
 | Lead write | When the Booking has `lead_ref`: Lead must have `booked === booking` (L184–L186); `$set cancelled` with filter `{_id, domain_revision, booked}` (L187–L203). | `mirrorCancellationToLead` (`cancelled`). Pending employee reconciliation cases → `dismissed`. |
 | `booked` | Kept. | Kept. |
-| Leadless Booking | Lead write skipped (L179): the Cancellation stands with no Lead. | Refused (409). |
+| Leadless or Referral Booking | Lead write skipped: the Cancellation stands with no Lead. | Same. |
+| `kind`, `provenance` | Not written. | Optional: `refund` or `cancellation`, and where a backfilled row came from. |
 | EntityChange | BookedLead, CancelledLead, Lead when written. | CancelledLead, BookedLead `cancelled`, Lead `cancelled`. |
 | Sheet | `cancellation_chain` / `cancelled_lead.create`. | Same. |
 | Daily Ops | Booking case: `recordCancellationDailyOperationsFact`; release case: none. | `recordCancellationDailyOperationsFact`, dedupe `cancellation:<id>:created`. |
@@ -241,9 +248,9 @@ Whether re-booking a cancelled Lead in place matches the Owner's intent is an op
 
 ## 7. Reportable without a Lead
 
-- **Leadless Booking:** `is_leadless_booking: true`, no `lead_ref`/`lead_model`. Origins: Granot confirm without a confident Lead (`granot_booking.create_leadless`), Owner leadless (`owner_booking.create_pending`), employee pending (`employee_booking.create_pending`), from-source fallback. Booked Deals still receives its row. `connectBookingToLead` can attach a Lead later (Granot-official only).
+- **Leadless Booking:** `is_leadless_booking: true`, no `lead_ref`/`lead_model`. Origins: Granot confirm without a confident Lead (`granot_booking.create_leadless`), Owner leadless (`owner_booking.create_pending`), Owner backfill (`owner_backfill.create`), employee pending (`employee_booking.create_pending`), from-source fallback. Booked Deals still receives its row. `connectBookingToLead` can attach a Lead later (Granot-official and Owner backfill only).
 - **Referral Booking:** `is_referral_booking: true`, `source: "referral"`, never a Lead.
-- **Cancellation of a leadless Booking:** allowed on the Granot path (no Lead write), refused on the admin path.
+- **Cancellation of a leadless or Referral Booking:** allowed on both paths, with no Lead write.
 - **No Unmatched Call Lead:** no booking path creates a Call Lead or sets `created_on_unmatched`. Existing `created_on_unmatched` Calls are refused by the claim, connect and owner-attach guards.
 
 Production (read 2026-11-20 12:48 New York, before the fixture purge below): 1,075 Booked Leads: 559 Form-linked, 371 Call-linked, 145 without a Lead (106 leadless, 36 referral, and 3 August certification fixtures with a boolean `cancelled: true` and job "U29 … REEVALUATE"). 51 Cancelled Leads: 36 Form-linked, 1 Call-linked, 14 without a Lead.
@@ -252,7 +259,7 @@ Why 36 Form-linked Cancellations but only 8 Form Leads carry `cancelled`: all 8 
 
 **Fixture purge, 13:40–13:50 New York, Owner-approved (by the session coordinator, not Track B).** The August 19–20 records were replica-test fixtures written to production: 37 Cancellations with job `^U2\d[ -]MT` (from `releaseOwnerCommands.replica.test.ts`) and the 3 Bookings with job `…REEVALUATE` (from `discrepancies.replica.test.ts`). No real Booking, Lead, customer or shared Job Number linked to any of them. Each Cancellation was deleted in a transaction with a `delete_cancelled_lead` tombstone, and all 37 tombstones synced. The orphan Booked Deals row was the September 6 LNS-03 synthetic test Booking (job `LNS03W01`) and was removed with an identity check. After the purge (read 13:51 New York): 1,072 Booked Leads (142 without a Lead) and 14 Cancelled Leads (9 linked to a Lead, 5 without one); Booked Deals and Cancelled Deals match Mongo exactly.
 
-**Job Number on every Booking (Owner rule 2026-11-20).** Every Booking write that creates a Booking or changes its `job_no` is checked by the Booking Job Number rule in the `BookedLead` model (one enforcement point for §2–§4: Granot Confirm and Referral, `createBookingFromLead`, `createLeadlessBooking`, `createExistingReferralBooking`, `updateBookedLead`, Employee Booking Submission and the pending-Booking edit). The rule accepts every stored class (bare 7-digit, letter-prefixed such as `P`/`RF`/`AT`, Granot annotations such as `P5556759 new`, and separator/case/width variants) and rejects only values that cannot be a Job Number (missing, no digits, several numbers, digits followed by letters, a digit core outside 4–9). It ships in `shadow` (`booking_job_number_control` in Mongo): would-rejects are recorded in `booking_job_number_checks` (reason, write path and value length, never the value) and the write proceeds. **Owner decision 2026-11-21 (minimal enforcement):** in `enforce`, only a missing or empty `job_no` from a non-Granot write answers 422 `booking.job_number_invalid` and writes no Booking. Every other reason is recorded with `enforced: false` and an `exemption` and proceeds. So is every Granot Confirm and Referral write, even without a Job Number. Production has no jobless Booking. Cancellation correlation and employee-booking Lead matching still use `jobNumberDigitCore`, so a separated or annotated Booking key (`P 5556759`, `P5556759 NEW`; none stored) does not correlate with `P5556759` there; that is a documented follow-up. Rule, class inventory and operator commands: [bookings.md](../services/bookings.md#job-number-validation-owner-rule-2026-11-20).
+**Job Number on every Booking (Owner rule 2026-11-20).** Every Booking write that creates a Booking or changes its `job_no` is checked by the Booking Job Number rule in the `BookedLead` model (one enforcement point for §2–§4: Granot Confirm and Referral, `createBookingFromLead`, `createLeadlessBooking`, `createExistingReferralBooking`, `updateBookedLead`, Employee Booking Submission and the pending-Booking edit). The rule accepts every stored class (bare 7-digit, letter-prefixed such as `P`/`RF`/`AT`, Granot annotations such as `P5556759 new`, and separator/case/width variants) and rejects only values that cannot be a Job Number (missing, no digits, several numbers, digits followed by letters, a digit core outside 4–9). Production has run `enforce` since November 21, 2026. In `shadow` (the default without `booking_job_number_control`), would-rejects are recorded in `booking_job_number_checks` (reason, write path and value length, never the value) and the write proceeds. **Owner decision 2026-11-21 (minimal enforcement):** in `enforce`, only a missing or empty `job_no` from a non-Granot write answers 422 `booking.job_number_invalid` and writes no Booking. Every other reason is recorded with `enforced: false` and an `exemption` and proceeds. So is every Granot Confirm and Referral write, even without a Job Number. Production has no jobless Booking. Cancellation correlation and employee-booking Lead matching still use `jobNumberDigitCore`, so a separated or annotated Booking key (`P 5556759`, `P5556759 NEW`; none stored) does not correlate with `P5556759` there; that is a documented follow-up. Rule, class inventory and operator commands: [bookings.md](../services/bookings.md#job-number-validation-owner-rule-2026-11-20).
 
 **Record fixes, 2026-11-20 (Owner-approved).** The September 8 employee-booking test Booking (`6aa06db849881cd89a397b13`) was deleted with the canonical `deleteBookedLead` route at 22:39 UTC; its `delete_booked_lead` tombstone synced and its Booked Deals row is gone. Its test Call Lead (`6aa06da749881cd89a397b10`) had no Calls, Duplicate Calls or Bad Call Leads row, no `call_qualification` and no Outreach or Pool admission, and was deleted with `deleteCallLead`. The August 10 Booking whose `job_no` holds the customer's name (`6a7a47dfc78f1e03f807d970`) is **unchanged**: no Job Number for that customer exists in Mongo (Form Lead, Record Links, Granot observations, receipts, cases, statements, Contact Numbers, other Leads) or in its Booked Deals row. It stays held from Pool by its `lead_ref`. The Owner must supply the Granot Job before it can be corrected with `updateBookedLead`.
 

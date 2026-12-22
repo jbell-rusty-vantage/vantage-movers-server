@@ -4,7 +4,7 @@ title: Cancelled Lead Service
 description: Create, update, and delete Cancelled Leads with booking resolve, snapshots, and cancellation-chain sync.
 tags: [cancellation, booking]
 status: draft
-stale_after: 2026-11-20
+stale_after: 2027-02-28
 resource: src/services/cancellations/cancelledLead.service.ts
 applies_to:
   - src/services/cancellations/cancelledLead.service.ts
@@ -91,13 +91,9 @@ finalizeSheetSync → syncCancellationChainById
 
 - **404** when booking missing
 - **409** when `booking.cancelled` already set. The body is `CancellationAlreadyRecordedError.toHttpBody()`: `{ ok: false, code: "app.conflict", error: "Booked lead is already cancelled", booked_lead_id, existing_cancellation_id }`. The create route has no replay key, so this is what a repeat submit after a lost response gets. Admin shows the named cancellation instead of an error, but only when `booked_lead_id` equals the `booked_lead` it sent. The 409 does not prove that the earlier write came from the same caller or carried the same values. On the `lead_id` path the 409 is thrown before the lead/booking match checks, so a caller using `lead_id` must not treat it as its own save (test: `a repeat cancellation answers 409 naming the existing cancellation`).
-- **409** `Standalone booking cancellation is not supported yet` for **Referral Bookings**, unauthorized leadless bookings, or bookings missing `lead_ref`/`lead_model` that are not leadless
+- **409** `Booked lead is missing linked lead metadata` when a lead-backed booking lost its `lead_ref`/`lead_model`
 
-Leadless cancel is allowed only when the caller passes `allowLeadless: true`. Public create sets that flag when `ingestion_source === "best_relocation_sheet"` (test: `getBookedLeadForCancellation allows explicitly authorized imported leadless booking`). Ordinary public cancel of leadless or referral stays 409.
-
-Create repeats: if the booking is not leadless and still lacks lead metadata → **409** `Referral booking cancellation is not supported yet`.
-
-**Known split (leave open):** gated Granot Release `createCancellation` can cancel a referral without a Lead mirror. Checked-in Release flags stay false. Do not merge that path into this public invariant (`public-v1-referral-cancel-vs-gated-release`).
+**Leadless and Referral bookings cancel on this route since December 21, 2026 (#292).** There is no Lead to mirror. `allowLeadless` is still accepted and changes nothing. Admin still hides Record cancellation for Referral bookings (`canRecordCancellation`), so cancel one through the API until Admin catches up.
 
 Best Relocation import may also pass `requiredSourceConnectionKey`. Lead-attached bookings must be `best_relocation_leads`; leadless bookings must have a matching `createLeadlessBooking` command execution or create throws 400.
 
@@ -119,6 +115,8 @@ Copied from the populated booking so cancellation rows remain usable independent
 | `cancel_date` | Input or defaults to `timestamp` |
 | `timestamp` | Input or `tx.now` / `new Date()` |
 | `refund_amount`, `reason`, `notes`, `cancelled_by` | Request |
+| `kind` | Request, optional: `refund` (money returned) or `cancellation`. Unset on older records and on Granot-case cancellations |
+| `provenance` | Request, optional: `source`, `owner_row`, `plan_checksum`. Set by the backfill tools |
 
 The four correlation snapshot fields are **immutable after insert** (`CancelledLead` pre-validate). Official create (`persistCancelledLeadCreateInTransaction` and `createCancellationForVerifiedBookingInTransaction`) stamps them from the surviving Booking via `snapshotsForCancelledLeadCreate`. Historical consolidation planner insert of CancelledLead stamps from the planned Booking document, not the Sheet Job Number cell. Schema `autoIndex` is false. Named partial index `CANCELLED_LEAD_NORMALIZED_JOB_SNAPSHOT_INDEX` = `cancelled_lead_normalized_job_no_snapshot` on `normalized_job_no_snapshot`.
 
@@ -136,7 +134,7 @@ A pending `BookingLeadReconciliationCase` for the booking is set `dismissed` wit
 
 ## Update (`updateCancelledLead`)
 
-- Patchable: `timestamp`, `cancel_date`, `refund_amount`, `reason`, `notes`, `cancelled_by`.
+- Patchable: `timestamp`, `cancel_date`, `refund_amount`, `reason`, `notes`, `cancelled_by`. Not `kind` or `provenance`.
 - **404** when id unknown.
 - Canonical `updateCancelledLeadInTransaction`: no `CANCELLED_LEAD_CHANGE_PATHS` diffs → **noop** (no save, no Sheet job).
 - Public `updateCancelledLead` always `findByIdAndUpdate` + `cancellation_chain` / `cancelled_lead.update`. Does not touch booking or lead refs.
@@ -189,8 +187,8 @@ Delete tombstone coalesces with pending `cancellation_chain` upserts for the sam
 
 - **One cancellation per booking** — enforced at resolve/create (`booking.cancelled` must be unset).
 - **Job Number rule does not block a Cancellation.** The Booking claim is a raw `$set: { cancelled }` that never changes `job_no`, and the `BookedLead` Job Number check runs only when a Booking is created or its `job_no` changes, so a Booking with a legacy invalid Job can still be cancelled ([bookings.md](./bookings.md#job-number-validation-owner-rule-2026-11-20)).
-- **Public path:** Referral Bookings blocked (409). Leadless cancel only when Best Relocation import sets `allowLeadless`.
-- **Traceability** — lead-attached cancellations store `booked_lead`, `lead_ref`, `lead_model`. Leadless/employee unresolved rows may omit lead refs (schema allows it).
+- **Every booking kind can be cancelled** on the public path: lead-backed, leadless and Referral.
+- **Traceability** — lead-attached cancellations store `booked_lead`, `lead_ref`, `lead_model`. Leadless, Referral and employee unresolved rows omit lead refs (schema allows it).
 - **Do not bypass** `resolveBookedLeadForCancellation`, mirror helpers, or sheet-sync txn scheduling.
 - Cancellation create/update/delete are high-risk; add focused tests when changing unwind order or referral/leadless guards.
 - `domain_revision` defaults to `0`. `change_history_started_at` is a write-once server boundary. Public/admin DTOs cannot set revision metadata. Canonical create/update/delete adapters persist append-only `EntityChange` rows and stamp `last_change_*` in the executor transaction.
@@ -206,7 +204,7 @@ Logger `msg` keys only; nothing is persisted (the Operational Events ledger was 
 
 ## Tests
 
-`cancellationResolver.test.ts` — authorized leadless cancel; CancelledLead validates without Lead metadata.
+`cancellationResolver.test.ts` — leadless cancel; CancelledLead validates without Lead metadata. `ownerBackfillBooking.replica.test.ts` — a no-lead refund cancellation.
 
 ## Related modules
 
