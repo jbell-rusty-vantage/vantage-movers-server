@@ -26,6 +26,7 @@ import granotLifecycleAdminRoutes from "./granot-lifecycle-admin.routes";
 import dailyOperationsAdminRoutes from "./daily-operations-admin.routes";
 import insightsAdminRoutes from "./insights-admin.routes";
 import bookingCompareAdminRoutes from "./booking-compare-admin.routes";
+import { requireOwnerBookingFields } from "../middleware/requireOwnerBookingFields";
 import systemsAdminRoutes from "./systems-admin.routes";
 import jobNumberTimelineAdminRoutes from "./job-number-timeline-admin.routes";
 import extensionUsersAdminRoutes from "./extension-users-admin.routes";
@@ -648,6 +649,7 @@ router.post(
 );
 router.patch(
   "/api/v1/booked-leads/:id",
+  requireOwnerBookingFields,
   handleCanonicalUpdate(
     updateBookedLeadSchema,
     "updateBookedLead",

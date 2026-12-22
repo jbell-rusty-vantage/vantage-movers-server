@@ -67,7 +67,7 @@ import {
   releaseLiveBookingClaims,
   type ReleasedRecordLinkMutation,
 } from "./releaseLiveBookingClaims";
-import { getFormLeadSourceCompanyForBooking } from "./bookingSourceResolver";
+import { getFormLeadSourceCompanyForBooking, resolveOwnerSourceOverride } from "./bookingSourceResolver";
 import { buildBookedLeadWarnings } from "./bookingWarnings";
 import {
   BEST_RELOCATION_INGESTION_SOURCE,
@@ -576,23 +576,32 @@ export async function updateBookedLeadInTransaction(
   if (booking.is_referral_booking && input.source !== undefined && input.source.trim().toLowerCase() !== "referral") {
     throw new V1ServiceError("A Referral booking keeps its Referral source", 409);
   }
+  if (booking.is_referral_booking && input.source_granularity_label !== undefined) {
+    throw new V1ServiceError("A Referral booking keeps its Referral source", 409);
+  }
   if (!standalone && (!booking.lead_ref || !booking.lead_model)) {
     throw new V1ServiceError("Booked lead is missing linked lead metadata", 409);
   }
   const before = booking.toObject() as Record<string, unknown>;
-  const { agent_allocations, agent_allocation_mode, total_binder_amount, ...bookingInput } = input;
+  const { agent_allocations, agent_allocation_mode, total_binder_amount, allow_former_agents, source_granularity_label, ...bookingInput } = input;
   const canonicalBookingInput = { ...bookingInput };
   if (input.merchant !== undefined) {
     canonicalBookingInput.merchant = await resolveActiveMerchantName(input.merchant);
   }
   Object.assign(booking, canonicalBookingInput);
+  // Naming the source it already has changes nothing, so a repeat stays a no-op.
+  if (source_granularity_label !== undefined && booking.source_granularity?.label !== source_granularity_label) {
+    const { source, source_granularity } = await resolveOwnerSourceOverride(source_granularity_label, tx);
+    booking.source = source;
+    booking.set("source_granularity", source_granularity);
+  }
   if (input.deposit_amount !== undefined) {
     booking.over_2000 = input.deposit_amount > 2000;
     booking.over_4000 = input.deposit_amount > 4000;
   }
   const warnings: string[] = [];
   if (agent_allocations) {
-    const resolvedAllocations = await resolveAgentAllocations(agent_allocations);
+    const resolvedAllocations = await resolveAgentAllocations(agent_allocations, { includeInactive: allow_former_agents === true });
     const nextAllocations =
       agent_allocation_mode === "replace"
         ? resolvedAllocations
