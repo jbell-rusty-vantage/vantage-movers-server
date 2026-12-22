@@ -382,7 +382,7 @@ test("estimates apply fills a RingCentral Call Lead and leaves a conflicting or 
     assert.equal(quoted?.cubic_feet, 250);
     assert.deepEqual(quoted?.move_date, STORED_MOVE_DATE);
     assert.equal(quoted?.phone_number, quotedPhone);
-    assert.equal(quoted?.name, LIVE_NAME);
+    assert.equal(quoted?.name, "Granot Customer", "a qualified Granot row updates a Call Lead's current name");
 
     // Recollection has a new operation ID. Replaying the old key alone cannot prove convergence.
     const nextRun = objectId().toHexString();
