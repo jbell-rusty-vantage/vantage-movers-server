@@ -74,6 +74,8 @@ Checked-in lifecycle defaults stay processing and shadow true, and all eight eff
 
 Use the two-page login in `openGranotAuthenticatedSession` (cookie jar plus the session id). After the user POST lands on `mv~mainmenuwc~{session}~LOGIN`, open Estimates in Process. Do not request `mprep` on this operation.
 
+**One login per wake-up (December 22, 2026).** The automation consumer wraps its runs in `withSharedGranotSession`: the first collection logs in, and every later run in the same wake-up reuses that session in memory, sending its requests through its own transport (lease checks, Pool request budget). A wake-up starts new runs for up to `GRANOT_WAKEUP_BUDGET_MS` (90 s), then continues on a fresh wake-up. Any collection error drops the session, so the next collection logs in again. Sessions are never persisted. Before this change each of the roughly 142 runs in a sweep logged in separately.
+
 | Step | Request |
 | --- | --- |
 | Network Login | `GET /wc.dll?mp~NetLogonWc~VANTAGE`, then POST `LOGON_USER`, `PASSWORD` and `LOGON=Login`. Drop `SAVEPASS`. |

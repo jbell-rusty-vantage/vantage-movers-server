@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import * as cheerio from "cheerio";
 import type { Element } from "domhandler" with { "resolution-mode": "import" };
@@ -7,6 +8,7 @@ import {
   GranotUnverifiedPageError,
   GranotCollectorError,
   openGranotAuthenticatedSession,
+  type GranotAuthenticatedSession,
   type GranotCollectorCredentials,
   type GranotCollectorDependencies,
   type GranotReportRow,
@@ -24,6 +26,19 @@ export type EstimatesCollectionRequest = EstimatesCollectionControls & {
   dateWindow: { from: string; to: string };
   credentials: GranotCollectorCredentials;
 };
+
+/** One Granot login shared by every Estimates collection in a consumer wake-up (memory only). */
+type SharedGranotSession = { session?: GranotAuthenticatedSession; transport: typeof fetch };
+const sharedGranotSession = new AsyncLocalStorage<SharedGranotSession>();
+
+/**
+ * Runs `work` with one Granot login shared by every Estimates collection inside it. Each run still
+ * sends its requests through its own transport (lease checks, Pool request budget). A collection
+ * error drops the session, so the next collection logs in again. The session is never stored.
+ */
+export function withSharedGranotSession<T>(work: () => Promise<T>): Promise<T> {
+  return sharedGranotSession.run({ transport: globalThis.fetch }, work);
+}
 
 /**
  * Follow-Up Estimates on Estimates in Process. Reuses the two-page login.
@@ -47,6 +62,8 @@ export async function collectEstimatesInProcess(
   try {
     return await collectEstimatesInProcessOnce(input, budgetedDependencies);
   } catch (error) {
+    const shared = sharedGranotSession.getStore();
+    if (shared) shared.session = undefined;
     if (!(error instanceof GranotCollectorError) ||
         (error.code !== "invalid_session" && !(error instanceof GranotUnverifiedPageError))) {
       throw error;
@@ -70,10 +87,17 @@ async function collectEstimatesInProcessOnce(
       return response;
     }) as typeof fetch,
   } : dependencies;
-  const session = await openGranotAuthenticatedSession(
-    input.credentials,
-    guardedDependencies,
-  );
+  const shared = sharedGranotSession.getStore();
+  let session: GranotAuthenticatedSession;
+  if (shared) {
+    shared.transport = guardedDependencies.fetch ?? globalThis.fetch;
+    session = shared.session ??= await openGranotAuthenticatedSession(input.credentials, {
+      ...guardedDependencies,
+      fetch: ((url, init) => shared.transport(url, init)) as typeof fetch,
+    });
+  } else {
+    session = await openGranotAuthenticatedSession(input.credentials, guardedDependencies);
+  }
   for (const window of input.additionalDateWindows ?? []) {
     const problem = getGranotDateWindowProblem(window);
     if (problem) throw new GranotCollectorError("invalid_request", problem);

@@ -6,6 +6,7 @@ import { buildGranotStatementFromCollectedRow } from "./lifecycleStatement";
 import {
   collectEstimatesInProcess,
   parseEstimatesInProcessHtml,
+  withSharedGranotSession,
 } from "./estimatesInProcess";
 import { GranotCollectorError, GranotRequestTimeout, isGranotAccessFailure, openGranotNetworkSession } from "./index";
 
@@ -72,6 +73,34 @@ test("Estimates retries an unverified provider page once and records only comple
       assert.deepEqual(coverage, persistent ? [] : [2]);
       assert.equal(requests, replies.length);
     }
+  }
+});
+
+test("one wake-up shares one Granot login across collections, each on its own transport", async () => {
+  const token = "12345678-1234-1234-1234-123456789abc";
+  const route = (url: string, post: boolean) =>
+    /NetLogonWc/.test(url) ? '<form action="/network"></form>'
+      : /\/network$/.test(url) ? '<form action="/user"></form>'
+        : /\/user$/.test(url) ? `<a href="/wc.dll?mv~menu~${token}">Menu</a>`
+          : post ? ESTIMATES_HTML : ESTIMATES_FORM;
+  const credentials = { networkUsername: "test", networkPassword: "test", username: "test", password: "test" };
+  const request = { dateWindow: { from: "10/12/2026", to: "10/12/2026" }, credentials };
+  for (const shared of [true, false]) {
+    let logins = 0;
+    const seen: string[] = [];
+    const transport = (name: string): typeof fetch => async (url, init) => {
+      if (/NetLogonWc/.test(String(url))) logins++;
+      seen.push(name);
+      return new Response(route(String(url), init?.method === "POST"));
+    };
+    const twoRuns = async () => {
+      await collectEstimatesInProcess(request, { fetch: transport("first") });
+      seen.length = 0;
+      await collectEstimatesInProcess(request, { fetch: transport("second") });
+    };
+    await (shared ? withSharedGranotSession(twoRuns) : twoRuns());
+    assert.equal(logins, shared ? 1 : 2, shared ? "shared" : "separate");
+    assert.ok(seen.length && seen.every((name) => name === "second"), "the second run's requests use its own transport");
   }
 });
 
