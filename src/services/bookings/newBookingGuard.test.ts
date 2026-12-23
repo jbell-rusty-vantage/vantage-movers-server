@@ -98,6 +98,8 @@ test("Book lead: a job number different from the lead's needs a stored reason (O
   const cases: Array<[string, unknown, string | undefined, string | undefined, string | null]> = [
     ["same job, spacing and case", "p5562401", " P5562401 ", undefined, null],
     ["same job, reason dropped", "5562401", "5562401", reason, null],
+    ["same job, only the prefix differs", "P5562401", "5562401", undefined, null],
+    ["same digits inside a longer number", "P15562401", "5562401", undefined, "error"],
     ["lead has no job", undefined, "5562401", undefined, null],
     ["different job with reason", "5562401", "5562499", `  ${reason}  `, reason],
     ["different job, no reason", "5562401", "5562499", undefined, "error"],
