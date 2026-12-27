@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 import * as cheerio from "cheerio";
 import type { Element } from "domhandler" with { "resolution-mode": "import" };
 import { logger } from "../../logger";
+import { parseGranotCityState, parseGranotZip } from "../../utils/location/granotLocation";
+import { STATE_TO_CODE } from "../../utils/location/stateNamesToCodes";
 import {
   getGranotDateWindowProblem,
   GranotUnverifiedPageError,
@@ -19,7 +21,19 @@ import { collectVerifiedEstimates, type EstimatesCollectionControls } from "./es
 
 export type { EstimatesCollectionCoverage } from "./estimatesCollection";
 
-const REQUIRED_HEADERS = ["job_no", "open_date", "follow_up", "user", "customer", "source", "ref_no", "email", "phone1", "phone2", "from_city", "from_state", "from_zip", "to_city", "to_state", "to_zip", "move_date", "cf"];
+const REQUIRED_HEADERS = ["job_no", "open_date", "follow_up", "user", "customer", "source", "ref_no", "email", "phone1", "phone2", "move_date", "cf"];
+const SPLIT_LOCATIONS = ["from_city", "from_state", "from_zip", "to_city", "to_state", "to_zip"];
+const STATE_CODES = new Set(Object.values(STATE_TO_CODE));
+
+/** The combined report renders both endpoints as "City , ST ZIP". Never guess partial routes. */
+function combinedLocation(cell: string | undefined) {
+  const match = cell?.match(/^([^,]+,\s*[A-Za-z]{2})\s+(\d{5})$/);
+  if (!match) return;
+  const location = parseGranotCityState(match[1]);
+  const zip = parseGranotZip(match[2]);
+  if (!location || !zip || !STATE_CODES.has(location.state) || !/\p{L}/u.test(location.city)) return;
+  return { ...location, zip };
+}
 
 export type EstimatesCollectionRequest = EstimatesCollectionControls & {
   additionalDateWindows?: Array<{ from: string; to: string }>;
@@ -139,7 +153,10 @@ export function parseEstimatesInProcessHtml(html: string): {
   if (candidates.length !== 1) { diagnostics.push(candidates.length ? "multiple_results_tables" : "expected_results_table_missing"); return result; }
   const { table, headerRow } = candidates[0]!;
   const headers = headerNames($, headerRow);
-  if (REQUIRED_HEADERS.some(header => !headers.includes(header)) || headers.filter(Boolean).length !== new Set(headers.filter(Boolean)).size || headers.includes("no")) {
+  const splitCount = SPLIT_LOCATIONS.filter(header => headers.includes(header)).length;
+  const combined = headers.includes("origin") && headers.includes("destination") && splitCount === 0;
+  const split = splitCount === SPLIT_LOCATIONS.length && !headers.includes("origin") && !headers.includes("destination");
+  if ((!combined && !split) || REQUIRED_HEADERS.some(header => !headers.includes(header)) || headers.filter(Boolean).length !== new Set(headers.filter(Boolean)).size || headers.includes("no")) {
     diagnostics.push("required_headers_missing_or_ambiguous"); return result;
   }
   const rows = ownRows($, table), headerIndex = rows.indexOf(headerRow);
@@ -162,7 +179,17 @@ export function parseEstimatesInProcessHtml(html: string): {
       raw[field] = lines[0] ?? "";
       raw[field === "move_date" ? "move_date_end_evidence" : `${field}_annotation_evidence`] = lines.slice(1).filter(Boolean).join(" ");
     }
+    if (combined) {
+      const from = combinedLocation(raw.origin), to = combinedLocation(raw.destination);
+      if (from && to) {
+        Object.assign(raw, {
+          from_city: from.city, from_state: from.state, from_zip: from.zip,
+          to_city: to.city, to_state: to.state, to_zip: to.zip,
+        });
+      }
+    }
     const values = adaptEstimatesRow(raw);
+    if (combined && !raw.from_city) values.estimates_hold_reason ??= "invalid_combined_location";
     if (!values.job_no) values.estimates_hold_reason = "missing_job_number";
     else if (!values.source) values.estimates_hold_reason = "missing_source";
     else if (!values.open_date || getGranotDateWindowProblem({ from:values.open_date, to:values.open_date })) values.estimates_hold_reason = "invalid_open_date";
