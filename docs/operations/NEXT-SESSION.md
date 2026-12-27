@@ -1,5 +1,7 @@
 # Resume the server optimization sprint from main
 
+**December 27 · Granot Estimates.** Verify the next fresh ALL and Pool slots against their frozen windows after the [combined-column parser change](../knowledge/services/granot-http-collector.md#estimates-location-columns-december-27-2026). The read-only report verified 171 of 171 transactions, with one malformed route held. Review failed slots separately. Do not infer historical recovery from a fresh sweep.
+
 **December 21 · Lead change pages.** Before release, check query plans on high-volume leads. The entity/time index covers the lead filter but lacks the descending ObjectId tie-break. Verify two pages against a known lead and confirm consumer response size limits before increasing the default.
 
 **December 18 Admin integration.** [Workspace contracts and configuration](grouped-workspaces.md) cover linked field checks, Registry images, pending-case inventory and Insights. The separate optimization sequence and employee backend retirement remain unchanged.
