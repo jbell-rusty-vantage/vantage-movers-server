@@ -178,6 +178,32 @@ test("provider ignoring requested Open Date partitions fails closed", async () =
 });
 
 
+test("combined Estimates routes preserve canonical fields, hold malformed rows and reject mixed layouts", async () => {
+  const html = `<h1>Follow-Up Estimates, Total of: 1 Transactions</h1><table>
+    <tr><th>Job No</th><th>Open Date</th><th>Type</th><th>Follow Up</th><th>User</th><th>Customer</th>
+    <th>Email</th><th>Phone1</th><th>Phone2</th><th>Origin</th><th>Destination</th><th>Miles</th>
+    <th>Move Date</th><th>CF</th><th>Lbs</th><th>Rate</th><th>Estimate</th><th>Ref No</th><th>Source</th></tr>
+    <tr><td>P5562366</td><td>10/12/2026</td><td></td><td>prior: Pool</td><td>DEV</td><td>Sample</td>
+    <td></td><td>3055550123</td><td></td><td><b>East Boston , MA 02128 </b></td><td>St. Paul, MN 55101</td>
+    <td></td><td>10/20/2026</td><td>250</td><td></td><td></td><td></td><td>001REF</td><td>Synthetic</td></tr></table>`;
+  const sources = await collectVerifiedEstimates({ sessionToken: "test", request: async (_, init) => init ? html : ESTIMATES_FORM },
+    { from: "10/12/2026", to: "10/12/2026" }, { selection: "pool" });
+  const row = sources[0]!.sections.followUpEstimates[0]!;
+  assert.equal(row.values.estimates_hold_reason, undefined);
+  const statement = buildGranotStatementFromCollectedRow({ row, sourceLabel: "Synthetic", section: "followUpEstimates" });
+  assert.deepEqual([statement.from_city, statement.from_state, statement.from_zip, statement.to_city, statement.to_state, statement.to_zip],
+    ["East Boston", "MA", "02128", "St. Paul", "MN", "55101"]);
+  for (const invalid of [", 0", "", "Unknown, ZZ 55101", "St. Paul, MN 00000", "A, B, MN 55101", "St. Paul, MN 5510"]) {
+    const held = parseEstimatesInProcessHtml(html.replace("St. Paul, MN 55101", invalid)).sources[0]!.sections.followUpEstimates[0]!;
+    assert.equal(held.values.estimates_hold_reason, "invalid_combined_location");
+    assert.equal(held.values.from_zip, undefined);
+  }
+  for (const headers of ["", "<th>Origin</th>", "<th>Destination</th><th>From Zip</th>"]) {
+    assert.deepEqual(parseEstimatesInProcessHtml(html.replace("<th>Destination</th>", headers)).diagnostics,
+      ["required_headers_missing_or_ambiguous"]);
+  }
+});
+
 test("provider multiline move date extracts canonical start and preserves end evidence", () => {
   for (const [cell, expected, end] of [
     ['<b>10/20/2026<br> / / </b>','10/20/2026','/ /'],

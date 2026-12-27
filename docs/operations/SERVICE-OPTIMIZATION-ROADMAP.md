@@ -1,5 +1,7 @@
 # Server optimization: sequence and progress
 
+**December 27 · Granot Estimates.** Production collection encountered a changed location layout. The collector supports [both report layouts](../knowledge/services/granot-http-collector.md#estimates-location-columns-december-27-2026) with the same totals, scope and deadline checks. Four offline suites passed 22 tests. The 20-second network login timeout and exhausted-retry escalation remain unchanged.
+
 **December 21 · Lead change pages.** The read-only history/lead route accepts change_limit (1–500, default 50), change_cursor and changes_only=true. Follow data.change_page.next_cursor while has_more is true using the same model and ID. Pages seek by descending applied_at then _id. Changes-only responses contain lead identity, changes and change_page. Other history collections retain their own bounds. Exhausting changes does not establish completeness beyond retention.
 
 **December 18 Admin integration.** [Workspace contracts and configuration](grouped-workspaces.md) cover linked field checks, Registry images, pending-case inventory and Insights. The separate optimization sequence and employee backend retirement remain unchanged.

@@ -45,6 +45,10 @@ The collector authenticates the Granot session and verifies the selectors, direc
 
 The browser extension uses its own lifecycle ingestion endpoints. The scheduled collector and extension share the canonical authority for Lead mutations.
 
+### Estimates location columns (December 27, 2026)
+
+The report has two supported layouts. Older reports supply six separate city, state and ZIP columns. The current report supplies `Origin` and `Destination` as `City , ST ZIP`. A page must use exactly one complete layout. Duplicate, mixed or incomplete headers stop collection. Combined locations use the shared state code list and five-digit ZIP parser, preserving leading zeros. When either endpoint cannot be verified, both locations are withheld and the row is held from planning. A malformed row still counts toward the report total. Check held rows separately from coverage.
+
 ### Outreach job navigation (paused, 2026-10-30)
 
 The shared-user Outreach opening endpoint is paused pending account-context qualification. `jobFormLink.ts` remains the historical lookup implementation and its strict page verifier is reused, but the Desk never calls its credential-user lookup. Other desks display **Attempting auth fix.** The separate Josh-only `granot-session-link` pilot uses `sessionJobLink.ts`: company/network authentication only, supplied user-context identity checked against Josh's configured Granot username, then a matching job lookup. It never submits the automation user's login or saves the rep's context. See the Desk Service for authorization, transient handling, browser GET handoff and evidence.
