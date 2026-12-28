@@ -43,6 +43,7 @@ Form routing and column U were verified at `95743490` (December 7, 2026). The No
 
 - **Call Lead billing, 2026-11-03:** "only RingCentral inbound queue qualification may create a Call Lead or make it eligible for Calls reporting and lead billing." Preserved historical RingCentral qualification and the Best Relocation inventory and final import are the only other admissions. Official Booking and Cancellation rows remain reportable.
 - **Master Leads Calls tab, 2026-11-20:** "No backfill or major change on the Master Leads Calls tab. The Owner handles removals and inspection there manually. Rule: only RingCentral-queue-qualified Call Leads get minted and take part in the lifecycle." This page therefore documents current behavior for excluded rows and proposes no Sheet Sync change that would remove Calls-tab rows automatically. See [Excluded Leads and their existing rows](#excluded-leads-and-their-existing-rows).
+- **Main Site line, 2026-12-28:** Call Leads dialed on **(888) 477-9232** are tracked in Mongo only, because they clog the billing sheets. See [Lines kept off the lead sheets](#lines-kept-off-the-lead-sheets).
 
 ## The eight tabs
 
@@ -261,6 +262,16 @@ Only Call Leads can be excluded. A Call is `excluded` when it has no reporting a
 The five legacy June 9 Calls left after the formula-phone repair (Calls rows 234, 235, 246, 247 and Duplicate Calls row 23) belong to this population.
 
 **Owner decision, November 20.** The Owner handles removals and inspection on the Calls tab manually, with no backfill. The review's open option to "have Sheet Sync remove the rows of any Lead whose disposition is `excluded`" is superseded by that directive for the Calls tab. Canonical deletion and `no_sync` would also remove rows in code; both are Owner choices and are not proposed here.
+
+## Lines kept off the lead sheets
+
+`noSyncLead.ts:isLeadSheetExcludedCall` matches a Call Lead by the line it was dialed on (`ringcentral.target_phone_number`). The Owner's list holds one line: (888) 477-9232, since 2026-12-28.
+
+- No create, enrichment, Granot update, booking or cancellation writes these Calls to Calls, Duplicate Calls or Bad Call Leads. The job completes with no Lead writes.
+- Their Bookings and Cancellations still reach Booked Deals and Cancelled Deals.
+- Lead creation, CPL, duplicates, the Desk and Mongo reports are unchanged. Main Site **Forms** still reach the sheets.
+- No backfill: rows written before the rule stay as they were, neither updated nor removed. Setting `no_sync` or deleting the Lead still removes its row.
+- Sheet checks return `not_expected` with reason `excluded_number`.
 
 ## No-Sync
 

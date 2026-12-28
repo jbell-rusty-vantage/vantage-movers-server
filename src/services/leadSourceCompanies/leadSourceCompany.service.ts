@@ -109,7 +109,6 @@ const LEGACY_RINGCENTRAL_INBOUND_NUMBERS_BY_LABEL: Record<string, string[]> = {
   "TBM Prime Inbounds": ["+18883083612"],
   "Top10 Inbounds": ["+18887240625"],
   "Main Site Inbounds": ["+18884779232"],
-  "GetMovers Inbounds": ["+18883971005"],
 };
 
 export async function ensureLeadSourceCompaniesSeeded(): Promise<void> {

@@ -18,7 +18,7 @@ import {
   syncFormLeadToSheets,
 } from "../googleSheets.service";
 import { getLinkedLead } from "../leads/sourceLeadLookup.service";
-import { noSyncAppliesToNormalTabs } from "./noSyncLead";
+import { isLeadSheetExcludedCall, noSyncAppliesToNormalTabs } from "./noSyncLead";
 import {
   syncAndStore,
   type SheetSyncDocument,
@@ -141,6 +141,10 @@ export async function syncSourceLead(
     return;
   }
   if (leadModel === "CallLead") {
+    if (isLeadSheetExcludedCall({ ringcentral: lead.get("ringcentral") })) {
+      logger.info({ msg: "sheet_sync.call_lead.excluded_number.skipped", leadId: lead._id.toString() });
+      return;
+    }
     if (lead.get("created_on_unmatched") === true) {
       logger.info({
         msg: "sheet_sync.call_lead.created_on_unmatched.skipped",

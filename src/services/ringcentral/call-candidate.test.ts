@@ -62,10 +62,8 @@ test("RingCentral inbound target numbers resolve to configured source metadata",
     sourceLabel: "10best Inbounds",
     sourceCompany: "tbm_leads",
   });
-  assert.deepEqual(resolveRingCentralInboundSource("(888) 397-1005"), {
-    sourceLabel: "GetMovers Inbounds",
-    sourceCompany: "get_movers_leads",
-  });
+  // Retired by the Owner on 2026-12-28.
+  assert.equal(resolveRingCentralInboundSource("(888) 397-1005"), null);
   assert.equal(resolveRingCentralInboundSource("+15555555555"), null);
 });
 
