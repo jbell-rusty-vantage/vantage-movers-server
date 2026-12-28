@@ -33,7 +33,9 @@ async function getZippopotamusStateCodeForZip(
   }
 
   try {
-    const response = await fetch(`https://api.zippopotam.us/us/${zip}`);
+    const response = await fetch(`https://api.zippopotam.us/us/${zip}`, {
+      signal: AbortSignal.timeout(4_000),
+    });
     if (!response.ok) {
       return undefined;
     }

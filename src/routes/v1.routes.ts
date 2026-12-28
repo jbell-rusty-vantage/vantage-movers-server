@@ -17,7 +17,7 @@ import {
 import { withRuntimeDomainOverrides } from "../config/domain";
 import { logger as rootLogger } from "../logger";
 import { requireApiSecret } from "../middleware/requireApiSecret";
-import { isTop10WebsiteIntake } from "../services/leads/top10GranotRecovery";
+import { isWebsiteIntake } from "../services/leads/websiteGranotRecovery";
 import { createWebsiteFormWithRecovery } from "../services/leads/formIntakeRecovery";
 import type { VantageAuthContext } from "../middleware/requireApiSecret";
 import extensionAuthRoutes from "./extension-auth.routes";
@@ -2268,7 +2268,7 @@ async function handleCreateFormLeadRequest(
     const intake = { data: parsed, context: existingWriteContextFromRequest({
       req, command_name: "createFormLead", payload: parsed,
     }) };
-    const recoverable = logPrefix === "form_lead" && isTop10WebsiteIntake(intake);
+    const recoverable = logPrefix === "form_lead" && isWebsiteIntake(intake);
     const outcome = recoverable
       ? await createWebsiteFormWithRecovery(intake)
       : { kind: "created" as const, data: (await runExistingCreateFormLead(intake)).data };

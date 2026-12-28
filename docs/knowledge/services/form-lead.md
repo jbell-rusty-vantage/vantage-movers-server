@@ -59,7 +59,21 @@ Public `ingestFormLead` always assigns `ingestion_origin: "wordpress_form"` and 
 | 4. Persist + Sheet Sync intent | Atomic in queued mode via `runSheetSyncWrite`: save Form Lead with `duplicate` flag; `post_to_granot = post_to_granot && !duplicate`. `wordpress_submission_key` is stripped before persist. |
 | 4b. Form Fill (non-duplicates only) | `markMatchingCallLeadsWithFormFill` reads Call Leads, not Form Leads. Source scope is `source_company`, or `$or` of `lead_source_company` and `source_company` when a Lead Source Company is set. Phone is re-checked after a `normalized_phone_number` or regex sieve. Only reporting-eligible Calls (`reportingEligibleCallLeadFilter`) are candidates, and only the first 25 by `_id` inline; `form_fill_work` (scheduled for every new Form) drains the rest. Leads already `form_fill: true` are excluded. Each flip sets `form_fill=true` and returns a `call_lead.form_fill.update` job for the caller to persist in the same txn. One `command_execution_id` covers every flip. |
 | 4c. Enqueue | `source_lead` / `form_lead.create` unless persisted `no_sync === true` |
-| 5. Post-commit | See **Post-save order** below |
+| 5. Post-commit | See **Delivery and recovery** below |
+
+### Website sources
+
+Every website form asks this server to post to Granot. It is their only path there.
+
+| Page | `source_company` | `source_company_site` | Granot label |
+|---|---|---|---|
+| vantagemoves.com/ | `main_site` | `vantagequotes.com` | Main Site Forms |
+| vantagemoves.com/top10 | `top10_leads` | `vantagemoves.com/top10` | Top10 Forms |
+| vantagemoves.com/tbm | `tbm_leads` | `vantagequotes.com/tbm` | TBM Forms |
+| vantagemoves.com/tbm-primes | `tbm_prime_leads` | `vantagequotes.com/tbm-primes` | TBM Prime Forms |
+| vantagehomemovers.com | `main_site` | `vantagehomemovers.com` | Main Site Forms |
+
+The old WordPress pages post to Granot through their own webhooks and send `post_to_granot: false` on purpose. The GetMovers page is retired (December 28, 2026); its source remains for history.
 
 ### Delivery and recovery
 
@@ -67,7 +81,7 @@ An eligible nonduplicate Form Lead and its pending Granot delivery are written i
 
 The five-minute `/api/cron/form-intake-recovery` job sends pending work. Inline delivery and the job contend for one Mongo claim per lead. HTTP 429 and connection failures known to precede transmission can retry up to five total normal attempts. A timeout, uncertain server error or interrupted send is held for review in `form_lead_granot_deliveries`. Check Granot for the lead before re-sending. Existing leads without a delivery record are never bulk-posted.
 
-For the proprietary Top 10 form, a validated, authenticated create that fails operationally first saves the submission to `form_intake_recovery` and attempts Granot independently. If Mongo is unavailable, a production Vercel Queue holds the submission for up to seven days. Its delivery worker posts to Granot without Mongo and hands a separate backfill message the original payload and gateway outcome. If queue publication also fails, the route attempts Granot directly. The outage path uses the Top10 Forms label and preserves an empty partner reference. Duplicate checks resume when Mongo is reachable. During a complete outage the Owner accepts a possible duplicate, including a worker interrupted after the POST and before the result handoff.
+For the website forms above (`websiteGranotRecovery.ts:isWebsiteIntake`; Top 10 only until December 28, 2026), a validated, authenticated create that fails operationally first saves the submission to `form_intake_recovery` and attempts Granot independently. If Mongo is unavailable, a production Vercel Queue holds the submission for up to seven days. Its delivery worker posts to Granot without Mongo and hands a separate backfill message the original payload and gateway outcome. If queue publication also fails, the route attempts Granot directly. The outage path uses the page's own Granot label and preserves an empty partner reference. Duplicate checks resume when Mongo is reachable. During a complete outage the Owner accepts a possible duplicate, including a worker interrupted after the POST and before the result handoff.
 
 A durable recovery returns HTTP 202 with `capture_status: queued`. `granot_only` means Granot confirmed acceptance while storage and queuing could not be confirmed. If all three fail, the route returns an error. Recovery reuses the original command and lead IDs. A confirmed gateway receipt suppresses a second post on Mongo backfill. After twelve failed Mongo processing attempts the recovery receipt is retained for manual review. Operators can locate exceptions by receipt ID and the `form_intake.*` events.
 

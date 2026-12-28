@@ -62,6 +62,8 @@ export type GoogleGeocodeResponse = {
   }>;
 };
 
+/** ZIP lookups run inside the form-lead transaction, so a hung provider must not cost the lead. */
+const LOOKUP_TIMEOUT_MS = 4_000;
 const GOOGLE_GEOCODING_ENDPOINT = "https://geocode.googleapis.com/v4/geocode/address";
 
 let cachedAuthContext: Promise<GoogleMapsAuthContext> | null = null;
@@ -84,6 +86,7 @@ export async function getGoogleStateCodeForZip(
     url.searchParams.set("address.regionCode", "US");
 
     const response = await fetch(url, {
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
       headers: {
         Authorization: `Bearer ${token}`,
         "X-Goog-User-Project": projectId,
@@ -164,6 +167,7 @@ export async function checkGoogleMapsGeocodingHealth(
     url.searchParams.set("address.regionCode", "US");
 
     const response = await fetch(url, {
+      signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
       headers: {
         Authorization: `Bearer ${token}`,
         "X-Goog-User-Project": projectId,

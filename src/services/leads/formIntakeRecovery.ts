@@ -4,7 +4,7 @@ import { ZodError } from "zod";
 import { getMongoDatabaseName, isTestMode } from "../../config/domain";
 import { generateLeadId } from "../../utils/ids";
 import { rememberOutageDelivery, type GranotEvidence } from "../crm/formLeadDelivery";
-import { isTop10WebsiteIntake, postTop10WhileMongoOffline, sendRetainedTop10 } from "./top10GranotRecovery";
+import { isWebsiteIntake, postWhileMongoOffline, sendRetainedForm } from "./websiteGranotRecovery";
 import { connectMongo } from "../../db";
 import { logger } from "../../logger";
 import { createFormLeadSchema, type CreateFormLeadInput } from "../../validation/v1.validation";
@@ -61,13 +61,13 @@ const recovery = {
   create: (intake: FormIntake) => runExistingCreateFormLead({
     ...intake, intakeLeadId: new mongoose.Types.ObjectId(intake.context.command_id),
   }),
-  retain: retainFormIntake, enqueue: queueIntake, sendRetained: sendRetainedTop10, sendOffline: postTop10WhileMongoOffline,
+  retain: retainFormIntake, enqueue: queueIntake, sendRetained: sendRetainedForm, sendOffline: postWhileMongoOffline,
 };
 
 export async function consumeFormRecovery(message: FormRecoveryMessage, overrides: Partial<typeof recovery> = {}) {
   const deps = { ...recovery, ...overrides };
   const intake = { ...message.intake, data: createFormLeadSchema.parse(message.intake.data) };
-  if (!isTop10WebsiteIntake(intake)) throw new Error("Unexpected form recovery source");
+  if (!isWebsiteIntake(intake)) throw new Error("Unexpected form recovery source");
   if (message.kind === "backfill") {
     await deps.retain(intake, message.evidence);
     return;
@@ -167,7 +167,7 @@ export async function drainFormIntakes() {
       await work.deleteOne({ _id, attempts: claimed.attempts });
     } catch (error) {
       if (isOperationalFailure(error)) {
-        try { await sendRetainedTop10(claimed.intake as FormIntake); }
+        try { await sendRetainedForm(claimed.intake as FormIntake); }
         catch { logger.error({ msg: "form_intake.retained_granot_failed", receipt: _id }); }
       }
       const review = !isOperationalFailure(error) || claimed.attempts >= 12;

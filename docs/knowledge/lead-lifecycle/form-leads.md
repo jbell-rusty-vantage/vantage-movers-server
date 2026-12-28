@@ -69,7 +69,7 @@ No Form is minted by RingCentral, by a Call, by Sheet Sync, by Form Fill, or by 
 
 | Rule | Source | Detail |
 |---|---|---|
-| Route | `src/routes/v1.routes.ts` L534 (`router.post("/api/v1/form-leads", handleCreateFormLead)`), `handleCreateFormLeadRequest` L2163–L2277 | Parses `createFormLeadSchema`, builds the context with `existingWriteContextFromRequest`, calls `runExistingCreateFormLead`, returns 201. `/api/v1/create-form-test` (L533, `handleCreateFormLeadTest` L2153–L2161) runs the same handler under `{ testMode: true, sheetSyncMode: "legacy" }`. |
+| Route | `src/routes/v1.routes.ts` L534 (`router.post("/api/v1/form-leads", handleCreateFormLead)`), `handleCreateFormLeadRequest` L2163–L2277 | Parses `createFormLeadSchema`, builds the context with `existingWriteContextFromRequest`, calls `runExistingCreateFormLead`, returns 201. Our own website forms go through `createWebsiteFormWithRecovery` and can return 202 when the lead was retained instead of created ([delivery and recovery](../services/form-lead.md#delivery-and-recovery)). `/api/v1/create-form-test` (L533, `handleCreateFormLeadTest` L2153–L2161) runs the same handler under `{ testMode: true, sheetSyncMode: "legacy" }`. |
 | Payload contract | `src/validation/v1/leads.validation.ts:createFormLeadSchema` L129–L153 | Strict. `source_company` defaults to `not_provided`; `post_to_granot` defaults `false`; `crm_company_label` defaults `"Main Site Forms"` (logged only). `local` is refused unless `ingestion_source === "best_relocation_sheet"`. Requires a name, first name or last name. Clients cannot send `duplicate`, `bad_lead`, `ingestion_origin`, `external_sheet_review`, `cpl` or any snapshot. |
 | Actor | `src/services/domainCommands/existingWriteContext.ts:compatibilityActorFromAuth` L86–L142 | Extension user with the owner role → owner. API secret plus `x-vantage-admin-role: owner|admin`, user ID and email headers → owner/admin. Scoped key → system actor `vantage-scoped-api-key:<fingerprint>` with the fingerprint lower-cased (`existingWriteContext.ts` L63–L80, `types.ts` L73). Bare API secret → system actor. Anything else throws. |
 | Provenance origin | same file L21–L49 | Always `vantage_admin` for this route. |
@@ -124,12 +124,14 @@ Fields written at insert (`writeTheFormLead` L428–L463):
 
 ### After commit (`completeFormLeadIngestion` L235–L324)
 
+**Superseded order (December 1, 2026).** Granot now runs first, through `crm/formLeadDelivery.ts:deliverFormLead`. The pending delivery row is written in the lead's own transaction, and Sheets, messaging and reporting failures are isolated from it. `postTheLeadToGranotWhenDue` no longer exists. Retry and review states are in [delivery and recovery](../services/form-lead.md#delivery-and-recovery). The table keeps the November order for the other effects.
+
 | Order | Effect | Source |
 |---|---|---|
 | 1 | `lead.cpl.missing_rate` error log when the snapshot status is `missing_rate` | `reportAMissingCplRate` L516–L531 |
 | 2 | Lead message dispatch or queue (never throws) | L276 |
 | 3 | `finalizeSheetSync` for every job from step 16 (in queued mode this wakes the drain) | L280–L282 |
-| 4 | CRM Posting: `submitFormLeadToCrm` when `post_to_granot`; otherwise log `crm.form_lead.submit.skipped` | `postTheLeadToGranotWhenDue` L533–L559 |
+| now first | Granot: `submitFormLeadToCrm` when `post_to_granot` and not a duplicate; otherwise log `crm.form_lead.submit.skipped` | `crm/formLeadDelivery.ts:deliverFormLead` |
 | 5 | Structured logs `lead.form.created`, `lead.form.duplicate_detected`, `lead.form.call_leads_marked_form_fill` | `logWhatTheOwnerNeedsToKnow` L561–L602 |
 | 6 | Daily Operations fact `form_lead.created` or `form_lead.duplicate`, dedupe key `form_lead:<id>:created|duplicate` | `dailyOperations/recordDomainFacts.ts:recordFormLeadDailyOperationsFact` L173–L215 |
 | 7 | Contact Number `lead_link` wake (bounded, never throws) | `existingWrites.ts` L156–L163 |
