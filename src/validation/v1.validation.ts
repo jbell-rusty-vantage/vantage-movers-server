@@ -30,6 +30,7 @@ export {
   createFormLeadSchema,
   updateFormLeadSchema,
   searchFormLeadsSchema,
+  granotDeliveryIssuesQuerySchema,
   resolveGranotFormLeadSchema,
   granotFormLeadSyncSchema,
   browseFormLeadsQuerySchema,

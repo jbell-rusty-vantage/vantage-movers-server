@@ -188,6 +188,10 @@ export const searchFormLeadsSchema = z
     "At least one of ref_no, name, email, or phone_number must be provided",
   );
 
+export const granotDeliveryIssuesQuerySchema = z
+  .object({ since: z.iso.datetime({ offset: true }).transform((value) => new Date(value)) })
+  .strict();
+
 export const resolveGranotFormLeadSchema = z
   .object({
     ref_no: optionalString,
