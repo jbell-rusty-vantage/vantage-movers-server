@@ -2,6 +2,8 @@
 
 Recorded December 3, 2026 (America/New_York).
 
+> **Superseded December 28, 2026.** The Owner retired **(888) 397-1005**. **(888) 724-0625** is the only Top10 number. Do not assign the retired number again. The rest of this page is history.
+
 ## Confirmed request
 
 The operator confirmed on December 3 that **(888) 397-1005** should be the second Top10 inbound channel. A direct read of the production `vantagemovers` database found the requested assignment already active.
