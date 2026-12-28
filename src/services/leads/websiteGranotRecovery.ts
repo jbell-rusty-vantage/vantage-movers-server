@@ -10,9 +10,22 @@ import { resolveLeadSourceAssignment } from "./leadSourceCompany";
 import { findDuplicateFormLeadMatch } from "./duplicateLead.service";
 import type { FormIntake } from "./formIntakeRecovery";
 
-export function isTop10WebsiteIntake({ data, context }: FormIntake) {
+/**
+ * Our own website forms, by the site each one reports: the four vantagemoves.com landing pages and
+ * vantagehomemovers.com. This server is their only path to Granot, so each gets outage recovery.
+ * WordPress, partner and Admin intakes do not.
+ */
+const WEBSITE_FORMS: ReadonlyMap<string, string> = new Map([
+  ["vantagequotes.com", "main_site"],
+  ["vantagemoves.com/top10", "top10_leads"],
+  ["vantagequotes.com/tbm", "tbm_leads"],
+  ["vantagequotes.com/tbm-primes", "tbm_prime_leads"],
+  ["vantagehomemovers.com", "main_site"],
+]);
+
+export function isWebsiteIntake({ data, context }: FormIntake) {
   return context.actor.actor_type === "system" && context.provenance.origin === "vantage_admin" &&
-    data.source_company === "top10_leads" && data.source_company_site === "vantagemoves.com/top10" &&
+    WEBSITE_FORMS.get(data.source_company_site ?? "") === data.source_company &&
     !data.wordpress_submission_key && !data.company_slug && !data.source_granularity_key && !data.ingestion_source;
 }
 
@@ -23,18 +36,18 @@ function recoveryLead({ data, context }: FormIntake) {
   });
 }
 
-export async function postTop10WhileMongoOffline(intake: FormIntake) {
-  if (!isTop10WebsiteIntake(intake) || !intake.data.post_to_granot || isTestMode() ||
+export async function postWhileMongoOffline(intake: FormIntake) {
+  if (!isWebsiteIntake(intake) || !intake.data.post_to_granot || isTestMode() ||
       process.env.VERCEL_ENV !== "production") return undefined;
   const result = await submitFormLeadToCrm(recoveryLead(intake), {
-    companyLabel: getFormLeadSourceCompanyLabel("top10_leads"), offline: true,
+    companyLabel: getFormLeadSourceCompanyLabel(intake.data.source_company), offline: true,
   });
   return deliveryEvidence(result, 1);
 }
 
 /** With Mongo reachable, use the live registry, duplicate policy and the same atomic claim as normal ingestion. */
-export async function sendRetainedTop10(intake: FormIntake) {
-  if (!isTop10WebsiteIntake(intake) || !intake.data.post_to_granot) return;
+export async function sendRetainedForm(intake: FormIntake) {
+  if (!isWebsiteIntake(intake) || !intake.data.post_to_granot) return;
   const lead = recoveryLead(intake);
   const existing = await getFormLeadModel().findById(lead._id);
   if (existing) {

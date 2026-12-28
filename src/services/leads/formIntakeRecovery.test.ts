@@ -6,7 +6,7 @@ import { createFormLeadSchema } from "../../validation/v1.validation";
 import { createVantageApiSecretActor } from "../domainCommands/existingWriteContext";
 import { ServiceUnavailableError, ValidationError } from "../errors";
 import { consumeFormRecovery, createWebsiteFormWithRecovery, type FormIntake, type FormRecoveryMessage } from "./formIntakeRecovery";
-import { postTop10WhileMongoOffline } from "./top10GranotRecovery";
+import { postWhileMongoOffline } from "./websiteGranotRecovery";
 
 function quote(): FormIntake {
   const id = new mongoose.Types.ObjectId().toHexString();
@@ -68,7 +68,7 @@ test("Mongo backfill redelivery preserves the Granot receipt and never reposts",
   assert.equal(posts, 1);
 });
 
-test("disconnected Mongo still permits only the eligible Top 10 gateway POST with its original reference", async (t) => {
+test("disconnected Mongo still permits only our own website forms, each under its own Granot label", async (t) => {
   const old = process.env.VERCEL_ENV;
   process.env.VERCEL_ENV = "production";
   t.after(() => { if (old === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = old; });
@@ -82,15 +82,28 @@ test("disconnected Mongo still permits only the eligible Top 10 gateway POST wit
     for (const ref of ["", "partner-123"]) {
       const intake = quote();
       intake.data.ref_no = ref;
-      assert.equal((await postTop10WhileMongoOffline(intake))?.status, "synced");
+      assert.equal((await postWhileMongoOffline(intake))?.status, "synced");
     }
     const disabled = quote();
     disabled.data.post_to_granot = false;
-    await postTop10WhileMongoOffline(disabled);
-    const other = quote();
-    other.data.source_company_site = "other";
-    await postTop10WhileMongoOffline(other);
+    await postWhileMongoOffline(disabled);
+    for (const [source_company, source_company_site] of [
+      ["main_site", "vantagequotes.com"],
+      ["main_site", "vantagehomemovers.com"],
+      ["tbm_leads", "vantagequotes.com/tbm"],
+      ["tbm_prime_leads", "vantagequotes.com/tbm-primes"],
+      // Never eligible: an unknown site, or one page's source with another page's site.
+      ["top10_leads", "other"],
+      ["main_site", "vantagequotes.com/tbm"],
+    ] as const) {
+      const intake = quote();
+      Object.assign(intake.data, { source_company, source_company_site });
+      await postWhileMongoOffline(intake);
+    }
+    const wordpress = quote();
+    wordpress.data.wordpress_submission_key = "wp-1";
+    await postWhileMongoOffline(wordpress);
   });
   assert.deepEqual(forms.map(form => [form.get("label"), form.get("leadno")]),
-    [["Top10 Forms", ""], ["Top10 Forms", "partner-123"]]);
+    [["Top10 Forms", ""], ["Top10 Forms", "partner-123"], ["Main Site Forms", ""], ["Main Site Forms", ""], ["TBM Forms", ""], ["TBM Prime Forms", ""]]);
 });

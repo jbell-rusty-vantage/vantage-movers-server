@@ -52,7 +52,7 @@ For each of the eight tabs it reports counts, a breakdown and up to `--samples` 
 | `wrong_tab` | The row's record is reportable but expected on another tab (listed in `expected`). |
 | `duplicate` | The same Mongo ID is on more than one row of this tab. |
 | `orphan` | No Form Lead, Call Lead, Booking or Cancellation holds this Mongo ID (`no_record`), or the cell is not an ObjectId (`invalid_mongo_id`). |
-| `excluded` | The record exists but no row is expected anywhere: `missing_call_reporting_admission`, `created_on_unmatched` or `no_sync`. |
+| `excluded` | The record exists but no row is expected anywhere: `missing_call_reporting_admission`, `created_on_unmatched`, `no_sync` or `excluded_number` (Main Site line; older rows are expected to show here and need no repair). |
 
 Rows with a blank Mongo ID cell (managed cells cleared, operator content kept) are counted as `blank_id_rows`, not classified. A tab whose identity cannot be read (`sheet_identity_header_invalid`, `sheet_identity_rows_invalid`), or that is absent, reports `null` counts: an unreadable tab never proves absence. `managed_headers_match: false` means delivery to that tab would be refused with `sheet_identity_header_rewrite_unsafe`.
 

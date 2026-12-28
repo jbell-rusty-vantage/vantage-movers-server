@@ -68,7 +68,7 @@ The old titles `Duplicates`, `Bad Leads` and `Bad Calls` were renamed on Novembe
 
 ### Call Leads
 
-The Call decision is one pure function, `getCallLeadReportingDecision`. The planner adds two checks in front of it.
+The Call decision is one pure function, `getCallLeadReportingDecision`. The planner adds three checks in front of it.
 
 **Source:** `src/services/leads/callLeadReportingDisposition.ts:getCallLeadReportingDecision` L18–L39, `isOvernightCallArrival` L9–L16; `src/services/sheetSync/drainer/jobPlanner.ts:planSourceLead` L128–L194; `src/services/sheetSync/noSyncLead.ts:noSyncAppliesToNormalTabs` L13–L34; `src/services/googleSheets/expectedSheetTabs.ts:planExpectedSheetTabs` L142–L204 @ `9955430d`. **Time window:** none, except the overnight rule's America/New_York hour. **Idempotency:** pure functions of the saved Lead; every re-delivery recomputes them.
 
@@ -77,6 +77,7 @@ The Call decision is one pure function, `getCallLeadReportingDecision`. The plan
 | # | Condition | Disposition | Tab | Billable | Sheet Sync action on re-delivery |
 |---|---|---|---|---|---|
 | 1 | `no_sync === true`, `duplicate !== true`, and the decision is **not** `duplicate_calls` or `bad_call_leads` (this includes excluded and Unmatched Calls without `duplicate: true`) | `calls` or `excluded` (unchanged) | none | unchanged by No-Sync: `calls` stays billable | Delete the row from all three Call tabs. No upsert. |
+| 1a | Dialed on a [line kept off the lead sheets](#lines-kept-off-the-lead-sheets) | unchanged | none | unchanged | Nothing. No upsert, no delete. |
 | 2 | `created_on_unmatched === true` | `excluded`, reason `created_on_unmatched` | none | false | Nothing. No upsert, no delete. |
 | 3 | No reporting admission: `hasReportingEligibleCall` is false | `excluded`, reason `missing_call_reporting_admission` | none | false | Nothing. No upsert, no delete. |
 | 4 | `duplicate === true` (90-day repeat), or `form_fill === true`, or a trusted external review of kind `duplicate_call` | `duplicate_calls` | Duplicate Calls | false | Upsert Duplicate Calls, then delete Calls and Bad Call Leads rows. |
