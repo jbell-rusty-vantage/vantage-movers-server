@@ -50,6 +50,53 @@ export async function rememberOutageDelivery(id: mongoose.Types.ObjectId, eviden
   }
 }
 
+export type GranotDeliveryIssue = {
+  id: string;
+  lead_id: string | null;
+  /** `refused`: Granot said no. `unconfirmed`: it may have arrived. `not_saved`: recovery never created the lead. */
+  problem: "refused" | "unconfirmed" | "not_saved";
+  source: string | null;
+  detail: string;
+  submitted_at: string;
+  stopped_at: string;
+};
+
+/**
+ * Website leads that will not reach Granot without a person: final refusals, unconfirmed posts and
+ * intakes whose recovery gave up. Deliveries still retrying are left out. Read-only and free of
+ * customer contact details; `vantage-critical-alerts` emails what it returns.
+ */
+export async function listGranotDeliveryIssues(since: Date): Promise<GranotDeliveryIssue[]> {
+  const stopped = { updatedAt: { $gte: since } };
+  const db = mongoose.connection.useDb(getMongoDatabaseName(), { useCache: true });
+  const [rows, intakes] = await Promise.all([
+    deliveries().find({ status: { $in: ["failed", "review"] }, ...stopped }).sort({ updatedAt: 1 }).limit(1000).lean(),
+    db.collection<{ _id: string; updatedAt: Date; intake?: { data?: { source_company?: string } } }>("form_intake_recovery")
+      .find({ status: "review", ...stopped }, { projection: { updatedAt: 1, "intake.data.source_company": 1 } })
+      .sort({ updatedAt: 1 }).limit(1000).toArray(),
+  ]);
+  const leads = await getFormLeadModel().find({ _id: { $in: rows.map((row) => row._id) } })
+    .select("crm_source_label_snapshot source_company").lean();
+  const byId = new Map(leads.map((lead) => [String(lead._id), lead]));
+  return [
+    ...rows.map((row): GranotDeliveryIssue => {
+      const lead = byId.get(String(row._id));
+      return {
+        id: String(row._id), lead_id: lead ? String(row._id) : null,
+        problem: row.status === "failed" ? "refused" : "unconfirmed",
+        source: lead?.crm_source_label_snapshot ?? lead?.source_company ?? null,
+        detail: (row.response ?? "").slice(0, 200),
+        submitted_at: row._id.getTimestamp().toISOString(), stopped_at: row.updatedAt.toISOString(),
+      };
+    }),
+    ...intakes.map((row): GranotDeliveryIssue => ({
+      id: `intake:${row._id}`, lead_id: null, problem: "not_saved", source: row.intake?.data?.source_company ?? null,
+      detail: "", submitted_at: new mongoose.Types.ObjectId(row._id).getTimestamp().toISOString(),
+      stopped_at: row.updatedAt.toISOString(),
+    })),
+  ];
+}
+
 /** A crash after claiming may mean Granot received the POST. Only definitely unsent work is reclaimed. */
 export async function deliverFormLead(lead: FormLeadDocument, label: string) {
   const work = deliveries();

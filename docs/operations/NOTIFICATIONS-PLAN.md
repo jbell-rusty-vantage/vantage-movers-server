@@ -27,6 +27,7 @@ Goal: the developer hears about what matters across MongoDB, Google Cloud, the m
 3. **MongoDB Atlas** critical: cluster/host down, backup failed, disk > 90%, connections near the limit. Set these with Atlas's built-in alerts (free, email) in the Atlas UI, because Atlas MCP/API access is off for the org.
 4. **Lead intake broken**: form-lead or call-lead submit path returning 5xx. Its own stream on the Main API, subject tagged `LEADS`.
 5. **A scheduled job fails** (any `/api/cron/*` route answering 5xx, which includes every document retirement cron): one email per job per 6 hours while it keeps failing, subject tagged `JOB`.
+6. **A website lead did not reach Granot** (added December 28, 2026). The intake answers success, so no 5xx fires. `vantage-critical-alerts` asks the Main API every five minutes and emails each stuck lead once, grouped by 15 minutes, subject tagged `LEADS`. See [form-lead.md](../knowledge/services/form-lead.md#delivery-and-recovery).
 
 **One daily digest email (morning), only if something is non-green**
 - 5xx counts for the websites and Admin (these are lower priority than the servers).

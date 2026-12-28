@@ -17,6 +17,7 @@ import {
 import { withRuntimeDomainOverrides } from "../config/domain";
 import { logger as rootLogger } from "../logger";
 import { requireApiSecret } from "../middleware/requireApiSecret";
+import { listGranotDeliveryIssues } from "../services/crm/formLeadDelivery";
 import { isWebsiteIntake } from "../services/leads/websiteGranotRecovery";
 import { createWebsiteFormWithRecovery } from "../services/leads/formIntakeRecovery";
 import type { VantageAuthContext } from "../middleware/requireApiSecret";
@@ -194,6 +195,7 @@ import {
   resolveBookingLeadReconciliationSchema,
   searchCallLeadsSchema,
   searchFormLeadsSchema,
+  granotDeliveryIssuesQuerySchema,
   resolveGranotFormLeadSchema,
   updatePendingEmployeeBookingSchema,
   updateBookedLeadSchema,
@@ -558,6 +560,8 @@ router.get(
 
 router.get("/api/v1/form-leads", handleBrowseFormLeads);
 router.post("/api/v1/form-leads/granot-match", handleResolveGranotFormLead);
+// Before `:id`. Platform secret or Owner only: scoped keys must list a route to reach it.
+router.get("/api/v1/form-leads/granot-delivery-issues", handleGranotDeliveryIssues);
 router.get("/api/v1/form-leads/:id", handleFindOne(findFormLeadForEnrichment));
 router.post("/api/v1/form-leads/search", handleSearchFormLeads);
 router.post("/api/v1/create-form-test", handleCreateFormLeadTest);
@@ -2007,6 +2011,16 @@ async function handleSearchFormLeads(req: Request, res: Response) {
     const parsed = searchFormLeadsSchema.parse(req.body);
     const data = await searchFormLeads(parsed);
     return res.json({ ok: true, data });
+  } catch (error) {
+    return sendError(req, res, error);
+  }
+}
+
+async function handleGranotDeliveryIssues(req: Request, res: Response) {
+  try {
+    const { since } = granotDeliveryIssuesQuerySchema.parse(req.query);
+    await connectMongo();
+    return res.json({ ok: true, data: { since: since.toISOString(), items: await listGranotDeliveryIssues(since) } });
   } catch (error) {
     return sendError(req, res, error);
   }

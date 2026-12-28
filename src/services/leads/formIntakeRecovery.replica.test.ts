@@ -8,7 +8,7 @@ import { getLeadSourceCompanyModel } from "../../models/LeadSourceCompany";
 import { getLeadSourceGranularityModel } from "../../models/LeadSourceGranularity";
 import { createFormLeadSchema } from "../../validation/v1.validation";
 import { createVantageApiSecretActor } from "../domainCommands/existingWriteContext";
-import { granotDeliveryStatus, deliverFormLead } from "../crm/formLeadDelivery";
+import { granotDeliveryStatus, deliverFormLead, listGranotDeliveryIssues } from "../crm/formLeadDelivery";
 import { consumeFormRecovery, createWebsiteFormWithRecovery, drainFormIntakes, type FormIntake } from "./formIntakeRecovery";
 
 test("a retained Top 10 form and an offline Granot receipt backfill one lead each without resending", async (t) => {
@@ -72,4 +72,25 @@ test("a retained Top 10 form and an offline Granot receipt backfill one lead eac
     assert.equal(posts, 1);
   }
   assert.equal(await db.collection("form_intake_recovery").countDocuments(), 0);
+
+  // Alert list: only leads that need a person, never synced or still retrying ones.
+  const since = new Date(Date.now() - 60_000), before = new Date(since.getTime() - 60_000);
+  assert.deepEqual(await listGranotDeliveryIssues(since), []);
+  const [lead] = await getFormLeadModel().find();
+  const id = () => new mongoose.Types.ObjectId();
+  const refused = lead!._id, unconfirmed = id(), intake = String(id()), now = new Date();
+  await db.collection("form_lead_granot_deliveries").updateOne({ _id: refused }, { $set: { status: "failed", response: "0,1,BAD ZIP", updatedAt: now } });
+  await db.collection("form_lead_granot_deliveries").insertMany([
+    { _id: unconfirmed, status: "review", response: "", updatedAt: now },
+    { _id: id(), status: "pending", updatedAt: now },
+    { _id: id(), status: "failed", updatedAt: before },
+  ]);
+  await db.collection<{ _id: string }>("form_intake_recovery").insertOne({ _id: intake, status: "review", updatedAt: now, intake: { data: { source_company: "tbm_leads", phone_number: "2025550123" } } } as never);
+  const issues = await listGranotDeliveryIssues(since);
+  assert.deepEqual(issues.map((issue) => [issue.id, issue.lead_id, issue.problem, issue.source, issue.detail]).sort(), [
+    [String(refused), String(refused), "refused", "Top10 Forms", "0,1,BAD ZIP"],
+    [String(unconfirmed), null, "unconfirmed", null, ""],
+    ["intake:" + intake, null, "not_saved", "tbm_leads", ""],
+  ].sort());
+  assert.doesNotMatch(JSON.stringify(issues), /2025550/);
 });
