@@ -31,7 +31,7 @@ import type {
 } from "../../googleSheets/types";
 import { NotFoundError } from "../../errors";
 import { getLinkedLead } from "../../leads/sourceLeadLookup.service";
-import { noSyncAppliesToNormalTabs } from "../noSyncLead";
+import { isLeadSheetExcludedCall, noSyncAppliesToNormalTabs } from "../noSyncLead";
 import type { SheetSyncDocument } from "../sheetSyncPersistence";
 import type { PlannedWrite } from "./types";
 
@@ -163,6 +163,10 @@ async function planSourceLead(
       targetToDeleteWrite(jobId, docKey, leadId, looseDoc, target),
     );
     return [{ docKey, doc: looseDoc, writes }];
+  }
+  if (leadModel === "CallLead" && isLeadSheetExcludedCall({ ringcentral: lead.get("ringcentral") })) {
+    logger.info({ msg: "sheet_sync.drain.call_lead.excluded_number.skipped", leadId });
+    return [];
   }
   if (leadModel === "CallLead" && lead.get("created_on_unmatched") === true) {
     logger.info({ msg: "sheet_sync.drain.call_lead.created_on_unmatched.skipped", leadId });
