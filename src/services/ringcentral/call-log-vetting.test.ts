@@ -5,7 +5,7 @@ import { qualifiedCallFromCallLog, vetRingCentralCallLogRecord as vetWithSnapsho
 
 const mappings = [
   ["+18883083612", "tbm_prime_leads", "TBM Prime Inbounds"],
-  ["+18883971005", "get_movers_leads", "GetMovers Inbounds"],
+  ["+18887240625", "top10_leads", "Top10 Inbounds"],
   ["+18884779232", "main_site", "Main Site Inbounds"],
 ] as const;
 const snapshot = buildRingCentralRouteSnapshot({

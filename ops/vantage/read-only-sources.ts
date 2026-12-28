@@ -30,9 +30,9 @@ export const QUERY_TIMEOUT_MS = 120_000;
 const FLAG_FIELDS = [
   "duplicate", "bad_lead", "no_sync", "form_fill", "created_on_unmatched", "external_sheet_review", "external_call_admission",
   "source_company", "lead_source_company", "source_granularity_id", "timestamp", "ingestion_origin",
-  // Only the RingCentral facts that admission and the overnight rule read; never caller numbers.
+  // Only the RingCentral facts that placement reads, including our own dialed line; never caller numbers.
   ...["ingestion_source", "qualification_reason", "duration_seconds", "telephony_session_id", "call_log_id", "start_time",
-    "final_result", "final_result_observed_at", "final_result_call_log_id", "final_result_answered"].map((field) => `ringcentral.${field}`),
+    "final_result", "final_result_observed_at", "final_result_call_log_id", "final_result_answered", "target_phone_number"].map((field) => `ringcentral.${field}`),
 ];
 export const RECORD_SOURCES = [
   { collection: "form_leads", model: "FormLead", fields: FLAG_FIELDS },
