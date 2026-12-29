@@ -7,11 +7,13 @@ import { getMongoDatabaseName } from "../../config/domain/runtime";
 import { connectMongo } from "../../db";
 import { Agent } from "../../models/Agent";
 import { BookedLead } from "../../models/BookedLead";
+import { BookingLeadReconciliationCase } from "../../models/BookingLeadReconciliationCase";
 import { DomainCommandExecution } from "../../models/DomainCommandExecution";
 import { getEntityChangeModel } from "../../models/EntityChange";
 import { getFormLeadModel } from "../../models/FormLead";
 import { SheetSyncJob } from "../../models/SheetSyncJob";
 import { normalizeJobNo } from "../bookings/bookingIdentity";
+import { buildOwnerPendingCasePayload } from "../bookings/ownerBookingAttach";
 import { connectBookingToLead } from "./connectBookingToLead";
 import { GRANOT_LIFECYCLE_ERROR_CODES } from "./errors";
 
@@ -44,6 +46,7 @@ after(async () => {
       .select({ _id: 1 }).lean().exec()).map((row) => String(row._id));
     await Promise.all([
       BookedLead.deleteMany({ normalized_job_no: { $regex: `^${normalizedJobPrefix}` } }),
+      BookingLeadReconciliationCase.deleteMany({ booking: { $in: ids } }),
       getFormLeadModel().deleteMany({ _id: { $in: ids } }),
       Agent.deleteMany({ _id: { $in: ids } }),
       DomainCommandExecution.deleteMany({ command_name: "connectBookingToLead" }),
@@ -142,6 +145,58 @@ test("Connect happy path attaches the Lead, writes EntityChange, and queues book
     entity_id: fixture.bookingId,
   }).lean().exec();
   assert.ok(jobs.length >= 1);
+});
+
+test("Connect links an Owner form Booking and closes its pending case; a refused Connect leaves it pending", async (t) => {
+  if (!await replicaReady(t)) return;
+  const flags = { ...GRANOT_LIFECYCLE_FLAG_DEFAULTS, booking_commands_enabled: true };
+  const fixture = await seedLeadless("form");
+  await BookedLead.updateOne({ _id: fixture.bookingId }, { $set: { booking_origin: "owner_booking" } });
+  const pending = await BookingLeadReconciliationCase.create({
+    ...buildOwnerPendingCasePayload({
+      bookingId: toObjectId(fixture.bookingId),
+      jobNo: `${jobPrefix}-form`,
+      phoneNumber: "555-0100",
+      leadName: "Leadless Customer",
+      binderAmount: 1,
+      depositAmount: 1,
+      merchant: "Cash",
+      agent: "Connect Agent",
+      bookDate: new Date("2026-08-01T00:00:00.000Z"),
+      sourceAssignment: {
+        lead_source_company: id(),
+        source_granularity_id: id(),
+        source_granularity_key: "main_site",
+        source_company: "main_site",
+        source_company_label_snapshot: "Main Site",
+        source_granularity_label_snapshot: "Main Site",
+        crm_source_label_snapshot: "Main Site",
+        channel: "form",
+      },
+      reason: "source_conflict",
+    }),
+    retry: { attempt_count: 1, next_attempt_at: new Date(), lease_owner: "cron", leased_until: new Date() },
+  });
+  const connect = (expected_booking_revision: number, key: string) => connectBookingToLead({
+    booking_id: fixture.bookingId,
+    expected_booking_revision,
+    selected_lead: { lead_model: "FormLead", lead_id: fixture.leadId },
+    idempotency_key: `bila03-form-${key}-${fixture.bookingId}`,
+    owner: owner(`bila03-form-${key}-${fixture.bookingId}`),
+  }, { flags });
+
+  await assert.rejects(() => connect(9, "stale"));
+  assert.equal((await BookingLeadReconciliationCase.findById(pending._id).lean())?.status, "pending");
+
+  assert.equal((await connect(0, "ok")).outcome, "connected");
+  assert.equal(String((await BookedLead.findById(fixture.bookingId).lean())?.lead_ref), fixture.leadId);
+  const closed = await BookingLeadReconciliationCase.findById(pending._id).lean();
+  assert.equal(closed?.status, "resolved");
+  assert.equal(closed?.revision, 1);
+  assert.equal(closed?.retry?.next_attempt_at, undefined);
+  assert.equal(closed?.retry?.lease_owner, undefined);
+  assert.equal(closed?.resolution_history.at(-1)?.action, "attach_existing");
+  assert.equal(String(closed?.resolution_history.at(-1)?.lead_id), fixture.leadId);
 });
 
 test("Connect exact Idempotency-Key replay returns the durable result", async (t) => {

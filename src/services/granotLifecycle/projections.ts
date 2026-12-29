@@ -1067,11 +1067,7 @@ export async function listConnectLeadCandidates(
       404,
     );
   }
-  const openCase = await BookingLeadReconciliationCase.exists({
-    booking: booking._id,
-    status: "pending",
-  });
-  if (!isConnectableLeadlessBooking(booking, { hasOpenReconciliationCase: Boolean(openCase) })) {
+  if (!isConnectableLeadlessBooking(booking)) {
     throw new GranotLifecycleError(
       "Booking is not a connectable Leadless Booking",
       GRANOT_LIFECYCLE_ERROR_CODES.IDENTITY_CONFLICT,
@@ -1516,6 +1512,7 @@ type CandidateLeadView = {
   source_company_label_snapshot?: string | null;
   source_granularity_id?: unknown;
   source_granularity_label_snapshot?: string | null;
+  crm_source_label_snapshot?: string | null;
   ingested_contact_snapshot?: unknown;
   granot_contact_snapshot?: unknown;
 };
@@ -1539,6 +1536,7 @@ const CANDIDATE_LEAD_PROJECTION = {
   source_company_label_snapshot: 1,
   source_granularity_id: 1,
   source_granularity_label_snapshot: 1,
+  crm_source_label_snapshot: 1,
   ingested_contact_snapshot: 1,
   granot_contact_snapshot: 1,
 } as const;

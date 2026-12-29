@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  bookingSourceAssignment,
   evaluateConnectPreconditions,
+  isConnectableLeadlessBooking,
   isEligibleConnectLead,
+  leadMatchesBookingSource,
 } from "./connectLead";
 
 const leadId = "a".repeat(24);
@@ -34,6 +37,30 @@ test("Eligible Connect Leads exclude Duplicate, Bad, cancelled, booked, and unma
   assert.equal(isEligibleConnectLead({ created_on_unmatched: true }, "CallLead"), false);
   assert.equal(isEligibleConnectLead({ created_on_unmatched: false }, "CallLead"), true);
   assert.equal(isEligibleConnectLead(null, "FormLead"), false);
+});
+
+test("any active, non-referral Booking without a Lead can be connected, whichever form filed it", () => {
+  const cases: Array<[string, Record<string, unknown>, boolean]> = [
+    ["Granot, no origin", {}, true],
+    ["Owner form", { booking_origin: "owner_booking" }, true],
+    ["employee form", { booking_origin: "employee_booking" }, true],
+    ["Owner backfill", { booking_origin: "owner_backfill" }, true],
+    ["referral", { is_referral_booking: true }, false],
+    ["cancelled", { booking_origin: "owner_booking", cancelled: leadId }, false],
+    ["already has a Lead", { lead_ref: leadId, lead_model: "FormLead" }, false],
+  ];
+  for (const [name, change, expected] of cases) {
+    assert.equal(isConnectableLeadlessBooking({ ...leadlessBooking, ...change }), expected, name);
+  }
+});
+
+test("a form Booking's stored source label is in scope for a Lead of that source", () => {
+  const lead = { source_company: "10best_leads", crm_source_label_snapshot: "10best Inbounds" };
+  const inScope = (source: string) =>
+    leadMatchesBookingSource(lead, bookingSourceAssignment({ ...leadlessBooking, source }));
+  assert.equal(inScope("10best_leads"), true);
+  assert.equal(inScope("10best Inbounds"), true);
+  assert.equal(inScope("Main Site"), false);
 });
 
 test("IDENTITY_CONFLICT when another Booking already owns the Lead", () => {
