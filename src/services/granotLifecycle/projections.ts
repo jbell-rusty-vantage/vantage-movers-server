@@ -1076,15 +1076,18 @@ export async function listConnectLeadCandidates(
       409,
     );
   }
-  if (!query.q) {
-    return { items: [], next_cursor: null, suggestions: await suggestLeadsForBooking(booking) };
-  }
   const link = await getGranotRecordLinkModel().findOne({
     provider: "granot",
     booking_ref: booking._id,
     state: "active",
   }).lean().exec();
   const assignment = bookingSourceAssignment(booking, link?.source_scope);
+  if (!query.q) {
+    // One click must be enough, so a lead that would need a typed reason is found by searching instead.
+    const suggestions = await suggestLeadsForBooking(booking, (lead) =>
+      !connectNeedsOverrideReason(booking, leadMatchesBookingSource(lead, assignment)));
+    return { items: [], next_cursor: null, suggestions };
+  }
   const cursor = query.cursor ? decodeCursor<{ key: string }>(query.cursor, isCandidateCursor) : undefined;
   const browsed = await browseConnectLeadViews(query, cursor?.key);
   const ordered = browsed.sort((left, right) => candidateKey(left).localeCompare(candidateKey(right)));

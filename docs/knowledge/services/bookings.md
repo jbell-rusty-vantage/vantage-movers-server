@@ -162,19 +162,20 @@ Post-commit: `finalizeSheetSync`; events `booking.created` or `booking.upserted`
 
 - **Required:** `book_date`, `job_no`, `customer_name`, `agent`, `binder_amount`, `deposit_amount`, `merchant`. **Optional:** `split_agent`, `customer_phone`, `source_granularity_label`, `lead_id` (a LID or a Mongo ID), `local`, `submission_id`.
 - **Refuses only** a missing field, an unknown agent or merchant, and a job number that already has a booking (409 `job_number_taken` with `existing_booking_id`; `P5569587` and `5569587` are one job).
-- **It never creates a lead**, never links on a phone number, and never changes a lead's source or CPL.
+- **It never creates a lead**, never links on a phone number, and only marks a lead booked (`booked`, `over_*`): its source, CPL and `local` stay as they are.
 
 | Situation | Result |
 |---|---|
 | `lead_id` finds one available lead | Linked, whatever its job number or source. A different job number is recorded in `job_no_override_reason` without asking |
 | No `lead_id`, one available lead with the job number | Linked. Unavailable leads beside it don't block it; one Form Lead wins over Call Leads on the job |
 | Several available, none, or the lead is booked, cancelled, a duplicate, bad or not qualified | Saved with no lead, `lead_result.reason`, a pending lead case, and up to three available leads as `suggestions` |
-| The lookup fails | Saved with no lead, `matching_unavailable`; the rematch cron retries |
+| The lookup fails | Saved with no lead, `matching_unavailable` |
+| Afterwards | The rematch cron may still link by job number for `no_lead_found` and `matching_unavailable`, but never after a typed `lead_id` |
 | Source typed and different from the lead's | Linked. The booking keeps the typed source (`source_granularity`, basis `booking_input`); the lead keeps its own |
 | Source label unknown | Saved without it, with a warning |
 | Binder larger than the deposit | Saved, with a warning |
 
-The response adds `lead_result { linked, reason, lead, suggestions, differences }`. The lookup runs outside the transaction, so a failed read can't abort the booking; the chosen lead is read again inside it. The other two `lead_type`s keep their contracts.
+The response adds `lead_result { linked, reason, lead, suggestions, differences }`. The lookup runs outside the transaction, so a failed read can't abort the booking; the chosen lead is read again inside it. The case's first match attempt keeps the exact reason, so a retry of the same submission answers the same. On a booking from To finish, `suggestions` leave out leads that would need an override reason. The other two `lead_type`s keep their contracts.
 
 ### 4. Leadless (`createLeadlessBooking`)
 

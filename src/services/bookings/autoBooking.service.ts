@@ -1,6 +1,7 @@
 import type { ClientSession, Types } from "mongoose";
 import type { BookingLeadReconciliationReason, LocalType } from "../../config/domain";
 import { logger } from "../../logger";
+import { BookingLeadReconciliationCase } from "../../models/BookingLeadReconciliationCase";
 import type { CreateAutoBookingInput } from "../../validation/v1.validation";
 import { deriveBookedLeadAgentAllocations } from "../agents";
 import { recordBookingDailyOperationsFact } from "../dailyOperations/recordDomainFacts";
@@ -68,6 +69,11 @@ export async function createAutoBookingInTransaction(
     : saveWithoutLead(input, choice, source, warnings, tx);
 }
 
+/** Later the cron may link by job number. Not after a typed ID, which decides alone, nor a lead we just refused. */
+function mayRetry(input: CreateAutoBookingInput, reason: NoLeadReason): boolean {
+  return !input.lead_id?.trim() && (reason === "no_lead_found" || reason === "matching_unavailable");
+}
+
 async function chooseLead(
   input: CreateAutoBookingInput,
   session: ClientSession | undefined,
@@ -102,6 +108,17 @@ async function resolveTypedSource(label: string | undefined, warnings: string[],
 
 type TypedSource = Awaited<ReturnType<typeof resolveTypedSource>>;
 
+function leadDifferences(booking: { job_no?: string | null; source?: string }, lead: LeadSummary): LeadResult["differences"] {
+  const differences: LeadResult["differences"] = [];
+  if (lead.job_no && booking.job_no && !jobNumbersEquivalent(normalizeJobNo(lead.job_no), normalizeJobNo(booking.job_no))) {
+    differences.push({ field: "job_number", booking: booking.job_no, lead: lead.job_no });
+  }
+  if (lead.source && booking.source && booking.source !== lead.source) {
+    differences.push({ field: "source", booking: booking.source, lead: lead.source });
+  }
+  return differences;
+}
+
 async function saveLinked(
   input: CreateAutoBookingInput,
   chosen: FoundLead,
@@ -112,12 +129,11 @@ async function saveLinked(
   const leadId = String(chosen.lead._id);
   const lead = await getLinkedLead(chosen.model, leadId, tx.session);
   const summary = summarizeLead(chosen);
-  const differences: LeadResult["differences"] = [];
-  const jobDiffers = summary.job_no && !jobNumbersEquivalent(normalizeJobNo(summary.job_no), normalizeJobNo(input.job_no));
-  if (jobDiffers) differences.push({ field: "job_number", booking: input.job_no, lead: summary.job_no! });
   const typedLabel = source ? String(source.granularity.crm_label) : undefined;
-  const sourceDiffers = typedLabel && typedLabel !== summary.source;
-  if (sourceDiffers && summary.source) differences.push({ field: "source", booking: typedLabel, lead: summary.source });
+  const differences = leadDifferences({ job_no: input.job_no, source: typedLabel }, summary);
+  const jobDiffers = differences.some((entry) => entry.field === "job_number");
+  const sourceDiffers = Boolean(typedLabel) && typedLabel !== summary.source;
+  const jobNoOverrideReason = jobDiffers ? `Filed with this lead's ID. The lead's own job number is ${summary.job_no}.` : undefined;
 
   const bookingInput = {
     book_date: input.book_date,
@@ -135,7 +151,8 @@ async function saveLinked(
     customer_phone: input.customer_phone,
     refuse_existing_booking: true,
     booking_origin: "owner_booking" as const,
-    ...(jobDiffers ? { job_no_override_reason: `Filed with this lead's ID. The lead's own job number is ${summary.job_no}.` } : {}),
+    ...(jobNoOverrideReason ? { job_no_override_reason: jobNoOverrideReason } : {}),
+    preserve_lead: true,
   };
   const pending = await createBookedLeadInTransaction(
     {
@@ -170,6 +187,8 @@ async function saveLinked(
           { path: "lead_ref", after: leadId },
           { path: "lead_model", after: chosen.model },
           { path: "booking_origin", after: "owner_booking" },
+          ...(jobNoOverrideReason ? [{ path: "job_no_override_reason", after: jobNoOverrideReason }] : []),
+          ...(source && sourceDiffers ? [{ path: "source_granularity.label", after: typedLabel }] : []),
         ],
       },
       {
@@ -207,7 +226,7 @@ async function saveWithoutLead(
       local: input.local,
     },
     tx,
-    { reason: CASE_REASONS[choice.reason] },
+    { reason: CASE_REASONS[choice.reason], shown: { reason: choice.reason, retry: mayRetry(input, choice.reason) } },
   );
   const bookingId = pending.booking._id.toString();
   const allWarnings = [...warnings, ...pending.warnings];
@@ -261,11 +280,17 @@ export async function replayedLeadResult(booking: {
   customer?: unknown;
   lead_ref?: unknown;
   lead_model?: unknown;
+  source_granularity?: { label?: string | null } | null;
 }): Promise<LeadResult> {
   if (booking.lead_ref && (booking.lead_model === "FormLead" || booking.lead_model === "CallLead")) {
     const lead = await getLinkedLead(booking.lead_model, String(booking.lead_ref as Types.ObjectId));
     const summary = summarizeLead({ model: booking.lead_model, lead: lead.toObject(), matched_by: [] });
-    return { linked: true, reason: null, lead: summary, suggestions: [], differences: [] };
+    const differences = leadDifferences({ job_no: booking.job_no, source: booking.source_granularity?.label ?? undefined }, summary);
+    return { linked: true, reason: null, lead: summary, suggestions: [], differences };
   }
-  return { linked: false, reason: "no_lead_found", lead: null, suggestions: await suggestLeadsForBooking(booking), differences: [] };
+  const pendingCase = await BookingLeadReconciliationCase.findOne({ booking: booking._id as Types.ObjectId })
+    .select({ match_attempts: { $slice: 1 } }).lean().exec();
+  const shown = pendingCase?.match_attempts?.[0]?.reason;
+  const reason = shown && shown in CASE_REASONS ? (shown as NoLeadReason) : "no_lead_found";
+  return { linked: false, reason, lead: null, suggestions: await suggestLeadsForBooking(booking), differences: [] };
 }

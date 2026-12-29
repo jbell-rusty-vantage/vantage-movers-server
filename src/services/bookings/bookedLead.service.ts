@@ -13,6 +13,7 @@ import { toFloridaTimestamp } from "../../utils/easternTime";
 import { newObjectIdHex, toObjectId } from "../../utils/objectId";
 import { Customer } from "../../models/Customer";
 import { BookedLead } from "../../models/BookedLead";
+import { BookingLeadReconciliationCase } from "../../models/BookingLeadReconciliationCase";
 import { CancelledLead } from "../../models/CancelledLead";
 import type {
   CreateBookedLeadInput,
@@ -69,6 +70,7 @@ import {
   type ReleasedRecordLinkMutation,
 } from "./releaseLiveBookingClaims";
 import { getFormLeadSourceCompanyForBooking, resolveOwnerSourceOverride } from "./bookingSourceResolver";
+import { BOOKING_SOURCE_NOT_PROVIDED, statedBookingSource } from "./bookingSource";
 import { buildBookedLeadWarnings } from "./bookingWarnings";
 import {
   BEST_RELOCATION_INGESTION_SOURCE,
@@ -98,6 +100,8 @@ type CreateBookedLeadServiceInput = Omit<CreateBookedLeadInput, "job_no"> & {
   job_no_override_reason?: string;
   /** The source someone typed for this booking when it differs from the lead's. The lead keeps its own. */
   stated_source?: { source: string; source_granularity: Record<string, unknown> };
+  /** Mark the lead booked and nothing else: its source, CPL and `local` stay as they are. */
+  preserve_lead?: boolean;
 };
 
 /**
@@ -189,6 +193,7 @@ export async function createBookedLead(input: CreateBookedLeadServiceInput) {
     ingestion_source: _ingestionSource,
     refuse_existing_booking: _refuseExistingBooking,
     stated_source: _statedSource,
+    preserve_lead: _preserveLead,
     ...bookingInput
   } = input;
   const canonicalBookingInput = { ...bookingInput, merchant };
@@ -241,6 +246,7 @@ export async function createBookedLeadInTransaction(
     ingestion_source: _ingestionSource,
     refuse_existing_booking: _refuseExistingBooking,
     stated_source: _statedSource,
+    preserve_lead: _preserveLead,
     ...bookingInput
   } = input;
   const canonicalBookingInput = { ...bookingInput, merchant };
@@ -287,7 +293,7 @@ export async function persistBookedLeadCreateInTransaction(
     over_4000,
   } = prepared;
     const lead = await getLinkedLead(input.lead_model, input.lead_ref, session);
-    const sourceCompanyForLead = getFormLeadSourceCompanyForBooking(lead, input);
+    const sourceCompanyForLead = input.preserve_lead ? undefined : getFormLeadSourceCompanyForBooking(lead, input);
     if (input.ingestion_source) {
       requireBestRelocationImportSource(
         input.ingestion_source,
@@ -402,9 +408,10 @@ export async function persistBookedLeadCreateInTransaction(
       booking._id,
       over_2000,
       over_4000,
-      local,
+      input.preserve_lead ? undefined : local,
       sourceCompanyForLead,
       session,
+      input.preserve_lead === true,
     );
     const job: FullSheetSyncJob = {
       resource: "booking_chain",
@@ -509,6 +516,7 @@ function resolveBookedLeadSource(
     return labelForSourceCompany(leadModel, leadSource);
   }
 
+  if (!statedBookingSource(inputSource)) return BOOKING_SOURCE_NOT_PROVIDED;
   const inputSourceCompany = resolveSourceCompany(inputSource);
   return inputSourceCompany ? labelForSourceCompany(leadModel, inputSourceCompany) : inputSource;
 }
@@ -569,6 +577,37 @@ function bookingEventContext(
   };
 }
 
+/**
+ * Screens and Master Booked print the linked customer's name before the booking's own, so a corrected name goes to
+ * the customer too. The customer is found by the booking's phone, never by name alone. Returns whether it changed.
+ */
+async function renameBookingCustomer(
+  booking: InstanceType<typeof BookedLead>,
+  customer_name: string,
+  lead: Awaited<ReturnType<typeof getLinkedLead>> | null,
+  session?: ClientSession,
+): Promise<boolean> {
+  const linked = booking.customer ? await Customer.findById(booking.customer).session(session ?? null).lean().exec() : null;
+  if (linked?.full_name === customer_name) return false;
+  const pendingCase = linked?.phone_number
+    ? null
+    : await BookingLeadReconciliationCase.findOne({ booking: booking._id })
+        .select({ "submission.phone_number": 1, "submission.normalized_phone_number": 1 }).session(session ?? null).lean().exec();
+  const filedPhone = pendingCase?.submission?.normalized_phone_number === "not_provided" ? undefined : pendingCase?.submission?.phone_number;
+  const customer = await upsertCustomerFromBookingContact(
+    {
+      customer_name,
+      customer_phone: linked?.phone_number ?? filedPhone,
+      never_match_by_name_alone: true,
+      lead: lead ?? undefined,
+    },
+    session,
+  );
+  if (!customer) return false;
+  booking.set("customer", customer._id);
+  return true;
+}
+
 export async function updateBookedLeadInTransaction(
   id: string,
   input: UpdateBookedLeadInput,
@@ -625,22 +664,14 @@ export async function updateBookedLeadInTransaction(
   const lead = standalone ? null : await getLinkedLead(leadModel, booking.lead_ref!.toString(), tx.session);
   const leadBefore = (lead?.toObject() ?? {}) as Record<string, unknown>;
   booking.local = input.local ?? booking.local ?? lead?.local;
-  // Screens and Master Booked print the linked customer's name first, so a corrected name goes there too.
-  if (input.customer_name !== undefined && input.customer_name !== before.customer_name) {
-    const linked = booking.customer ? await Customer.findById(booking.customer).session(tx.session ?? null).lean().exec() : null;
-    const customer = await upsertCustomerFromBookingContact(
-      { customer_name: input.customer_name, customer_phone: linked?.phone_number, lead: lead ?? undefined },
-      tx.session,
-    );
-    if (customer) booking.set("customer", customer._id);
-  }
+  const customerRenamed = input.customer_name !== undefined && await renameBookingCustomer(booking, input.customer_name, lead, tx.session);
   const after = booking.toObject() as Record<string, unknown>;
   const bookingFields = collectDocumentFieldChanges(
     before,
     after,
     BOOKED_LEAD_CHANGE_PATHS,
   );
-  if (bookingFields.length === 0) {
+  if (bookingFields.length === 0 && !customerRenamed) {
     return {
       noop: true as const,
       result: {
@@ -677,11 +708,15 @@ export async function updateBookedLeadInTransaction(
     leadModel === "FormLead" ? FORM_LEAD_CHANGE_PATHS : CALL_LEAD_CHANGE_PATHS,
   );
   const mutations = [
-    {
-      entity: { model: "BookedLead" as const, id: id },
-      revision_before: Number(before.domain_revision ?? 0),
-      fields: bookingFields,
-    },
+    ...(bookingFields.length > 0
+      ? [
+          {
+            entity: { model: "BookedLead" as const, id: id },
+            revision_before: Number(before.domain_revision ?? 0),
+            fields: bookingFields,
+          },
+        ]
+      : []),
     ...(leadFields.length > 0
       ? [
           {

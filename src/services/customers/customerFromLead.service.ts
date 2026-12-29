@@ -67,12 +67,15 @@ export async function upsertCustomerFromLead(
  *
  * Resolves phone from the submitted customer phone first, then from the linked
  * lead when available. Matches by phone when present, otherwise normalized name.
+ * With `never_match_by_name_alone`, a name without a phone only reuses a customer that has no phone or email
+ * either, so a booking never inherits the contact details of a stranger with the same name.
  */
 export async function upsertCustomerFromBookingContact(
   input: {
     customer_name: string;
     customer_phone?: string | null;
     customer_email?: string | null;
+    never_match_by_name_alone?: boolean;
     lead?: {
       name?: string | null;
       phone_number?: string | null;
@@ -103,7 +106,10 @@ export async function upsertCustomerFromBookingContact(
     }).orFail();
   }
 
-  return Customer.findOneAndUpdate({ normalized_name: update.normalized_name }, update, {
+  const byName = input.never_match_by_name_alone
+    ? { normalized_name: update.normalized_name, phone_number: { $in: [null, ""] }, email: { $in: [null, ""] } }
+    : { normalized_name: update.normalized_name };
+  return Customer.findOneAndUpdate(byName, update, {
     upsert: true,
     returnDocument: "after",
     setDefaultsOnInsert: true,

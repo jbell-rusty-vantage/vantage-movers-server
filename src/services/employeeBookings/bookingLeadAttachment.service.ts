@@ -124,6 +124,9 @@ export async function createAndAttachReconciliationFormLead(args: {
   session?: ClientSession;
   leadChanges?: LeadChangeRecorder;
 }): Promise<{ leadId: string; job: FullSheetSyncJob; extraJobs: FullSheetSyncJob[] }> {
+  if (!statedBookingSource(args.prepared.sourceAssignment.source_company)) {
+    throw new V1ServiceError("This booking has no source. Set its source before creating a lead for it", 409);
+  }
   const normalized = normalizeLeadName({
     name: args.leadFields.name,
     email: args.leadFields.email ?? args.prepared.email,

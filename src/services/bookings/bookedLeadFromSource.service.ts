@@ -24,6 +24,7 @@ import {
   resolveLeadCplSnapshot,
 } from "../leads/leadCplResolution";
 import { createAutoBookingInTransaction } from "./autoBooking.service";
+import { statedBookingSource } from "./bookingSource";
 import { requireBestRelocationImportSource } from "./bestRelocationImportGuard";
 import { createLeadlessBookingInTransaction } from "./leadlessBooking.service";
 import { finalizeSheetSync } from "../sheetSync";
@@ -144,7 +145,8 @@ export async function createBookedLeadFromSourceInTransaction(
   const jobNoOverrideReason = input.require_unbooked_lead
     ? requiredJobNoOverrideReason(lead.job_no, jobNo, input.job_no_override_reason)
     : undefined;
-  const overrideSource = input.source_company?.trim();
+  // "not provided" is no source: it must never rewrite the lead to Main Site.
+  const overrideSource = statedBookingSource(input.source_company);
   const overrideResolution = overrideSource
     ? await resolveLeadSourceAssignment({
         value: overrideSource,
@@ -310,7 +312,8 @@ export async function createBookedLeadFromSource(input: CreateBookedLeadFromSour
     return persistOwnerFromSourcePending(input, plan);
   }
   const { lead, leadModel, jobNo, bookingOrigin } = plan;
-  const overrideSource = input.source_company?.trim();
+  // "not provided" is no source: it must never rewrite the lead to Main Site.
+  const overrideSource = statedBookingSource(input.source_company);
   const overrideResolution = overrideSource
     ? await resolveLeadSourceAssignment({
         value: overrideSource,

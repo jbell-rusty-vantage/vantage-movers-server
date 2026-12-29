@@ -36,6 +36,8 @@ export type OwnerPendingMatchExtras = {
   channel?: "call" | "form";
   phoneNumber?: string;
   leadName?: string;
+  /** The Owner's booking form: the exact reason it showed, and whether the cron may still link by job number. */
+  shown?: { reason: string; retry: boolean };
 };
 
 export function isBestRelocationFromSource(
@@ -201,6 +203,7 @@ export function buildOwnerPendingCasePayload(input: {
   sourceAssignment: OwnerSourceAssignment;
   reason: BookingLeadReconciliationReason;
   candidates?: EvaluatedLeadCandidate[];
+  shown?: OwnerPendingMatchExtras["shown"];
 }) {
   const normalizedJob = normalizeJobNo(input.jobNo) ?? input.jobNo;
   const normalizedPhone =
@@ -241,14 +244,14 @@ export function buildOwnerPendingCasePayload(input: {
             : candidates.length > 0
               ? ("conflict" as const)
               : ("no_match" as const),
-        reason: input.reason,
+        reason: input.shown?.reason ?? input.reason,
         candidate_count: candidates.length,
         candidate_snapshot_hash: hashCandidates(candidates),
         auto_match_policy_version: policy.auto_match_policy_version,
         enabled_auto_match_rules: policy.enabled_auto_match_rules,
       },
     ],
-    retry: buildRetryState(input.reason),
+    retry: input.shown?.retry === false ? { attempt_count: 0 } : buildRetryState(input.reason),
     resolution_history: [],
     revision: 0,
   };

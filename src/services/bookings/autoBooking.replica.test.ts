@@ -7,6 +7,7 @@ import { Agent } from "../../models/Agent";
 import { BookedLead } from "../../models/BookedLead";
 import { BookingLeadReconciliationCase } from "../../models/BookingLeadReconciliationCase";
 import { getCallLeadModel } from "../../models/CallLead";
+import { Customer } from "../../models/Customer";
 import { getFormLeadModel } from "../../models/FormLead";
 import { getLeadSourceCompanyModel } from "../../models/LeadSourceCompany";
 import { getLeadSourceGranularityModel } from "../../models/LeadSourceGranularity";
@@ -97,15 +98,16 @@ const saved = (result: { booking: { _id: unknown } }) => BookedLead.findById(res
 test("a blank source links the one available Call Lead with the job, past a duplicate, and takes its source", async (t) => {
   if (!skipUnlessReady(t)) return;
   const job = uniqueJob();
-  const lead = await callLead({ job_no: job });
+  const lead = await callLead({ job_no: job, cpl: 190, local: "local" });
   await callLead({ job_no: job, duplicate: true });
   const before = await leadCounts();
-  const result = await file({ job_no: `P${job}` });
+  const result = await file({ job_no: `P${job}`, local: "long_distance" });
   assert.equal(result.lead_result.linked, true);
   assert.equal(result.lead_result.lead?.lead_id, String(lead._id));
   const booking = await saved(result);
   assert.deepEqual([booking?.source, booking?.customer_name, booking?.booking_origin], ["10best Inbounds", "Maggie Synthetic", "owner_booking"]);
-  assert.equal(String((await getCallLeadModel().findById(lead._id).lean())?.booked), String(booking?._id));
+  const after = await getCallLeadModel().findById(lead._id).lean();
+  assert.deepEqual([String(after?.booked), after?.cpl, after?.local], [String(booking?._id), 190, "local"], "the lead is only marked booked");
   assert.deepEqual(await leadCounts(), before);
 });
 
@@ -147,7 +149,9 @@ test("a lead problem still saves the booking without a lead, says why, and leave
     assert.deepEqual(result.lead_result.suggestions.map((entry) => entry.lead_id), suggestions);
     const booking = await saved(result);
     assert.deepEqual([booking?.is_leadless_booking, booking?.source, booking?.customer_name], [true, "not_provided", "Maggie Synthetic"]);
-    assert.equal(await BookingLeadReconciliationCase.countDocuments({ booking: booking?._id, status: "pending" }), 1);
+    const pendingCase = await BookingLeadReconciliationCase.findOne({ booking: booking?._id, status: "pending" }).lean();
+    // The cron may link by job number later, but not after a typed ID.
+    assert.equal(Boolean(pendingCase?.retry?.next_attempt_at), !fields.lead_id, reason ?? "");
     // The same suggestion waits on the booking's own page.
     assert.deepEqual((await suggestLeadsForBooking(booking!)).map((entry) => entry.lead_id), suggestions);
   }
@@ -166,22 +170,48 @@ test("a failed lead lookup still saves the booking", async (t) => {
   assert.ok(result.warnings.includes("The binder is larger than the deposit"));
 });
 
+test("the older call route never turns \"not provided\" into Main Site on the lead", async (t) => {
+  if (!skipUnlessReady(t)) return;
+  const job = uniqueJob();
+  const lead = await callLead({ job_no: job });
+  await runExistingCreateBookedLeadFromSource({ context: context(), data: {
+    lead_type: "CallLead", call_job_no: job, source_company: "not_provided", book_date: "2026-12-28", agent: AGENT,
+    binder_amount: 10, deposit_amount: 10, merchant: MERCHANT, require_unbooked_lead: true,
+  } });
+  const after = await getCallLeadModel().findById(lead._id).lean();
+  assert.deepEqual([Boolean(after?.booked), after?.source_company, after?.crm_source_label_snapshot], [true, "tbm_leads", "10best Inbounds"]);
+});
+
 test("a job number that already has a booking is refused with that booking, prefix or not; a retry returns the same result", async (t) => {
   if (!skipUnlessReady(t)) return;
   const job = uniqueJob();
   const ctx = context();
-  const first = await file({ job_no: `P${job}` }, ctx);
+  const first = await file({ job_no: `P${job}`, lead_id: "NO-SUCH-LID" }, ctx);
   await assert.rejects(() => file({ job_no: job }), (error: unknown) =>
     error instanceof NewBookingRefusedError && error.reason === "job_number_taken" && error.existingBookingId === String(first.booking._id));
-  const retry = await file({ job_no: `P${job}` }, ctx);
+  const retry = await file({ job_no: `P${job}`, lead_id: "NO-SUCH-LID" }, ctx);
   assert.equal(String(retry.booking._id), String(first.booking._id));
-  assert.equal(retry.lead_result.linked, false);
+  assert.deepEqual([retry.lead_result.linked, retry.lead_result.reason], [false, "lead_id_not_found"]);
 });
 
-test("a booking's customer name can be corrected later", async (t) => {
+test("a customer name can be corrected later, on the customer too, and never takes over a stranger's record", async (t) => {
   if (!skipUnlessReady(t)) return;
-  const result = await file({ job_no: `P${uniqueJob()}`, customer_phone: uniquePhone() });
-  await runExistingUpdateBookedLead({ booking_id: String(result.booking._id), patch: { customer_name: "Maria Synthetic" }, context: context() });
-  const booking = await BookedLead.findById(result.booking._id).populate<{ customer: { full_name: string } }>("customer").lean();
-  assert.deepEqual([booking?.customer_name, booking?.customer?.full_name], ["Maria Synthetic", "Maria Synthetic"]);
+  const stranger = await Customer.create({ full_name: "Maria Synthetic", normalized_name: "maria synthetic", phone_number: "2125559999" });
+  const rename = async (bookingId: unknown, customer_name: string) => {
+    await runExistingUpdateBookedLead({ booking_id: String(bookingId), patch: { customer_name }, context: context() });
+    return BookedLead.findById(bookingId).populate<{ customer: { _id: unknown; full_name: string; phone_number?: string } }>("customer").lean();
+  };
+  const phone = uniquePhone();
+  const withPhone = await file({ job_no: `P${uniqueJob()}`, customer_phone: phone });
+  // As the December 28 bookings were filed: a phone on the case, no name and no customer.
+  await BookedLead.updateOne({ _id: String(withPhone.booking._id) }, { $unset: { customer: 1, customer_name: 1 } });
+  const renamed = await rename(withPhone.booking._id, "Maria Synthetic");
+  assert.deepEqual([renamed?.customer_name, renamed?.customer?.full_name, renamed?.customer?.phone_number], ["Maria Synthetic", "Maria Synthetic", phone]);
+
+  const noPhone = await file({ job_no: `P${uniqueJob()}`, customer_name: "Maria Synthetic" });
+  assert.notEqual(String((await saved(noPhone))?.customer), String(stranger._id));
+
+  // The booking's own name is already right, but the shared customer was renamed by a lead.
+  await Customer.updateOne({ _id: String(renamed?.customer?._id) }, { $set: { full_name: "WIRELESS CALLER" } });
+  assert.equal((await rename(withPhone.booking._id, "Maria Synthetic"))?.customer?.full_name, "Maria Synthetic");
 });
