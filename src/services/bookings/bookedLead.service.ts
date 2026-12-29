@@ -68,6 +68,7 @@ import {
   type ReleasedRecordLinkMutation,
 } from "./releaseLiveBookingClaims";
 import { getFormLeadSourceCompanyForBooking, resolveOwnerSourceOverride } from "./bookingSourceResolver";
+import { BOOKING_SOURCE_NOT_PROVIDED, statedBookingSource } from "./bookingSource";
 import { buildBookedLeadWarnings } from "./bookingWarnings";
 import {
   BEST_RELOCATION_INGESTION_SOURCE,
@@ -503,6 +504,7 @@ function resolveBookedLeadSource(
     return labelForSourceCompany(leadModel, leadSource);
   }
 
+  if (!statedBookingSource(inputSource)) return BOOKING_SOURCE_NOT_PROVIDED;
   const inputSourceCompany = resolveSourceCompany(inputSource);
   return inputSourceCompany ? labelForSourceCompany(leadModel, inputSourceCompany) : inputSource;
 }
