@@ -40,7 +40,7 @@ A booking is one document in Mongo `booked_leads`. It is official only when a pe
 | **Book lead** (`/bookings/new`) with a lead | Owner, Admin | `POST /api/v1/booked-leads/from-source`, `booking_origin: owner_booking`. It refuses a lead that is booked, cancelled or a duplicate, and a job number already held. A Call Lead that doesn't match by job number is filed as a no-lead booking plus a pending lead case |
 | **Book lead**, Leadless | Owner, Admin | `POST /api/v1/leadless-bookings`: `owner_booking`, no lead, plus a pending lead case |
 | **Book lead**, Referral | Owner, Admin | `POST /api/v1/referral-bookings`: no lead, no case |
-| **Precise Booking Form** (`/bookings/precise`) | Owner, Admin | The same three routes as Book lead |
+| **Precise Booking Form** (`/bookings/precise`) | Owner, Admin | `POST /api/v1/booked-leads/from-source` with `lead_type: "Auto"`: [always saves](../services/bookings.md#always-save-lead_type-auto), linked when it finds the lead, otherwise a no-lead booking with the reason. Until Admin ships that form it still uses the same three routes as Book lead |
 | **Employee form** (`/employee-booking`) | Reps | `POST /api/v1/employee-booking-submissions`: `employee_booking`, linked on an exact job number, otherwise no lead plus a pending lead case. The page and its handlers answer 404 unless Admin's `EMPLOYEE_BOOKING_PUBLIC_ENABLED` is `true` (default `false`). [Employee bookings](../services/employee-bookings.md) |
 | **Owner backfill** | An operator, per approved batch | `pnpm ops:owner-bookings-backfill`: past sales from the Owner's workbook, `owner_backfill` with `provenance`. No case. [Writer](../services/bookings.md#6-owner-backfill-backfillownerbooking) |
 
@@ -121,9 +121,10 @@ Book lead and the employee form don't write `source_granularity`. The cell then 
 ## Changing a booking later
 
 - **Edit:** `PATCH /api/v1/booked-leads/:id` works for lead, no-lead and Referral bookings since December 21 (#292). A Referral keeps its source. [Update rules](../services/bookings.md#update-updatebookedlead)
+- **Customer name:** the same PATCH takes `customer_name`, and corrects the linked customer record too. The customer is found by phone, never by name alone.
 - **Owner-only fields (#307):** `allow_former_agents` and `source_granularity_label`.
 - **Cancel:** `POST /api/v1/cancelled-leads` works for all three kinds. `CancelledLead.kind` is `refund` or `cancellation`, and unset on older records. Any cancellation marks the whole booking cancelled, so a partial refund has no proper place yet (B9). [Cancellations](../services/cancelled-lead.md)
-- **Connect a lead later:** the server accepts any active, non-referral booking without a lead, whichever form filed it (`isConnectableLeadlessBooking`). Connecting resolves the booking's pending lead case in the same transaction. Admin still hides the button for `owner_booking` and `employee_booking` until its own gate (`canConnectBookingToLead`) is widened.
+- **Connect a lead later:** the server accepts any active, non-referral booking without a lead, whichever form filed it (`isConnectableLeadlessBooking`). Connecting resolves the booking's pending lead case in the same transaction. For a booking from Vantage's own forms a source difference needs no typed reason. Without a search, the candidates read returns up to three `suggestions` (same job number or phone); they are optional and never link by themselves. Admin still hides the button for `owner_booking` and `employee_booking` until its own gate (`canConnectBookingToLead`) is widened.
 
 ## Decisions D1 to D8 (jbell acting as Owner, December 20, 2026)
 
