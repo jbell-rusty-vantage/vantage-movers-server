@@ -5,7 +5,8 @@
  * the Owner's sheet. One `values.batchGet` reads the four tabs. Every column Compare uses must be
  * present by header name: a renamed or removed column fails the run with its name, never reads as blank.
  */
-import { google, type sheets_v4 } from "googleapis";
+import type { sheets_v4 } from "googleapis";
+import { google } from "../googleAuth/googleClient";
 import { createGoogleServiceAccountAuth } from "../googleAuth/serviceAccount";
 import { formatGoogleApiError } from "../googleSheets/diagnostics";
 import { withSheetsRetry } from "../googleSheets/retry";

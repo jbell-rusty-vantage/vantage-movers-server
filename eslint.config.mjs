@@ -21,6 +21,19 @@ export default [
     }
   },
   {
+    files: ['src/**/*.ts', 'api/**/*.ts'],
+    ignores: ['**/*.test.ts'],
+    languageOptions: { parser: tseslint.parser },
+    plugins: { '@typescript-eslint': tseslint.plugin },
+    rules: {
+      '@typescript-eslint/no-restricted-imports': ['error', { paths: [{
+        name: 'googleapis',
+        allowTypeImports: true,
+        message: 'Import google from src/services/googleAuth/googleClient; the package root loads every Google API into every function build.'
+      }] }]
+    }
+  },
+  {
     files: ['ops/quality/**/*.mjs'],
     rules: { 'no-async-promise-executor': 'error', 'no-debugger': 'error', 'no-duplicate-case': 'error', 'no-unreachable': 'error', 'no-unsafe-finally': 'error', 'use-isnan': 'error' }
   }
