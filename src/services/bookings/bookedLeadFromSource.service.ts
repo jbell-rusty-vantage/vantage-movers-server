@@ -23,6 +23,7 @@ import {
   recordMissingLeadCplRate,
   resolveLeadCplSnapshot,
 } from "../leads/leadCplResolution";
+import { createAutoBookingInTransaction } from "./autoBooking.service";
 import { statedBookingSource } from "./bookingSource";
 import { requireBestRelocationImportSource } from "./bestRelocationImportGuard";
 import { createLeadlessBookingInTransaction } from "./leadlessBooking.service";
@@ -126,6 +127,7 @@ export async function createBookedLeadFromSourceInTransaction(
   tx: { session?: import("mongoose").ClientSession; now: Date },
 ) {
   const input = createBookedLeadFromSourceSchema.parse(rawInput);
+  if (input.lead_type === "Auto") return createAutoBookingInTransaction(input, tx);
   const plan = await resolveFromSourceAttach(input, tx.session);
   if (plan.kind === "owner_pending") {
     if (input.require_unbooked_lead) await refuseUnbookableCallLead(plan, tx.session);

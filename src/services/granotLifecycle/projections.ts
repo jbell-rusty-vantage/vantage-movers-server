@@ -16,6 +16,7 @@ import { getGranotObservationReceiptModel } from "../../models/GranotObservation
 import { getGranotRecordLinkModel } from "../../models/GranotRecordLink";
 import { getSynchronizationDecisionModel } from "../../models/SynchronizationDecision";
 import { getEntityChangeModel, type EntityChangeDocument } from "../../models/EntityChange";
+import { suggestLeadsForBooking, type LeadSummary } from "../bookings/bookingLeadLookup";
 import { BookedLead } from "../../models/BookedLead";
 import { Merchant } from "../../models/Merchant";
 import { CancelledLead } from "../../models/CancelledLead";
@@ -92,6 +93,7 @@ import type {
 } from "../../validation/v1/granotLifecycle.validation";
 import {
   bookingSourceAssignment,
+  connectNeedsOverrideReason,
   isConnectableLeadlessBooking,
   leadMatchesBookingSource,
 } from "./connectLead";
@@ -1058,7 +1060,7 @@ export async function listGranotLifecycleCaseCandidates(
 export async function listConnectLeadCandidates(
   bookingId: string,
   query: GranotLifecycleConnectLeadCandidateQuery,
-): Promise<{ items: GranotLifecycleCandidateItem[]; next_cursor: string | null }> {
+): Promise<{ items: GranotLifecycleCandidateItem[]; next_cursor: string | null; suggestions?: LeadSummary[] }> {
   const booking = await BookedLead.findById(bookingId).lean().exec();
   if (!booking) {
     throw new GranotLifecycleError(
@@ -1074,15 +1076,18 @@ export async function listConnectLeadCandidates(
       409,
     );
   }
-  if (!query.q) {
-    return { items: [], next_cursor: null };
-  }
   const link = await getGranotRecordLinkModel().findOne({
     provider: "granot",
     booking_ref: booking._id,
     state: "active",
   }).lean().exec();
   const assignment = bookingSourceAssignment(booking, link?.source_scope);
+  if (!query.q) {
+    // One click must be enough, so a lead that would need a typed reason is found by searching instead.
+    const suggestions = await suggestLeadsForBooking(booking, (lead) =>
+      !connectNeedsOverrideReason(booking, leadMatchesBookingSource(lead, assignment)));
+    return { items: [], next_cursor: null, suggestions };
+  }
   const cursor = query.cursor ? decodeCursor<{ key: string }>(query.cursor, isCandidateCursor) : undefined;
   const browsed = await browseConnectLeadViews(query, cursor?.key);
   const ordered = browsed.sort((left, right) => candidateKey(left).localeCompare(candidateKey(right)));
@@ -1119,7 +1124,7 @@ export async function listConnectLeadCandidates(
       in_source_scope: inScope,
       eligibility: "eligible" as const,
       suggested: false,
-      requires_override_reason: !inScope,
+      requires_override_reason: connectNeedsOverrideReason(booking, inScope),
     } satisfies GranotLifecycleCandidateItem;
   });
   const last = visible.at(-1);

@@ -23,6 +23,7 @@ import {
   updateBookedLeadInTransaction,
   deleteBookedLeadInTransaction,
 } from "../bookings/bookedLead.service";
+import { replayedLeadResult } from "../bookings/autoBooking.service";
 import { createBookedLeadFromSourceInTransaction } from "../bookings/bookedLeadFromSource.service";
 import { BookingLeadReconciliationCase } from "../../models/BookingLeadReconciliationCase";
 import { createLeadlessBookingInTransaction } from "../bookings/leadlessBooking.service";
@@ -744,6 +745,10 @@ export async function runExistingCreateBookedLeadFromSource(input: {
   });
   if (command.status === "already_applied" && finalized === undefined) {
     finalized = await replayedFromSourceBooking(command);
+    const booking = (finalized as { booking?: Parameters<typeof replayedLeadResult>[0] } | undefined)?.booking;
+    if (booking && (input.data as { lead_type?: unknown }).lead_type === "Auto") {
+      finalized = { ...(finalized as object), lead_result: await replayedLeadResult(booking) };
+    }
   }
   return { command, data: finalized };
 }

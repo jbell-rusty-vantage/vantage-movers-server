@@ -98,7 +98,31 @@ const bookedLeadFromSourceSharedFields = {
   job_no_override_reason: z.string().trim().min(10).max(500).optional(),
 };
 
+/**
+ * The Owner's booking form: it always saves. Vantage looks for the lead by `lead_id` (a LID or a Mongo ID) or by job
+ * number, and saves the booking without one when it finds none. Rules: `services/bookings/autoBooking.service.ts`.
+ */
+const createAutoBookingSchema = z
+  .object({
+    lead_type: z.literal("Auto"),
+    book_date: bookedLeadFields.book_date,
+    job_no: bookedLeadFields.job_no,
+    customer_name: nonEmptyString,
+    customer_phone: optionalString,
+    agent: nonEmptyString,
+    split_agent: optionalString,
+    binder_amount: moneyAmount,
+    deposit_amount: bookedLeadFields.deposit_amount,
+    merchant: bookedLeadFields.merchant,
+    source_granularity_label: optionalString,
+    lead_id: optionalString,
+    local: bookedLeadFields.local,
+    submission_id: bookedLeadFields.submission_id,
+  })
+  .strict();
+
 export const createBookedLeadFromSourceSchema = z.discriminatedUnion("lead_type", [
+  createAutoBookingSchema,
   z
     .object({
       ...bookedLeadFromSourceSharedFields,
@@ -171,6 +195,7 @@ export const updateBookedLeadSchema = z
     merchant: bookedLeadFields.merchant,
     source: bookedLeadFields.source,
     local: bookedLeadFields.local,
+    customer_name: nonEmptyString,
     submission_id: bookedLeadFields.submission_id,
     agent_allocation_mode: z.enum(["patch", "replace"]).optional(),
     agent_allocations: z.array(agentAllocationInputSchema).min(1).optional(),
@@ -190,7 +215,8 @@ export const updateBookedLeadSchema = z
 export const OWNER_ONLY_BOOKING_UPDATE_FIELDS = ["allow_former_agents", "source_granularity_label"] as const;
 
 export type CreateBookedLeadInput = z.infer<typeof createBookedLeadSchema>;
-export type CreateBookedLeadFromSourceInput = z.infer<typeof createBookedLeadFromSourceSchema>;
+export type CreateAutoBookingInput = z.infer<typeof createAutoBookingSchema>;
+export type CreateBookedLeadFromSourceInput = Exclude<z.infer<typeof createBookedLeadFromSourceSchema>, CreateAutoBookingInput>;
 export type CreateReferralBookingInput = z.infer<typeof createReferralBookingSchema>;
 export type CreateLeadlessBookingInput = z.infer<typeof createLeadlessBookingSchema>;
 export type UpdateBookedLeadInput = z.infer<typeof updateBookedLeadSchema>;

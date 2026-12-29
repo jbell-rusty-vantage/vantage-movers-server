@@ -58,6 +58,7 @@ export {
   OWNER_ONLY_BOOKING_UPDATE_FIELDS,
   updateBookedLeadSchema,
   type CreateBookedLeadInput,
+  type CreateAutoBookingInput,
   type CreateBookedLeadFromSourceInput,
   type CreateReferralBookingInput,
   type CreateLeadlessBookingInput,
