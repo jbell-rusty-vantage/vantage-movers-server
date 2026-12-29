@@ -1,4 +1,3 @@
-import { isGranotOfficialLeadlessBooking } from "./confirmAttachment";
 import type { LeadModel } from "./types";
 
 export type ConnectSelectedLead = {
@@ -31,12 +30,16 @@ export type ConnectLeadView = {
   lead_source_company?: unknown;
   source_granularity_id?: unknown;
   source_company?: unknown;
+  source_company_label_snapshot?: unknown;
+  source_granularity_label_snapshot?: unknown;
+  crm_source_label_snapshot?: unknown;
 };
 
 export type ConnectSourceAssignment = {
   lead_source_company?: string;
   source_granularity_id?: string;
-  source_slug?: string;
+  /** `BookedLead.source`: a company slug, or the label a form booking stored. */
+  source_text?: string;
 };
 
 export type ConnectEvaluation =
@@ -48,14 +51,18 @@ export type ConnectEvaluation =
       message: string;
     };
 
+/**
+ * Any active, non-referral Booking without a Lead, whichever form filed it. Wider than
+ * `isGranotOfficialLeadlessBooking` on purpose: rep metrics and the Granot Owner commands keep that one.
+ */
 export function isConnectableLeadlessBooking(
   booking: ConnectBookingView | null | undefined,
-  options?: { hasOpenReconciliationCase?: boolean },
 ): boolean {
-  if (!booking) return false;
-  if (booking.cancelled) return false;
-  if (options?.hasOpenReconciliationCase === true) return false;
-  return isGranotOfficialLeadlessBooking(booking);
+  return booking?.is_leadless_booking === true
+    && booking.is_referral_booking !== true
+    && !booking.cancelled
+    && !booking.lead_ref
+    && !booking.lead_model;
 }
 
 export function isEligibleConnectLead(
@@ -90,13 +97,12 @@ export function bookingSourceAssignment(
       ...(snapshot.source_granularity_id
         ? { source_granularity_id: String(snapshot.source_granularity_id) }
         : {}),
-      ...(snapshot.source_company ? { source_slug: String(snapshot.source_company) } : {}),
     };
   }
-  const slug = typeof booking.source === "string" && booking.source.trim()
+  const text = typeof booking.source === "string" && booking.source.trim()
     ? booking.source.trim()
     : undefined;
-  return slug ? { source_slug: slug } : {};
+  return text ? { source_text: text } : {};
 }
 
 export function leadMatchesBookingSource(
@@ -112,8 +118,14 @@ export function leadMatchesBookingSource(
     }
     return true;
   }
-  if (assignment.source_slug) {
-    return String(lead.source_company ?? "").toLowerCase() === assignment.source_slug.toLowerCase();
+  if (assignment.source_text) {
+    const text = assignment.source_text.toLowerCase();
+    return [
+      lead.source_company,
+      lead.source_company_label_snapshot,
+      lead.source_granularity_label_snapshot,
+      lead.crm_source_label_snapshot,
+    ].some((value) => typeof value === "string" && value.trim().toLowerCase() === text);
   }
   return true;
 }
@@ -138,7 +150,6 @@ export function evaluateConnectPreconditions(input: {
   lead_owned_by_other_booking: boolean;
   source_assignment?: ConnectSourceAssignment;
   out_of_scope_override_reason?: string;
-  hasOpenReconciliationCase?: boolean;
 }): ConnectEvaluation {
   const booking = input.booking;
   if (!booking) {
@@ -160,9 +171,7 @@ export function evaluateConnectPreconditions(input: {
       message: "This Booking already has a different stored lead",
     };
   }
-  if (!isConnectableLeadlessBooking(booking, {
-    hasOpenReconciliationCase: input.hasOpenReconciliationCase,
-  })) {
+  if (!isConnectableLeadlessBooking(booking)) {
     return { kind: "reject", code: "IDENTITY_CONFLICT", message: "Booking is not a connectable Leadless Booking" };
   }
   if (booking.domain_revision !== input.expected_booking_revision) {
