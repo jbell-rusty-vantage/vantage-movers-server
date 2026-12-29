@@ -41,7 +41,10 @@ async function unpackFunction(name, folder) {
   return config.handler;
 }
 
-/** Runs in its own process inside the unpacked folder. Some packages load lazily, so require each by name. */
+/**
+ * Runs in its own process inside the unpacked folder. Bundled code loads some packages lazily, so each is
+ * required by name. A package that a dependency loads lazily goes unnoticed unless it is named here.
+ */
 async function startFunction(folder, handler, name) {
   const { createRequire, isBuiltin } = require("node:module");
   const { sep } = require("node:path");
@@ -52,6 +55,10 @@ async function startFunction(folder, handler, name) {
   const load = createRequire(bundle);
   const packages = new Set([...readFileSync(bundle, "utf8").matchAll(/\brequire\("([^".][^"]*)"\)/g)].map((match) => match[1]));
   for (const id of packages) if (!isBuiltin(id)) load(id);
+
+  // Every Google Sheets and Cloud Storage call goes through gaxios, which imports node-fetch on first use.
+  const gaxios = Object.keys(require.cache).find((file) => file.includes(`${sep}node_modules${sep}gaxios${sep}`));
+  if (gaxios) await import(require("node:url").pathToFileURL(createRequire(gaxios).resolve("node-fetch")).href);
 
   const outside = Object.keys(require.cache).filter((file) => !file.startsWith(folder + sep));
   if (outside.length) throw new Error(`loaded from outside the function: ${outside[0]}`);
