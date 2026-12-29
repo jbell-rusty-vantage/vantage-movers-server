@@ -8,6 +8,12 @@ import { CRM_FORM_LEAD_LABEL } from "./crmConfig";
 import type { CrmFormLeadPayload } from "./types";
 
 /**
+ * Granot service type "Long Distance Move". Owner rule (2026-12-29): every post
+ * sends it, local moves included. Do not derive it from `lead.local`.
+ */
+const CRM_SERVICE_TYPE_LONG_DISTANCE = "102";
+
+/**
  * Splits a full name into Granot CRM `firstname`/`lastname` fields.
  *
  * Behavior preserved from the original `crm.service.ts`:
@@ -86,6 +92,7 @@ export function buildCrmFormLeadPayload(
     movedte: lead.move_date ? formatCrmMoveDate(lead.move_date) : "",
     notes: lid,
     leadno: providerRefNo,
+    servtypeid: CRM_SERVICE_TYPE_LONG_DISTANCE,
   };
 }
 
@@ -125,6 +132,7 @@ export function summarizeCrmPayloadForLog(
     movedte: payload.movedte,
     notes: fingerprintForLog(payload.notes),
     leadno: fingerprintForLog(payload.leadno),
+    servtypeid: payload.servtypeid,
   };
 }
 
