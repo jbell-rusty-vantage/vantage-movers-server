@@ -91,6 +91,45 @@ dismissed source difference. A run and an Owner's click never overwrite each oth
 with `{ action: "keep_as_is" | "undo_keep_as_is", fingerprint, note? }`; 409 `stale` returns the current document when the
 facts moved. A fixed booking leaves the list at the next run (daily, or Refresh).
 
+## Sales to finalize
+
+`GET /api/v1/admin/booking-sales-to-finalize?from=YYYY-MM-DD&to=YYYY-MM-DD` (1 to 7 days) answers "what can we finalize
+for yesterday?" in ChatGPT, Codex and Claude through the MCP tool `list_sales_to_finalize`. `salesToFinalize.ts` reads the
+Owner's sheet live, so it does not wait for the daily run, and it writes nothing.
+
+| Status | Rule |
+|---|---|
+| `filed` | A booking holds the job. `differences` lists the Compare kinds that still disagree |
+| `ready` | Job number, customer, book date, active agent(s), binder, deposit and an active merchant are all known |
+| `needs_answer` | Something is blank, unreadable, unknown or contradictory. `reasons` holds one question for each |
+| `do_not_file` | The same sale is under another job, the job number holds someone else's sale, it is on Auto Deals, or it was refunded |
+
+- **`totals` always adds up:** `on_sheet` = filed + ready + needs_answer + do_not_file, one per job on its first book date.
+- **A missing lead never holds a sale back.** `lead` comes from `bookingLeadLookup.ts`, the rule the booking form applies, with the
+  sheet's LID as the lead ID when it has one.
+- **The Merchant and LID columns are optional.** If one is renamed, Compare keeps running and the sale asks for a merchant.
+- **Access:** the plain API key (the MCP signs the Owner in itself), or a signed Owner from the dashboard. Scoped keys are refused.
+- **409** `disabled` or `not_connected`, like Refresh. A workbook problem answers 502.
+- **Check it from a terminal:** `pnpm compare:booking sales --target=<database> --from=<day>` prints counts only.
+
+## Record comparison
+
+`GET /api/v1/admin/booking-record-comparison?job_no=P5550001` (or `from` and `to`, 1 to 7 days) puts one sale side by side
+across the four places that record it. `recordComparison.ts` writes nothing, and the MCP tool `compare_booking_records` reads it.
+
+| Record | Read from |
+|---|---|
+| Owner's sheet | Booked Deals, QA Deals, Auto Deals and Refunds, live |
+| Vantage | Mongo bookings and cancellations |
+| Master Booked, Master Leads | [`verifyFields.ts`](../../../src/services/googleSheets/verifyFields.ts): the booking's row and every linked lead and cancellation row |
+| Granot | The saved job facts Compare uses, not live Granot |
+
+- **`verdict`:** `all_agree`, `differences`, `not_in_vantage` or `not_on_owner_sheet`. Small `info` differences don't change it.
+- **A Master sheet that could not be read is `Unavailable`,** which counts as a difference, never as agreement.
+- **`verifyFields` also checks the binder and deposit** on Master Booked, so Admin's "Check the sheets" does too.
+- It does not cover sales before `covered_from` (2026-04-30). Access and refusals are the same as Sales to finalize.
+- `pnpm compare:booking records --target=<database> --from=<day>` prints counts only.
+
 ## The classifier (B7a)
 
 `classifyBookingCompare({ owner, vantage, granot }, { from, currentFrom })` is a **pure function**.
@@ -156,7 +195,7 @@ every known same-sale, partial-refund and QA-refund case.
 The run: `ownerWorkbook.test.ts` (header parsing and refusals), `loadInputs.test.ts` (records to inputs),
 `run.test.ts` (switches, lease, rate limit, sealed result, failure keeps the last result),
 `conflicts.test.ts` (derive, fingerprint and state rules), `conflictStore.replica.test.ts` (real MongoDB) and
-`src/routes/booking-compare.routes.test.ts`. A read-only production dry run on Dec 21 took 8 seconds.
+`src/routes/booking-compare.routes.test.ts`. Sales to finalize: `salesToFinalize.test.ts` (statuses, totals, lead rules). Record comparison: `recordComparison.test.ts`. A read-only production dry run on Dec 21 took 8 seconds.
 
 ## Next
 

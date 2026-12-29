@@ -3,6 +3,8 @@
  *
  *   pnpm compare:booking status   --target=vantagemovers                          # read-only: switch, last run, bucket rule
  *   pnpm compare:booking dry-run  --target=vantagemovers [--sheet=<id>] [--out=f] # read-only: counts; --out saves the rows to a LOCAL file
+ *   pnpm compare:booking sales    --target=vantagemovers --from=<day> [--to=<day>] # read-only: counts of the sales to finalize
+ *   pnpm compare:booking records  --target=vantagemovers --from=<day> [--to=<day>] # read-only: counts of the four-way comparison
  *   pnpm compare:booking install  --target=vantagemovers                          # adds the 30-day bucket rule (a bucket change)
  *   pnpm compare:booking enable   --target=vantagemovers                          # the cron and Refresh start running
  *   pnpm compare:booking disable  --target=vantagemovers
@@ -22,13 +24,15 @@ import {
   BOOKING_COMPARE_CONTROL_COLLECTION, BOOKING_COMPARE_CONTROL_ID, BOOKING_COMPARE_NAMESPACE, computeBookingCompare,
   readBookingCompareOverview, runBookingCompare,
 } from "../../src/services/bookingCompare/run";
+import { compareBookingRecords } from "../../src/services/bookingCompare/recordComparison";
+import { readSalesToFinalize } from "../../src/services/bookingCompare/salesToFinalize";
 import { previewBookingConflicts } from "../../src/services/bookingCompare/conflictStore";
 import { checkRecoveryPolicy, openObjectStore, readCloudStorageConfig, type LifecycleRule } from "../../src/services/cloudStorage";
 import { createGoogleServiceAccountAuth } from "../../src/services/googleAuth/serviceAccount";
 import { assertProductionWriterMatchesDeployment } from "../lib/production-writer-guard";
 import { assertTargetMatchesDatabase } from "../lib/sales-outreach-indexes";
 
-const MODES = ["status", "dry-run", "install", "enable", "disable", "enable-conflicts", "disable-conflicts", "run"] as const;
+const MODES = ["status", "dry-run", "sales", "records", "install", "enable", "disable", "enable-conflicts", "disable-conflicts", "run"] as const;
 type Mode = (typeof MODES)[number];
 
 function parse(argv: string[]) {
@@ -36,13 +40,14 @@ function parse(argv: string[]) {
   if (!MODES.includes(mode as Mode)) throw new Error(`Mode must be one of ${MODES.join(", ")}`);
   const flags: Record<string, string> = {};
   for (const arg of rest.filter((a) => a !== "--allow-schema-drift")) {
-    const m = /^--(target|sheet|out)=(.+)$/.exec(arg);
+    const m = /^--(target|sheet|out|from|to)=(.+)$/.exec(arg);
     if (!m) throw new Error(`Unknown argument: ${arg}`);
     flags[m[1]!] = m[2]!;
   }
   if (!flags.target) throw new Error("--target=<database name> is required");
   if ((flags.sheet || flags.out) && mode !== "dry-run") throw new Error("--sheet and --out are for dry-run only");
-  return { mode: mode as Mode, target: flags.target, sheet: flags.sheet, out: flags.out };
+  if (mode === "sales" || mode === "records" ? !flags.from : flags.from || flags.to) throw new Error("--from=<YYYY-MM-DD> [--to=...] goes with sales and records only");
+  return { mode: mode as Mode, target: flags.target, sheet: flags.sheet, out: flags.out, from: flags.from ?? "", to: flags.to ?? flags.from ?? "" };
 }
 
 async function bucketRules(bucket: string, scope: "read_only" | "full_control") {
@@ -57,7 +62,29 @@ async function main() {
   assertTargetMatchesDatabase(args.target, database);
   await connectMongo();
   const db = mongoose.connection.db!;
-  if (args.mode !== "status" && args.mode !== "dry-run") await assertProductionWriterMatchesDeployment();
+  if (!["status", "dry-run", "sales", "records"].includes(args.mode)) await assertProductionWriterMatchesDeployment();
+  const tally = (keys: string[]) => keys.reduce<Record<string, number>>((all, key) => ({ ...all, [key]: (all[key] ?? 0) + 1 }), {});
+  if (args.mode === "records") {
+    const outcome = await compareBookingRecords(db, { from: args.from, to: args.to });
+    if (outcome.status !== "ok") return console.log(JSON.stringify(outcome));
+    const { sales, ...rest } = outcome.data;
+    return console.log(JSON.stringify({
+      ...rest, differences: tally(sales.flatMap((s) => s.differences.map((d) => `${d.severity}:${d.kind}:${d.detail}`))),
+      master_outcomes: tally(sales.flatMap((s) => (s.master_sheets ? [s.master_sheets.outcome] : []))),
+      master_problems: tally(sales.flatMap((s) => (s.master_sheets?.rows ?? []).filter((r) => r.status !== "Verified").map((r) => `${r.record}:${r.tab || r.workbook}:${r.status}:${r.problems.join("+")}`))),
+    }, null, 2));
+  }
+  if (args.mode === "sales") {
+    const outcome = await readSalesToFinalize(db, { from: args.from, to: args.to });
+    if (outcome.status !== "ok") return console.log(JSON.stringify(outcome));
+    const { open, filed, granot_only, undated_rows, ...rest } = outcome.data;
+    return console.log(JSON.stringify({
+      ...rest, filed_without_lead: filed.filter((s) => !s.has_lead).length, filed_differences: tally(filed.flatMap((s) => s.differences)),
+      reasons: tally(open.flatMap((s) => s.reasons.map((r) => r.code))), notes: tally(open.flatMap((s) => s.notes.map((n) => n.code))),
+      leads: tally(open.flatMap((s) => (s.lead ? [s.lead.would_link ? "would_link" : s.lead.reason!] : []))),
+      granot_only: granot_only.length, undated_rows: undated_rows.count,
+    }, null, 2));
+  }
   const config = await readCloudStorageConfig(db, BOOKING_COMPARE_NAMESPACE);
   const scope = `${config.prefix}${database}/`;
   const controls = db.collection<{ _id: string; [k: string]: unknown }>(BOOKING_COMPARE_CONTROL_COLLECTION);
@@ -72,7 +99,6 @@ async function main() {
     const { results, ...summary } = await computeBookingCompare(sheet);
     const conflicts = await previewBookingConflicts(db, results, { run_id: "dry-run", at: new Date() });
     if (args.out) writeFileSync(args.out, JSON.stringify({ ...summary, results, conflicts }));
-    const tally = (keys: string[]) => keys.reduce<Record<string, number>>((all, key) => ({ ...all, [key]: (all[key] ?? 0) + 1 }), {});
     out = { ...out, writes: "none", ...summary, conflicts: conflicts.counts, new_conflicts: tally(conflicts.inserts.map((c) => c.kind)),
       new_fixes: tally(conflicts.inserts.map((c) => c.suggested_fix?.action ?? "none")), ...(args.out ? { out: args.out } : {}) };
   } else if (args.mode === "install") {

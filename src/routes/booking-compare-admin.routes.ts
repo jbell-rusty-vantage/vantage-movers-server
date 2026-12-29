@@ -1,6 +1,6 @@
 /**
  * Booking Compare (B7b) and Conflicts (B8a) for the Owner: the last run's summary, a rate-limited Refresh, the
- * conflict list and "Keep as is". Mounted behind `requireApiSecret` in `v1.routes.ts`; Owner-only, like Systems.
+ * conflict list, "Keep as is" the day's sales to finalize and the four-way record comparison. Mounted behind `requireApiSecret` in `v1.routes.ts`; Owner-only, like Systems.
  * Fixing a conflict uses the existing booking and cancellation routes; nothing here changes a booking.
  */
 import { Router, type Request, type Response } from "express";
@@ -12,8 +12,10 @@ import type { VantageAuthContext } from "../middleware/requireApiSecret";
 import { CONFLICT_STATES } from "../services/bookingCompare/conflicts";
 import { decideBookingConflict, listBookingConflicts } from "../services/bookingCompare/conflictStore";
 import { OwnerWorkbookError } from "../services/bookingCompare/ownerWorkbook";
-import { readBookingCompareOverview, runBookingCompare } from "../services/bookingCompare/run";
-import { isRegistryError, requireRegistryOwnerActor } from "../services/operationsRegistry";
+import { compareBookingRecords } from "../services/bookingCompare/recordComparison";
+import { COMPARE_WINDOW, readBookingCompareOverview, runBookingCompare } from "../services/bookingCompare/run";
+import { MAX_SALE_DAYS, readSalesToFinalize } from "../services/bookingCompare/salesToFinalize";
+import { isRegistryError, readAdminActorHeaders, requireRegistryOwnerActor } from "../services/operationsRegistry";
 import type { RegistryActorContext } from "../services/operationsRegistry/types";
 
 export type BookingCompareAdminRouteDeps = {
@@ -21,12 +23,19 @@ export type BookingCompareAdminRouteDeps = {
   overview?: () => ReturnType<typeof readBookingCompareOverview>;
   run?: () => ReturnType<typeof runBookingCompare>;
   listConflicts?: (...args: Tail<typeof listBookingConflicts>) => ReturnType<typeof listBookingConflicts>;
+  salesToFinalize?: (...args: Tail<typeof readSalesToFinalize>) => ReturnType<typeof readSalesToFinalize>;
+  compareRecords?: (...args: Tail<typeof compareBookingRecords>) => ReturnType<typeof compareBookingRecords>;
   decideConflict?: (...args: Tail<typeof decideBookingConflict>) => ReturnType<typeof decideBookingConflict>;
   requireOwner?: (req: Request) => Pick<RegistryActorContext, "actorId" | "actorLabel">;
 };
 type Tail<F extends (...args: never[]) => unknown> = Parameters<F> extends [unknown, ...infer Rest] ? Rest : never;
 
 const listQuery = z.object({ state: z.enum(CONFLICT_STATES).default("open") }).strict();
+const salesQuery = z.object({ from: z.iso.date(), to: z.iso.date() }).strict()
+  .refine(({ from, to }) => from <= to, "from must not be after to.")
+  .refine(({ from }) => from >= COMPARE_WINDOW.from, `Sales are checked from ${COMPARE_WINDOW.from}.`)
+  .refine(({ from, to }) => (Date.parse(to) - Date.parse(from)) / 864e5 < MAX_SALE_DAYS, `Ask for at most ${MAX_SALE_DAYS} days at a time.`);
+const jobQuery = z.object({ job_no: z.string().trim().regex(/^[A-Za-z]{0,3}\s?\d{5,12}$/, "Enter one job number, for example P5550001.") }).strict();
 const decisionBody = z.object({
   action: z.enum(["keep_as_is", "undo_keep_as_is"]),
   /** The fingerprint the Owner was looking at: a conflict whose facts changed since is refused. */
@@ -57,6 +66,8 @@ export function createBookingCompareAdminRouter(deps: BookingCompareAdminRouteDe
   const overview = deps.overview ?? (() => readBookingCompareOverview(mongoose.connection.db!));
   const run = deps.run ?? (() => runBookingCompare(mongoose.connection.db!, "refresh"));
   const listConflicts = deps.listConflicts ?? ((state) => listBookingConflicts(mongoose.connection.db!, state));
+  const salesToFinalize = deps.salesToFinalize ?? ((range) => readSalesToFinalize(mongoose.connection.db!, range));
+  const compareRecords = deps.compareRecords ?? ((scope) => compareBookingRecords(mongoose.connection.db!, scope));
   const decideConflict = deps.decideConflict ?? ((id, decision, by, now) => decideBookingConflict(mongoose.connection.db!, id, decision, by, now));
   const requireOwner = deps.requireOwner ??
     ((req: Request) => requireRegistryOwnerActor(req, (req as Request & { vantageAuth?: VantageAuthContext }).vantageAuth));
@@ -94,6 +105,33 @@ export function createBookingCompareAdminRouter(deps: BookingCompareAdminRouteDe
     } catch (error) {
       return sendError(req, res, error);
     }
+  });
+
+  /**
+   * Read-only, and the only routes here the MCP server reads with the API key: it signs the Owner in itself. A dashboard
+   * user still has to be the Owner, and scoped keys and extension sessions are refused like everywhere above.
+   */
+  const ownerRead = (path: string, read: (query: Request["query"]) => Promise<{ status: "ok"; data: unknown } | { status: "disabled" | "not_connected" }>) =>
+    router.get(path, async (req, res) => {
+      try {
+        const auth = (req as Request & { vantageAuth?: VantageAuthContext }).vantageAuth;
+        if (auth?.kind !== "secret" || readAdminActorHeaders(req).adminRole) requireOwner(req);
+        const outcome = await read(req.query);
+        if (outcome.status !== "ok") return res.status(409).json({ ok: false, code: outcome.status, error: REFUSALS[outcome.status] });
+        return res.set("Cache-Control", "no-store").json({ ok: true, data: outcome.data });
+      } catch (error) {
+        return sendError(req, res, error);
+      }
+    });
+  ownerRead("/api/v1/admin/booking-sales-to-finalize", async (query) => {
+    const range = salesQuery.parse(query);
+    await connect();
+    return salesToFinalize(range);
+  });
+  ownerRead("/api/v1/admin/booking-record-comparison", async (query) => {
+    const scope = "job_no" in query ? jobQuery.parse(query) : salesQuery.parse(query);
+    await connect();
+    return compareRecords(scope);
   });
 
   router.post("/api/v1/admin/booking-conflicts/:id/decision", async (req, res) => {
