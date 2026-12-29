@@ -18,5 +18,6 @@ Owner invariants: [`form-lead.md`](../../docs/knowledge/services/form-lead.md). 
 - Request `crm_company_label` is accepted and logged as `requestedCompanyLabel`. It is not persisted and does not set Granot `label`. Runtime `label` is Operations Registry `crm_label_snapshot`.
 - Incoming create `ref_no` is the request/source value (often a click id), stored on `FormLead.ref_no`, and used for Sheets chain-of-custody. Do not confuse it with Granot's web-app `ref_no` column, which is written from CRM payload `leadno`.
 - `formLeadPayload.ts` sets `leadno` to persisted `lead.ref_no` (sentinel `"not provided"` → `""`). `notes` may carry `lid`. Additive `job_no` must not replace `leadno`. CRM wire names live in `formLeadPayload.ts` and `crm/types.ts`; `crm.service.ts` encodes/sends.
+- `servtypeid` is always `102` (Long Distance Move), local moves included (Owner rule, 2026-12-29). Never derive it from `lead.local`.
 - `PATCH /api/v1/form-leads/:id` already updates `quoted` (and may set `receiver_agent`) and schedules Sheet Sync. Do not add a second quoted sync path.
 - Keep API and Mongo fields in `snake_case`. Translate to CRM field names only at the CRM payload boundary.
