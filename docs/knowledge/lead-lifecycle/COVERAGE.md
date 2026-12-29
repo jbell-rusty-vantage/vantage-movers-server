@@ -1649,7 +1649,7 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | Planner: No-Sync Form deletes every Form destination; clearing no_sync upserts Forms | src/services/sheetSync/drainer/jobPlanner.test.ts | unit | pass | R1 Form |
 | Planner: Form duplicate upserts Duplicates and does not delete leftover Forms | src/services/sheetSync/drainer/jobPlanner.test.ts | unit | pass | R1 Form |
 | Bad flag cleared → Forms upsert and Bad Form Leads delete without a sheet_sync entry | GAP | unit | not-run | R1 Form |
-| Tab rename Bad Leads → Bad Form Leads topology | src/services/googleSheets/tabMigration.test.ts | unit | pass | R1 Form |
+| Tab rename Bad Leads → Bad Form Leads topology | src/services/googleSheets/tabs.test.ts | unit | pass | R1 Form |
 | Owner contains expected tabs (Booking/Cancellation cases only in this file) | src/services/googleSheets/expectedSheetTabs.test.ts | unit | pass | R1 Form |
 | Booking reconciliation resolve guards (dismiss, reopen; not create_and_attach) | src/services/employeeBookings/bookingLeadReconciliation.service.test.ts | unit | pass | R1 Form |
 | create_and_attach Form has no ingestion_origin / snapshots | GAP | unit | not-run | R1 Form |
@@ -1764,7 +1764,7 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | S13 header refusal (sheet_identity_header_rewrite_unsafe / projection_layout_unsafe) | GAP | unit | GAP | R4 Routing/Downstream |
 | S14 sheet_sync metadata persistence and failure turns synced into failed | src/services/sheetSync/drainer/metadataPersistence.test.ts | unit | pass | R4 Routing/Downstream |
 | S15 outbox coalescing and tombstone supersedes upsert | src/services/sheetSync/sheetSyncOutbox.service.test.ts | unit | pass | R4 Routing/Downstream |
-| S16 writer fence blocks Master Leads writes during tab migration | src/services/sheetSync/writerFence.test.ts; src/services/googleSheets/tabMigration.test.ts | unit | pass | R4 Routing/Downstream |
+| S16 writer fence blocks Master Leads writes during tab migration | src/services/sheetSync/writerFence.test.ts | unit | pass | R4 Routing/Downstream |
 | S17 textCell phone escaping and row shapes | src/services/googleSheets/projections/projections.test.ts | unit | pass | R4 Routing/Downstream |
 | S18 cron route drains | src/routes/sheet-sync-cron.routes.test.ts | unit | pass | R4 Routing/Downstream |
 | S19 excluded Call's existing row left in place on re-delivery | GAP | unit | GAP | R4 Routing/Downstream |

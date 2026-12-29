@@ -90,7 +90,7 @@ Each run:
 | `last_throttled_count` | Provider throttles observed by the client; `0` when none. |
 | `lastError` | A bounded code from a closed set (`route_snapshot_failed`, `provider_request_failed`, `provider_throttled`, `ingest_failed`, `state_write_failed`, `lease_lost`, `unknown_error`) — never a provider body or caller value. |
 
-The singleton needs the unique `{ key: 1 }` index `ringcentral_call_log_sync_state_key_unique`; it is what makes a first-run race yield one winner instead of two rows. Runtime never creates it and **fails closed when it is absent**; deployment is `pnpm migration:granot-lifecycle:indexes -- --report | --apply --confirm-production=<db> | --verify`. // pragma: allowlist secret
+The singleton needs the unique `{ key: 1 }` index `ringcentral_call_log_sync_state_key_unique`; it is what makes a first-run race yield one winner instead of two rows. Runtime never creates it and **fails closed when it is absent**. If it is missing, recreate it with Owner approval; the original script is in git history ([retired commands](../../operations/README.md#retired-commands)). // pragma: allowlist secret
 
 **Metrics (final-spec Section 33):** `ringcentral_call_log_runtime_ms`, `ringcentral_adoptions_total{outcome}` (`adopted|conflict|not_found|ineligible|disabled`), `ringcentral_call_log_lease_contention_total`. **Events:** `started`, `completed`, `failed`, `lease_contended`, `lease_recovered`, `lease_lost` — masked owner hash, window timestamps, duration, counts, and error code only. No caller phone/name, raw call payload, provider body, credential, token, or header ever enters state, metrics, logs, or events.
 
@@ -196,7 +196,7 @@ Duplicate Call Leads still persist and **Sheet Sync** to `Duplicate Calls` tab (
 
 `lead_adopted` and `lead_adopted_duplicate` are terminal ledger statuses. Adoption requires both unique processed-ledger race fences: sparse unique `telephonySessionId` and sparse unique `callLogId`. Runtime index bootstrap does not create the call-log index inside an adoption transaction; adoption fails closed if either fence is missing.
 
-`pnpm migration:ringcentral:processed-call-indexes -- --report|--apply|--verify` owns the call-log refinement. Report is default and emits only collision counts, hashes, masked IDs, and null/empty sparse-placeholder counts. Apply refuses collisions, unsets non-identifying call-log/session placeholders, and requires the standard explicit database/apply authorization plus matching `RINGCENTRAL_COLLECTION_MODE`; verify fails when collisions/placeholders remain or the required index is absent. Unit 20 added the migration but did **not** authorize or perform a production apply. // pragma: allowlist secret
+`migration:ringcentral:processed-call-indexes -- --report|--apply|--verify` (retired command) owns the call-log refinement. Report is default and emits only collision counts, hashes, masked IDs, and null/empty sparse-placeholder counts. Apply refuses collisions, unsets non-identifying call-log/session placeholders, and requires the standard explicit database/apply authorization plus matching `RINGCENTRAL_COLLECTION_MODE`; verify fails when collisions/placeholders remain or the required index is absent. Unit 20 added the migration but did **not** authorize or perform a production apply. // pragma: allowlist secret
 
 ### Structured log events
 
