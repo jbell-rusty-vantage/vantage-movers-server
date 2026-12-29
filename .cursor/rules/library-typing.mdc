@@ -25,6 +25,7 @@ Full guide: `docs/typescript-library-typing-pitfalls.md`.
 
 ## googleapis
 
+- Runtime code imports `google` from `src/services/googleAuth/googleClient.ts`, never from `"googleapis"` (lint enforces it). The package root loads every Google API, and Vercel traces those files again for each function. To use another API, add it to that file. Type-only imports from `"googleapis"` are fine.
 - When `google.drive` / `google.sheets` reject `auth` on `Options` or methods return `void` instead of `{ data }`, use the existing cast pattern from `src/services/googleSheets/auth.ts`: `as unknown as drive_v3.Options` / `sheets_v4.Options`, with a short comment.
 - Fix client factory and request-body typing first; an explicit method-options argument can prevent selection of a callback/`void` overload.
 

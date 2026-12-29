@@ -1,12 +1,22 @@
 const assert = require("node:assert/strict");
+const { globSync, readFileSync } = require("node:fs");
 const { resolve } = require("node:path");
 const test = require("node:test");
 
-// Exercise the emitted JavaScript with synthetic rows. No database or credentials are needed.
-const functionDir = process.argv[2] ?? ".vercel/output/functions/api/index.func";
-const history = resolve(functionDir, "src/services/granotHistory");
-const { supersededObservations } = require(resolve(history, "supersededObservations.js"));
-const { prepareClosedRun } = require(resolve(history, "prepareClosedRun.js"));
+// Run after ops/bundle-functions.mjs and `vercel build`. Synthetic rows; no database or credentials.
+// The retention modules come from a bundle built with the same options as the functions.
+const { supersededObservations, prepareClosedRun } = require(resolve("dist/checks/granot-retention.js"));
+
+test("every bundled function is packaged unchanged in the Vercel output", () => {
+  const bundles = globSync("dist/functions/**/*.js");
+  assert.ok(bundles.length > 0);
+  for (const bundle of bundles) {
+    const name = bundle.replaceAll("\\", "/").replace(/^dist\/functions\//, "").replace(/\.js$/, "");
+    const packaged = readFileSync(resolve(`.vercel/output/functions/api/${name}.func`, bundle));
+    assert.ok(packaged.equals(readFileSync(bundle)), name);
+  }
+});
+
 const targetId = "507f1f77bcf86cd799439011";
 
 for (const [model, collection] of [
