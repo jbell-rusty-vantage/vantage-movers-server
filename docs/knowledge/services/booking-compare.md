@@ -130,6 +130,9 @@ across the four places that record it. `recordComparison.ts` writes nothing, and
 - It does not cover sales before `covered_from` (2026-04-30). Access and refusals are the same as Sales to finalize.
 - `pnpm compare:booking records --target=<database> --from=<day>` prints counts only.
 
+**After a save,** `GET /api/v1/admin/record-sheet-check?entity_model=BookedLead&id=...` runs the same `verifyFields` check for one
+lead, booking or cancellation and its links. Same access. The MCP tool `check_saved_record` reads it.
+
 ## The classifier (B7a)
 
 `classifyBookingCompare({ owner, vantage, granot }, { from, currentFrom })` is a **pure function**.
