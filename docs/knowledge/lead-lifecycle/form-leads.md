@@ -124,7 +124,7 @@ Fields written at insert (`writeTheFormLead` L428–L463):
 
 ### After commit (`completeFormLeadIngestion` L235–L324)
 
-**Superseded order (December 1, 2026).** Granot now runs first, through `crm/formLeadDelivery.ts:deliverFormLead`. The pending delivery row is written in the lead's own transaction, and Sheets, messaging and reporting failures are isolated from it. `postTheLeadToGranotWhenDue` no longer exists. Retry and review states are in [delivery and recovery](../services/form-lead.md#delivery-and-recovery). The table keeps the November order for the other effects.
+**Superseded order (December 1, 2026).** Granot now runs first, through `crm/formLeadDelivery.ts:deliverFormLead`. The pending delivery row is written in the lead's own transaction, and Sheets, messaging and reporting failures are isolated from it. `postTheLeadToGranotWhenDue` no longer exists. Retry and review states are in [delivery and recovery](../services/form-lead.md#delivery-and-recovery). The table keeps the November order for the other effects. Since December 29, 2026 our own website forms run all of these effects in the background, after the 201 answer.
 
 | Order | Effect | Source |
 |---|---|---|

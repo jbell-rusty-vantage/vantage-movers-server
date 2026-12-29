@@ -1,9 +1,11 @@
 import mongoose from "mongoose";
+import { waitUntil } from "@vercel/functions";
 import { send } from "@vercel/queue";
 import { ZodError } from "zod";
 import { getMongoDatabaseName, isTestMode } from "../../config/domain";
 import { generateLeadId } from "../../utils/ids";
 import { rememberOutageDelivery, type GranotEvidence } from "../crm/formLeadDelivery";
+import type { FormLeadIngestionResult } from "./formLead.service";
 import { isWebsiteIntake, postWhileMongoOffline, sendRetainedForm } from "./websiteGranotRecovery";
 import { connectMongo } from "../../db";
 import { logger } from "../../logger";
@@ -63,11 +65,14 @@ async function queueIntake(message: FormRecoveryMessage) {
   });
 }
 
+type RunInBackground = (finish: () => Promise<FormLeadIngestionResult>) => void;
+
 const recovery = {
-  create: (intake: FormIntake) => runExistingCreateFormLead({
-    ...intake, intakeLeadId: new mongoose.Types.ObjectId(intake.context.command_id),
+  create: (intake: FormIntake, runInBackground?: RunInBackground) => runExistingCreateFormLead({
+    ...intake, intakeLeadId: new mongoose.Types.ObjectId(intake.context.command_id), runInBackground,
   }),
   retain: retainFormIntake, enqueue: queueIntake, sendRetained: sendRetainedForm, sendOffline: postWhileMongoOffline,
+  keepAlive: waitUntil as (work: Promise<unknown>) => void,
 };
 
 export async function consumeFormRecovery(message: FormRecoveryMessage, overrides: Partial<typeof recovery> = {}) {
@@ -88,6 +93,26 @@ export async function consumeFormRecovery(message: FormRecoveryMessage, override
   }
 }
 
+/**
+ * Granot, the text and the sheets for a lead that has committed, after the visitor has their answer.
+ * If the instance dies here, the pending rows saved with the lead are picked up by the five-minute drains.
+ */
+async function finishInBackground(
+  intake: FormIntake, finish: () => Promise<FormLeadIngestionResult>, deps: typeof recovery,
+) {
+  try {
+    const data = await finish();
+    // The primary transaction can commit immediately before Mongo goes down.
+    // Give the outage worker the pending delivery.
+    if (data.crm_sync_status === "unconfirmed" && data.lead.post_to_granot) {
+      await captureWithoutMongo(intake, true, deps);
+    }
+  } catch (error) {
+    logger.error({ err: error, msg: "form_intake.background_failed", receipt: intake.context.command_id });
+  }
+}
+
+/** Answers as soon as the lead is saved, or safely held for recovery. */
 export async function createWebsiteFormWithRecovery(request: FormIntake, overrides: Partial<typeof recovery> = {}) {
   const deps = { ...recovery, ...overrides };
   const intake = { ...request, data: {
@@ -95,12 +120,7 @@ export async function createWebsiteFormWithRecovery(request: FormIntake, overrid
     timestamp: request.data.timestamp ?? new Date(),
   } };
   try {
-    const { data } = await deps.create(intake);
-    // The primary transaction can commit immediately before Mongo goes down.
-    // Keep that success and give the outage worker the pending delivery.
-    if (data.crm_sync_status === "unconfirmed" && data.lead.post_to_granot) {
-      await captureWithoutMongo(intake, true, deps);
-    }
+    const { data } = await deps.create(intake, (finish) => deps.keepAlive(finishInBackground(intake, finish, deps)));
     return { kind: "created" as const, data };
   } catch (error) {
     if (isUnusableRequest(error)) throw error;
