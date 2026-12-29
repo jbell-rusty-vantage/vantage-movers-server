@@ -30,10 +30,17 @@ export async function granotDeliveryStatus(id: mongoose.Types.ObjectId, missingS
   return { status: row?.status ?? missingStatus, response: row?.response ?? "" };
 }
 
+/** About three hours of retries (2, 4, 8, 16, 32, 60, 60 minutes) before a person is alerted. */
+const MAX_ATTEMPTS = 8;
+const retryDelay = (attempts: number) => 60_000 * Math.min(2 ** attempts, 60);
+
 export type GranotEvidence = { status: "synced" | "pending" | "review" | "failed"; response: string };
+/**
+ * Everything but an explicit refusal is sent again, even when the first POST may have arrived.
+ * Losing a lead is worse than a repeat, which Granot handles (Owner rule, 2026-12-28).
+ */
 export function deliveryEvidence(result: CrmSubmitResult, attempts: number): GranotEvidence {
-  const status = result.ok ? "synced" : result.safeToRetry && attempts < 5 ? "pending" :
-    result.status === 0 || result.status >= 500 ? "review" : "failed";
+  const status = result.ok ? "synced" : !result.retryable ? "failed" : attempts < MAX_ATTEMPTS ? "pending" : "review";
   return { status, response: (result.responseText || result.error || "").slice(0, 1024) };
 }
 
@@ -97,11 +104,11 @@ export async function listGranotDeliveryIssues(since: Date): Promise<GranotDeliv
   ];
 }
 
-/** A crash after claiming may mean Granot received the POST. Only definitely unsent work is reclaimed. */
-export async function deliverFormLead(lead: FormLeadDocument, label: string) {
+/** One atomic claim per attempt. `ignoreBackoff` is for a caller that already paces its own retries. */
+export async function deliverFormLead(lead: FormLeadDocument, label: string, { ignoreBackoff = false } = {}) {
   const work = deliveries();
   const claim = await work.findOneAndUpdate({
-    _id: lead._id, status: "pending", due_at: { $lte: new Date() },
+    _id: lead._id, status: "pending", ...(!ignoreBackoff && { due_at: { $lte: new Date() } }),
   }, { $set: { status: "sending" }, $inc: { attempts: 1 } }, { returnDocument: "after" }).lean();
   if (!claim) return granotDeliveryStatus(lead._id);
 
@@ -110,10 +117,10 @@ export async function deliverFormLead(lead: FormLeadDocument, label: string) {
   const retry = status === "pending";
   try {
     await work.updateOne({ _id: lead._id, status: "sending", attempts: claim.attempts }, {
-      $set: { status, response, due_at: retry ? new Date(Date.now() + 60_000 * 2 ** claim.attempts) : null },
+      $set: { status, response, due_at: retry ? new Date(Date.now() + retryDelay(claim.attempts)) : null },
     });
   } catch (error) {
-    // We know the gateway outcome. The persisted sending claim prevents a blind resend.
+    // The claim stays `sending`; the drain sends it again after 15 minutes.
     logger.error({ err: error, msg: "crm.form_lead.result_write_failed", leadId: String(lead._id), status });
   }
   return { status, response };
@@ -121,8 +128,10 @@ export async function deliverFormLead(lead: FormLeadDocument, label: string) {
 
 export async function drainGranotDeliveries() {
   const work = deliveries();
-  await work.updateMany({ status: "sending", updatedAt: { $lt: new Date(Date.now() - 15 * 60_000) } },
+  const interrupted = { status: "sending" as const, updatedAt: { $lt: new Date(Date.now() - 15 * 60_000) } };
+  await work.updateMany({ ...interrupted, attempts: { $gte: MAX_ATTEMPTS } },
     { $set: { status: "review", response: "Interrupted after claiming delivery" } });
+  await work.updateMany(interrupted, { $set: { status: "pending", due_at: new Date() } });
   const due = await work.find({ status: "pending", due_at: { $lte: new Date() } }).sort({ due_at: 1 }).limit(20).select("_id").lean();
   for (const { _id } of due) {
     try {
@@ -135,7 +144,7 @@ export async function drainGranotDeliveries() {
           : { due_at: new Date(Date.now() + 15 * 60_000) } });
         continue;
       }
-      if (!lead.post_to_granot || lead.duplicate) {
+      if (!lead.post_to_granot) {
         await work.deleteOne({ _id, status: "pending" });
         continue;
       }

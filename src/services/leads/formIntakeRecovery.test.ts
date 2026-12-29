@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import { withRuntimeDomainOverrides } from "../../config/domain";
 import { createFormLeadSchema } from "../../validation/v1.validation";
 import { createVantageApiSecretActor } from "../domainCommands/existingWriteContext";
+import { DomainCommandIdempotencyConflictError } from "../domainCommands/types";
 import { ServiceUnavailableError, ValidationError } from "../errors";
 import { consumeFormRecovery, createWebsiteFormWithRecovery, type FormIntake, type FormRecoveryMessage } from "./formIntakeRecovery";
 import { postWhileMongoOffline } from "./websiteGranotRecovery";
@@ -23,6 +24,7 @@ function quote(): FormIntake {
 test("a validated website form survives independent intake, Mongo, queue and Granot failures", async () => {
   for (const scenario of [
     { name: "secondary failure", mongo: true, queue: false, crm: true, result: "queued", order: "create,retain,sendRetained" },
+    { name: "permanent refusal", error: new ValidationError("inactive source"), mongo: true, queue: false, crm: true, result: "queued", order: "create,retain,sendRetained" },
     { name: "database outage", mongo: false, queue: true, crm: true, result: "queued", order: "create,retain,deliver" },
     { name: "only Granot available", mongo: false, queue: false, crm: true, result: "granot_only", order: "create,retain,deliver,sendOffline,backfill,retain" },
     { name: "all unavailable", mongo: false, queue: false, crm: false, result: "unavailable", order: "create,retain,deliver,sendOffline,backfill,retain" },
@@ -30,10 +32,10 @@ test("a validated website form survives independent intake, Mongo, queue and Gra
     const calls: string[] = [];
     const intake = quote();
     const run = () => createWebsiteFormWithRecovery(intake, {
-      create: async () => { calls.push("create"); throw new Error("create failed"); },
+      create: async () => { calls.push("create"); throw scenario.error ?? new Error("create failed"); },
       retain: async () => { calls.push("retain"); if (!scenario.mongo) throw new Error("mongo offline"); },
       enqueue: async (message) => { calls.push(message.kind); if (!scenario.queue) throw new Error("queue offline"); },
-      sendRetained: async () => { calls.push("sendRetained"); },
+      sendRetained: async () => { calls.push("sendRetained"); return "synced" as const; },
       sendOffline: async () => { calls.push("sendOffline"); return { status: scenario.crm ? "synced" : "review", response: "" }; },
     });
     if (scenario.result === "unavailable") await assert.rejects(run, ServiceUnavailableError);
@@ -42,11 +44,11 @@ test("a validated website form survives independent intake, Mongo, queue and Gra
   }
 
   await assert.rejects(() => createWebsiteFormWithRecovery(quote(), {
-    create: async () => { throw new ValidationError("inactive source"); },
-    retain: async () => assert.fail("invalid form retained"),
-    enqueue: async () => assert.fail("invalid form enqueued"),
-    sendOffline: async () => assert.fail("invalid form posted"),
-  }), ValidationError);
+    create: async () => { throw new DomainCommandIdempotencyConflictError(); },
+    retain: async () => assert.fail("reused key retained"),
+    enqueue: async () => assert.fail("reused key enqueued"),
+    sendOffline: async () => assert.fail("reused key posted"),
+  }), DomainCommandIdempotencyConflictError);
 });
 
 test("Mongo backfill redelivery preserves the Granot receipt and never reposts", async () => {

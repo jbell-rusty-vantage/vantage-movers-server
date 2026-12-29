@@ -2,12 +2,11 @@ import mongoose from "mongoose";
 import { getFormLeadSourceCompanyLabel, isTestMode } from "../../config/domain";
 import { getFormLeadModel } from "../../models/FormLead";
 import { normalizePhoneNumberForStorage } from "../../utils/phone";
-import { toFloridaTimestamp } from "../../utils/easternTime";
+import { logger } from "../../logger";
 import { submitFormLeadToCrm } from "../crm";
 import { deliverFormLead, deliveryEvidence, recordGranotIntent } from "../crm/formLeadDelivery";
 import { normalizeLeadName } from "./leadName.service";
 import { resolveLeadSourceAssignment } from "./leadSourceCompany";
-import { findDuplicateFormLeadMatch } from "./duplicateLead.service";
 import type { FormIntake } from "./formIntakeRecovery";
 
 /**
@@ -45,25 +44,29 @@ export async function postWhileMongoOffline(intake: FormIntake) {
   return deliveryEvidence(result, 1);
 }
 
-/** With Mongo reachable, use the live registry, duplicate policy and the same atomic claim as normal ingestion. */
+/**
+ * With Mongo reachable, send a form whose lead is not saved yet, through the same atomic claim as normal
+ * ingestion. Returns the delivery status, or undefined when this form never asked for Granot.
+ */
 export async function sendRetainedForm(intake: FormIntake) {
-  if (!isWebsiteIntake(intake) || !intake.data.post_to_granot) return;
-  const lead = recoveryLead(intake);
-  const existing = await getFormLeadModel().findById(lead._id);
-  if (existing) {
-    if (existing.post_to_granot && !existing.duplicate) {
-      await deliverFormLead(existing, existing.crm_source_label_snapshot ?? "");
-    }
-    return;
-  }
-  const { assignment, resolution } = await resolveLeadSourceAssignment({
-    value: intake.data.source_company, channel: "form", source_site: intake.data.source_company_site,
-  });
-  const match = await findDuplicateFormLeadMatch({
-    sourceCompany: assignment.source_company, leadSourceCompany: assignment.lead_source_company,
-    sourceGranularityId: assignment.source_granularity_id,
-  }, lead.phone_number, lead.email, toFloridaTimestamp(intake.data.timestamp));
-  if (match.duplicate) return;
+  if (!isWebsiteIntake(intake) || !intake.data.post_to_granot) return undefined;
+  const draft = recoveryLead(intake);
+  const saved = await getFormLeadModel().findById(draft._id);
+  const lead = saved ?? draft;
   await recordGranotIntent(lead);
-  await deliverFormLead(lead, resolution.crm_label_snapshot);
+  const label = saved?.crm_source_label_snapshot || await granotLabel(intake);
+  return (await deliverFormLead(lead, label, { ignoreBackoff: true })).status;
+}
+
+/** The registry's label, or the page's own fixed label when the registry refuses or cannot answer. */
+async function granotLabel({ data }: FormIntake) {
+  try {
+    const { resolution } = await resolveLeadSourceAssignment({
+      value: data.source_company, channel: "form", source_site: data.source_company_site,
+    });
+    if (resolution.crm_label_snapshot) return resolution.crm_label_snapshot;
+  } catch (error) {
+    logger.error({ err: error, msg: "form_intake.granot_label_fallback", source_company: data.source_company });
+  }
+  return getFormLeadSourceCompanyLabel(data.source_company);
 }

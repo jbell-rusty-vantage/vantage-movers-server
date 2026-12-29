@@ -29,10 +29,16 @@ function receipts() {
   return mongoose.connection.useDb(getMongoDatabaseName(), { useCache: true }).model("FormIntakeRecovery", schema);
 }
 
-function isOperationalFailure(error: unknown) {
-  return !(error instanceof ZodError || error instanceof mongoose.Error.ValidationError ||
-    error instanceof DomainCommandContextError || error instanceof DomainCommandIdempotencyConflictError ||
-    (error instanceof AppError && error.statusCode < 500));
+/** The request itself cannot be trusted as a new form: malformed, or a reused key with other contents. */
+function isUnusableRequest(error: unknown) {
+  return error instanceof ZodError || error instanceof DomainCommandContextError ||
+    error instanceof DomainCommandIdempotencyConflictError;
+}
+
+/** Trying the same create again cannot help. The customer's details are still good for Granot. */
+function isPermanentFailure(error: unknown) {
+  return isUnusableRequest(error) || error instanceof mongoose.Error.ValidationError ||
+    (error instanceof AppError && error.statusCode < 500);
 }
 
 export async function retainFormIntake(intake: FormIntake, evidence?: GranotEvidence) {
@@ -92,13 +98,14 @@ export async function createWebsiteFormWithRecovery(request: FormIntake, overrid
     const { data } = await deps.create(intake);
     // The primary transaction can commit immediately before Mongo goes down.
     // Keep that success and give the outage worker the pending delivery.
-    if (data.crm_sync_status === "unconfirmed" && data.lead.post_to_granot && !data.lead.duplicate) {
+    if (data.crm_sync_status === "unconfirmed" && data.lead.post_to_granot) {
       await captureWithoutMongo(intake, true, deps);
     }
     return { kind: "created" as const, data };
   } catch (error) {
-    if (!isOperationalFailure(error)) throw error;
-    logger.error({ msg: "form_intake.create_failed", requestId: intake.context.actor.request_id });
+    if (isUnusableRequest(error)) throw error;
+    // Whatever else went wrong, we hold the customer's details, so Granot still gets them.
+    logger.error({ err: error, msg: "form_intake.create_failed", requestId: intake.context.actor.request_id });
   }
   const receipt = intake.context.command_id;
   const queued = { kind: "queued" as const, receipt };
@@ -109,12 +116,7 @@ export async function createWebsiteFormWithRecovery(request: FormIntake, overrid
     await deps.sendRetained(intake);
     return queued;
   } catch (error) {
-    // A permanent registry/validation decision must never trigger an offline CRM override.
-    if (!isOperationalFailure(error)) {
-      if (retained) return queued;
-      throw error;
-    }
-    logger.error({ msg: "form_intake.mongo_recovery_unavailable", receipt, retained });
+    logger.error({ err: error, msg: "form_intake.mongo_recovery_unavailable", receipt, retained });
   }
   return captureWithoutMongo(intake, retained, deps);
 }
@@ -166,11 +168,12 @@ export async function drainFormIntakes() {
       await recovery.create({ data: createFormLeadSchema.parse(intake.data), context: intake.context });
       await work.deleteOne({ _id, attempts: claimed.attempts });
     } catch (error) {
-      if (isOperationalFailure(error)) {
-        try { await sendRetainedForm(claimed.intake as FormIntake); }
-        catch { logger.error({ msg: "form_intake.retained_granot_failed", receipt: _id }); }
-      }
-      const review = !isOperationalFailure(error) || claimed.attempts >= 12;
+      let delivery: string | undefined = "pending";
+      try { delivery = await sendRetainedForm(claimed.intake as FormIntake); }
+      catch (err) { logger.error({ err, msg: "form_intake.retained_granot_failed", receipt: _id }); }
+      // This receipt is what retries Granot for an unsaved lead, so keep it until that delivery settles.
+      const sending = delivery === "pending" || delivery === "sending";
+      const review = claimed.attempts >= 12 || (isPermanentFailure(error) && !sending);
       if (review) await work.updateOne({ _id, attempts: claimed.attempts }, { $set: { status: "review" } });
       logger.error({ msg: "form_intake.recovery_failed", receipt: _id, attempts: claimed.attempts, review });
     }

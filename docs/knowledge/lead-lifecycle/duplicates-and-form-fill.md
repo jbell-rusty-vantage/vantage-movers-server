@@ -40,7 +40,7 @@ Ordinary Call creation requires RingCentral queue qualification. Reporting also 
 
 A Form Lead is a [Duplicate Lead](../../../../CONTEXT.md) when an earlier, non-duplicate Form Lead in the **same exact Source Granularity** has the same phone number **or** the same email. The creation paths below persist that classification. Later contact edits do not reclassify an existing Form.
 
-**Source:** `src/services/leads/duplicateLead.service.ts:findDuplicateFormLeadMatch` L78–L151 @ `9955430d` (cutoff constant L31). Callers: `src/services/leads/formLead.service.ts:prepareTheQuoteForIngestion` L357–L368 (paths M1–M3 in [form-leads.md](form-leads.md#minting-paths-at-a-glance)) and `src/services/employeeBookings/bookingLeadAttachment.service.ts:createAndAttachReconciliationFormLead` L149–L158 (M5). `createLeadFromGranot` (M4) uses the default `duplicate: false`. The retained Top 10 delivery path separately calls the same matcher before sending to Granot when Mongo is available and the Form has yet to be saved (`leads/top10GranotRecovery.ts:sendRetainedTop10`).
+**Source:** `src/services/leads/duplicateLead.service.ts:findDuplicateFormLeadMatch` L78–L151 @ `9955430d` (cutoff constant L31). Callers: `src/services/leads/formLead.service.ts:prepareTheQuoteForIngestion` L357–L368 (paths M1–M3 in [form-leads.md](form-leads.md#minting-paths-at-a-glance)) and `src/services/employeeBookings/bookingLeadAttachment.service.ts:createAndAttachReconciliationFormLead` L149–L158 (M5). `createLeadFromGranot` (M4) uses the default `duplicate: false`. Granot delivery and recovery never consult this matcher.
 
 | Part | Rule | Source |
 |---|---|---|
@@ -59,7 +59,7 @@ A Form Lead is a [Duplicate Lead](../../../../CONTEXT.md) when an earlier, non-d
 |---|---|---|
 | Sheet tab | Duplicate Forms for a canonical duplicate without a bad reason. A later bad reason controls the destination as described below. | `src/services/googleSheets/leadReportingTargets.ts:expectedFormTabs` @ `95743490` |
 | CPL stored | Full rate, `cpl_resolution_status: resolved`. Forms never get `duplicate_zero`. Billing exclusion is a reader decision ([reporting-and-sheets.md](reporting-and-sheets.md)). | `formLead.service.ts` L374–L379; `cplCorrections.ts` L602, L1355 |
-| CRM Posting | Never (`post_to_granot = requested && !duplicate`) | `formLead.service.ts:decideWhetherToPostToGranot` L412–L417 |
+| CRM Posting | None since December 28, 2026: a duplicate posts to Granot when the form asked for it, and Granot handles the repeat (Owner rule). Duplicates saved before that date were not posted. | `formLead.service.ts:prepareTheQuoteForIngestion` |
 | Lead message | Recorded as `skipped`, reason `duplicate_lead` | `leadMessaging.service.ts:persistLeadMessageIntent` L140–L145 |
 | Inline Form Fill | Not run | `formLead.service.ts` L469 |
 | `form_fill_work` | Still scheduled; the drain skips a duplicate Form | `formLead.service.ts` L465; `drainFormFillWork.ts` L37–L41 |

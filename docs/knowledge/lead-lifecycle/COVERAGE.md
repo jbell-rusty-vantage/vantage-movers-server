@@ -1459,7 +1459,6 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | Function | File:lines | Decides | Doc anchor | Reader |
 |---|---|---|---|---|
 | findDuplicateFormLeadMatch | src/services/leads/duplicateLead.service.ts:78-151 | tab | duplicates-and-form-fill.md#form-duplicate-rule | R1 Form |
-| decideWhetherToPostToGranot | src/services/leads/formLead.service.ts:412-417 | other | duplicates-and-form-fill.md#what-a-duplicate-flag-changes-at-minting (CRM Posting) | R1 Form |
 | hasFormBadProjection | src/services/googleSheets/leadReportingTargets.ts:25-27 | tab | bad-leads.md#bad-form-leads | R1 Form |
 | formLeadTargets | src/services/googleSheets/leadReportingTargets.ts:32-39 | tab | form-leads.md#sheet-sync-for-a-form | R1 Form |
 | staleFormTargetKeys / staleFormTargets | src/services/googleSheets/leadReportingTargets.ts:48-58 @25aecf5e | tab | form-leads.md#sheet-sync-for-a-form | R1 Form |
@@ -1629,7 +1628,7 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | Form duplicate: mixed NY-wall-clock vs UTC timestamp ordering (Granot predecessor) | GAP | unit | not-run | R1 Form |
 | Form Fill trigger from new non-duplicate Form shares one command execution and the caller session | src/services/leads/duplicateLead.service.test.ts | unit | pass | R1 Form |
 | Form Fill end-to-end on create and drain | ops/call-billing-review/replica.ts | replica | not-run | R1 Form |
-| Duplicate Form skips CRM Posting and Form Fill owner events | src/services/leads/formLead.service.test.ts | unit | pass | R1 Form |
+| Duplicate Form posts to Granot and skips Form Fill owner events | src/services/leads/formLead.service.test.ts | unit | pass | R1 Form |
 | correctFormLead refuses quoted/cubic_feet on a Duplicate Form | src/services/leads/formLead.service.test.ts | unit | pass | R1 Form |
 | Mark-bad guard refuses duplicate/Booked/Cancelled (set and clear) | GAP | unit | not-run | R1 Form |
 | correctFormLead preview drift and VersionError → reload conflict | src/services/leads/formLead.service.test.ts | unit | pass | R1 Form |

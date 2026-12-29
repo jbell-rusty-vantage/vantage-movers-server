@@ -61,14 +61,20 @@ function hydrateFormLead(
   }) as FormLeadDocument;
 }
 
-test("Granot receipts distinguish acceptance, retryable throttling and uncertain delivery", async () => {
+test("only Granot's own refusal is final; every other failure is sent again until attempts run out", async () => {
   for (const [http, body, expected] of [
     [200, "81577411,0,OK,1,1", "synced"], [200, "0,1,Rejected,0,0", "failed"],
-    [429, "throttled", "pending"], [503, "unavailable", "review"],
+    [200, "81698213,15,DUPLICATE,1,1\r\n", "synced"],
+    [429, "throttled", "pending"], [503, "unavailable", "pending"], [403, "forbidden", "pending"],
+    [200, "<html>Down, back soon, sorry</html>", "pending"], [0, "", "pending"],
   ] as const) {
-    stubFetch(() => new Response(body, { status: http }));
+    stubFetch(() => {
+      if (http === 0) throw new Error("timeout");
+      return new Response(body, { status: http });
+    });
     const result = await submitFormLeadToCrm(hydrateFormLead(), { offline: true });
-    assert.equal(deliveryEvidence(result, 1).status, expected);
+    assert.equal(deliveryEvidence(result, 1).status, expected, body);
+    assert.equal(deliveryEvidence(result, 8).status, expected === "pending" ? "review" : expected, body);
   }
 });
 

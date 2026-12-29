@@ -364,6 +364,17 @@ test("Bad Form Lead is priority_only from strong exact identity and excluded fro
   );
   assert.equal(contact.outcome, "pending_match");
   assert.equal(contact.target, undefined);
+
+  // With a repeat on file, Granot's job is that known customer's. It must not mint another Form Lead.
+  const repeat = await resolveLeadIdentity(
+    { observation: observation({ contact: { normalized_phone: "5550001111" } }), policy: formPolicy() },
+    createRecordingStore({ formLeads: [
+      formLead({ bad_lead: "spam", normalized_phone_number: "5550001111" }),
+      formLead({ id: "64b0000000000000000000ab", duplicate: true, normalized_phone_number: "5550001111" }),
+    ] }),
+  );
+  assert.equal(repeat.outcome, "unmatched");
+  assert.equal(repeat.reason_code, "duplicate_form_lead_ineligible");
 });
 
 test("conflicting nonempty Job Numbers are a hard conflict", async () => {
