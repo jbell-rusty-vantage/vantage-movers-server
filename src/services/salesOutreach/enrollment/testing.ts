@@ -2,7 +2,7 @@ import type { ClientSession } from "mongoose";
 import type { SalesOutreachLeadModel } from "../../../config/domain/salesOutreach";
 import type { CsiActor } from "../../salesIntelligence/auth";
 import type { appendCsiAudit, executeCsiCommand } from "../../salesIntelligence/transactions";
-import { deskLeadKey, type DeskLeadFacts } from "../subjects/leadFacts";
+import { type DeskLeadFacts } from "../subjects/leadFacts";
 import { fakeSession, objectId, type MemoryDeskSubjectStore } from "../subjects/testing";
 import { ADMISSION_OUTCOMES, type AdmissionGroup, type AdmissionsStore } from "./admissions";
 import type { EnrollmentDeps } from "./service";
@@ -138,8 +138,6 @@ export function memoryEnrollmentDeps(subjects: MemoryDeskSubjectStore, store: Me
     },
   };
 }
-
-export const leadKeys = (leads: readonly DeskLeadFacts[]) => leads.map((l) => deskLeadKey(l.ref)).sort();
 
 /** One `sales_intelligence_jobs` row as the olr B8 admissions read sees it (synthetic ledger stand-in). */
 export type MemoryJobRow = {

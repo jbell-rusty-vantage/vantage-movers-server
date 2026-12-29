@@ -7,12 +7,8 @@ import {
 } from "../../config/domain";
 import {
   getLeadSourceCompanyModel,
-  type LeadSourceCompanyDocument,
-  type LeadSourceGranularity,
 } from "../../models/LeadSourceCompany";
-import { toObjectId } from "../../utils/objectId";
 import { ValidationError } from "../errors";
-import { V1ServiceError } from "../v1ServiceError";
 
 export type LeadSourceChannel = "form" | "call";
 
@@ -134,82 +130,6 @@ export async function listLeadSourceCompanies(
   return docs.map(toCompanyItem);
 }
 
-export async function getLeadSourceCompany(id: string): Promise<LeadSourceCompanyItem> {
-  const Model = getLeadSourceCompanyModel();
-  const doc = await Model.findById(id).lean().exec();
-  if (!doc) {
-    throw new V1ServiceError("Lead source company not found", 404);
-  }
-  return toCompanyItem(doc);
-}
-
-export async function createLeadSourceCompany(
-  input: LeadSourceCompanyInput,
-): Promise<LeadSourceCompanyItem> {
-  if (input.granularities !== undefined) {
-    throw new V1ServiceError(
-      "Embedded granularities are read-only. Use /api/v1/admin/source-granularities.",
-      400,
-    );
-  }
-  const Model = getLeadSourceCompanyModel();
-  try {
-    const doc = await Model.create(normalizeCompanyInput(input));
-    return toCompanyItem(doc.toObject({ virtuals: true }));
-  } catch (error) {
-    if (isMongoDuplicateKeyError(error)) {
-      throw new V1ServiceError(
-        `Lead source company already exists: ${input.company_slug}`,
-        409,
-      );
-    }
-    throw error;
-  }
-}
-
-export async function updateLeadSourceCompany(
-  id: string,
-  input: Partial<LeadSourceCompanyInput>,
-): Promise<LeadSourceCompanyItem> {
-  if (input.granularities !== undefined) {
-    throw new V1ServiceError(
-      "Embedded granularities are read-only. Use /api/v1/admin/source-granularities.",
-      400,
-    );
-  }
-  const Model = getLeadSourceCompanyModel();
-  const update: Record<string, unknown> = {};
-  if (input.name !== undefined) update.name = canonicalLabel(input.name);
-  if (input.owner_label !== undefined) update.owner_label = canonicalLabel(input.owner_label);
-  if (input.aliases !== undefined) update.aliases = normalizeStringList(input.aliases);
-  if (input.default_form_granularity_key !== undefined) {
-    update.default_form_granularity_key = normalizeKey(input.default_form_granularity_key);
-  }
-  if (input.default_call_granularity_key !== undefined) {
-    update.default_call_granularity_key = normalizeKey(input.default_call_granularity_key);
-  }
-  if (input.sheet_config !== undefined) {
-    update.sheet_config = {
-      spreadsheet_id: optionalTrim(input.sheet_config.spreadsheet_id),
-      has_bad_tabs: input.sheet_config.has_bad_tabs === true,
-    };
-  }
-
-  try {
-    const doc = await Model.findByIdAndUpdate(
-      id,
-      { $set: update },
-      { returnDocument: "after", runValidators: true },
-    ).orFail();
-    return toCompanyItem(doc.toObject({ virtuals: true }));
-  } catch (error) {
-    if (error instanceof Error && error.name === "DocumentNotFoundError") {
-      throw new V1ServiceError("Lead source company not found", 404);
-    }
-    throw error;
-  }
-}
-
 export async function resolveLeadSource(
   input: LeadSourceResolveInput,
 ): Promise<LeadSourceResolution> {
@@ -255,18 +175,6 @@ export async function resolveLeadSource(
   }
 
   return { company, granularity };
-}
-
-export function leadSourceAssignmentFields(resolution: LeadSourceResolution) {
-  return {
-    source_company: resolution.company.company_slug,
-    lead_source_company: toObjectId(resolution.company.id),
-    source_granularity_id: toObjectId(resolution.granularity.id),
-    source_granularity_key: resolution.granularity.granularity_key,
-    source_company_label_snapshot: resolution.company.owner_label,
-    source_granularity_label_snapshot: resolution.granularity.owner_label,
-    crm_source_label_snapshot: resolution.granularity.crm_label,
-  };
 }
 
 export async function getCplForLeadSource(
@@ -649,13 +557,4 @@ function arrayOfStrings(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((item): item is string => typeof item === "string")
     : [];
-}
-
-function isMongoDuplicateKeyError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "code" in error &&
-    (error as { code?: unknown }).code === 11000
-  );
 }

@@ -28,7 +28,7 @@ generated:
 
 # Granot source policy (`granotLifecycle/sourcePolicy`)
 
-**Role:** Sole runtime semantic read boundary for a Granot source label. Resolve an exact normalized label to a typed policy snapshot or a fail-closed result, and evaluate the **eight** layered effect gates in `EFFECT_GATE_NAMES`. This module performs no target lookup, Lead/Booking/Cancellation mutation, Decision write, or cache write of uncommitted policy.
+**Role:** Sole runtime semantic read boundary for a Granot source label. Resolve an exact normalized label to a typed policy snapshot or a fail-closed result, and evaluate the **eight** layered effect gates. This module performs no target lookup, Lead/Booking/Cancellation mutation, Decision write, or cache write of uncommitted policy.
 
 **Stack:** callable module only. Registry writes stay in `src/services/operationsRegistry/granotCrmSources.ts`. Observation normalization may share `sourceLabel.ts` but does not resolve policy.
 
@@ -55,7 +55,7 @@ generated:
 
 Every applicable gate is evaluated and snapshotted. Any false gate blocks the requested effect. Deferred disposition maps to `deferred`; other disabled gates map to `policy_blocked`. Conflicting/ineligible Source Scope fails gates with `conflict` / `source_scope_conflict` and no reassignment output.
 
-Exact `EFFECT_GATE_NAMES` order:
+Exact gate order:
 
 1. `global_effect_flag`
 2. `post_activation_live_mode`

@@ -1,8 +1,4 @@
 import { SOURCE_COMPANY_CONFIGS } from "../../config/domain/sources";
-import {
-  type SourceCompanyItem,
-  type SourceGranularityItem,
-} from "../operationsRegistry/sourceRegistry";
 import { getAdminFacets } from "../admin/adminFacets.service";
 import type { FilterCatalog, FilterCatalogGranularity } from "../admin/filterCatalog";
 import {
@@ -82,44 +78,6 @@ export async function nestObservedSourceRows(
     catalog,
     channel,
   });
-}
-
-export function buildSourceLabelIndex(
-  companies: readonly Pick<SourceCompanyItem, "id" | "company_slug" | "owner_label" | "name">[],
-  granularities: readonly Pick<
-    SourceGranularityItem,
-    "source_company" | "granularity_key" | "owner_label" | "crm_label" | "channel"
-  >[],
-): SourceLabelIndex {
-  const companyBySlug = new Map<string, { label: string }>();
-  const companySlugById = new Map<string, string>();
-  for (const company of companies) {
-    const slug = normalizeSourceDimension(company.company_slug);
-    companySlugById.set(String(company.id), slug);
-    companyBySlug.set(slug, {
-      label: company.owner_label || company.name || fallbackCompanyLabel(slug),
-    });
-  }
-
-  const granularityByKey = new Map<
-    string,
-    { label: string; channel?: string | null; companySlug: string }
-  >();
-  for (const granularity of granularities) {
-    const key = normalizeDimension(granularity.granularity_key).toLowerCase();
-    const companyReference = String(granularity.source_company);
-    const companySlug =
-      companySlugById.get(companyReference) ?? normalizeSourceDimension(companyReference);
-    granularityByKey.set(key, {
-      label:
-        granularity.owner_label ||
-        granularity.crm_label ||
-        humanizeSourceKey(granularity.granularity_key),
-      channel: granularity.channel ?? null,
-      companySlug,
-    });
-  }
-  return { companyBySlug, granularityByKey };
 }
 
 export function nestSourceCompanyRows(

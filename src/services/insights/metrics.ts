@@ -49,13 +49,6 @@ export function median(values: number[]): number | null {
   return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
 }
 
-/** Ranks rows by a value (descending), ties share the order of appearance. */
-export function rankBy<T>(rows: T[], value: (row: T) => number): Map<T, number> {
-  const ranks = new Map<T, number>();
-  [...rows].sort((a, b) => value(b) - value(a)).forEach((row, index) => ranks.set(row, index + 1));
-  return ranks;
-}
-
 /**
  * Builds ranked rows from two keyed aggregations. `toMetrics(current, comparison)` returns the metric map; the
  * row's rank and rank change come from `rankValue` in each period. Rows that only exist in the comparison period

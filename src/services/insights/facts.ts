@@ -314,12 +314,6 @@ export async function loadRecentLeadFacts(catalog: InsightsCatalog, today: strin
   return loadLeadFacts(catalog, { start: addDays(today, -2), end_exclusive: addDays(today, 1) });
 }
 
-export function filterBySources<T extends { company: string }>(rows: T[], sources: readonly string[]): T[] {
-  if (!sources.length) return rows;
-  const wanted = new Set(sources);
-  return rows.filter((row) => wanted.has(row.company));
-}
-
 export function filterFacts(facts: PeriodFacts, sources: readonly string[]): PeriodFacts {
   if (!sources.length) return facts;
   const wanted = new Set(sources);

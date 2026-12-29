@@ -1,6 +1,5 @@
 import { CapacitySnapshot, type CapacitySnapshotDocument } from "../../models/CapacitySnapshot";
 import { floridaCalendarDateInputValue } from "../../utils/easternTime";
-import { MAX_SLOPE_POINTS } from "./runway";
 import { liveCapacityReaders, type CapacityReaders } from "./readers";
 
 /**
@@ -68,9 +67,4 @@ export async function takeCapacitySnapshot(
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-/** The newest snapshots, oldest first — the points every runway is fitted to. */
-export function readRecentSnapshots(store: SnapshotStore = mongoSnapshotStore) {
-  return store.recent(MAX_SLOPE_POINTS);
 }

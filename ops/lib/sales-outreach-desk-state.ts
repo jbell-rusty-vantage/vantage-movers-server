@@ -447,7 +447,7 @@ export function composeServedRepDays(input: {
   now: Date;
   configuration: ConfigurationInspection;
   rows: readonly RepDayRow[];
-  /** Capture + derivation call watermarks, as the read assembles them (`reads/service.ts` `repDayCallWatermarks`). */
+  /** Capture + derivation call watermarks, as the read assembles them (`reads/service.ts` `readCallWatermarks`). */
   marks: CallWatermarks;
 }): ServedRepDays {
   const { business_day, today, now, configuration } = input;

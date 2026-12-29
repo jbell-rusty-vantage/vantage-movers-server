@@ -15,7 +15,6 @@ import {
   type RegistryCatalogItem,
 } from "../operationsRegistry";
 import { V1ServiceError } from "../v1ServiceError";
-import { normalizeAgentName } from "../agents/agentName";
 import type { OutreachDeskSetting } from "../../config/domain/salesOutreach";
 import { deskMembershipsNow } from "../salesOutreach/roster/store";
 import type { DeskMembership } from "../salesOutreach/roster/rule";
@@ -41,10 +40,6 @@ export type CatalogItem = {
   createdAt?: Date;
   updatedAt?: Date;
 };
-
-export function normalizeCatalogName(name: string): string {
-  return normalizeAgentName(name);
-}
 
 export type CatalogReadDeps = { deskMemberships?: typeof deskMembershipsNow };
 

@@ -64,16 +64,3 @@ export const sourceLabelResolutionPreviewSchema = z
     label: z.string().min(1).max(200),
   })
   .strict();
-
-export type SourceLabelMappingCreateInput = z.infer<
-  typeof sourceLabelMappingCreateSchema
->;
-export type SourceLabelMappingActivationInput = z.infer<
-  typeof sourceLabelMappingActivationSchema
->;
-export type SourceLabelMappingListQuery = z.infer<
-  typeof sourceLabelMappingListQuerySchema
->;
-export type SourceLabelResolutionPreviewInput = z.infer<
-  typeof sourceLabelResolutionPreviewSchema
->;

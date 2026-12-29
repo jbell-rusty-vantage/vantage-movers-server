@@ -252,46 +252,6 @@ export function liveFinalRecord(n: 1 | 2, sessionId = `s-live-snapshot-${n}`) {
   });
 }
 
-export function liveSnapshotFixtures(): CallLogFixture[] {
-  return [
-    { name: "live snapshot 1: Outbound Stopped 7 s, PSTN from, 17 ring-out legs", record: liveSnapshotRecord(1) },
-    { name: "live snapshot 2: Outbound Stopped 10 s, PSTN from, 17 ring-out legs", record: liveSnapshotRecord(2) },
-  ];
-}
-
-/**
- * The three `Inbound`/`Accepted` snapshots with a short `Accept` leg plus the
- * ring-out legs. Deliberately settled: indistinguishable from a genuine short
- * answered queue call (spec §6.4 "Deliberately not gated").
- */
-export function acceptedSnapshotFixtures(): CallLogFixture[] {
-  const build = (n: number, acceptSeconds: number, groups: readonly LegGroup[], connectedLeg?: number) => {
-    const sessionId = `s-accepted-snapshot-${n}`;
-    const caller = customerNumber(40 + n);
-    const legs = [acceptLeg(sessionId, caller, "Accepted", acceptSeconds), ...ringOutLegs(sessionId, caller, groups)];
-    if (connectedLeg !== undefined) {
-      legs.push(ringOutLeg({ sessionId, index: legs.length, caller, result: "Call connected", duration: connectedLeg }));
-    }
-    return callLogRecord({
-      id: `cl-${sessionId}`,
-      telephonySessionId: sessionId,
-      direction: "Inbound",
-      result: "Accepted",
-      startTime: at(0),
-      duration: acceptSeconds,
-      from: { phoneNumber: caller, location: "Somewhere, US" },
-      to: { phoneNumber: SYNTHETIC_SALES_DID },
-      legs,
-      lastModifiedTime: at(acceptSeconds + 45),
-    });
-  };
-  return [
-    { name: "accepted snapshot: Accept 18 s + 3 Stopped + 6 IP Phone Offline", record: build(1, 18, [["Stopped", 15, 3], ["IP Phone Offline", 0, 6]]) },
-    { name: "accepted snapshot: Accept 34 s + ring-outs + a connected leg", record: build(2, 34, [["Stopped", 2, 11]], 26) },
-    { name: "accepted snapshot: Accept 0 s + ring-outs", record: build(3, 0, [["IP Phone Offline", 0, 2], ["Stopped", 27, 5], ["IP Phone Offline", 0, 10]]) },
-  ];
-}
-
 /** An outbound record from a rep's DID to a customer, one `SipToPstn` leg. */
 function outboundRecord(n: number, result: string, duration: number, extra: { recording?: boolean; transferLeg?: number } = {}) {
   const sessionId = `s-settled-out-${n}`;

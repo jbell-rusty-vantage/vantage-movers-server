@@ -51,7 +51,7 @@ The public `CatalogItem` DTO exposes `id` and `_id` as the same string, plus opt
 Two steps on write (`catalogRegistry.ts`):
 
 1. **`canonicalName`:** trim + collapse internal whitespace. Stored `name` keeps caller casing.
-2. **`normalizeAgentName` (also `normalizeCatalogName`):** trim, collapse whitespace, **lowercase** → `normalized_name`.
+2. **`normalizeAgentName`:** trim, collapse whitespace, **lowercase** → `normalized_name`.
 
 Uniqueness is `{ normalized_name }` **or** `{ name_aliases }` (`assertCatalogNameAvailable`). Duplicate create/rename → Registry `DUPLICATE_IDENTIFIER` (`A catalog name or alias already uses this identifier.`). Not the older `{label} already exists: {name}` string.
 

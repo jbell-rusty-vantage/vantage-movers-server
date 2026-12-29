@@ -47,8 +47,6 @@ export const NORMALIZATION_FIELD_BOUNDS = {
   move_date: 16,
 } as const;
 
-export const PRIORITY_BROAD_ENRICHMENT_CANONICALS = ["1", "5"] as const;
-
 const PRIORITY_STRING = /^[0-9]{1,12}$/;
 const MOVE_DATE = /^(\d{2})\/(\d{2})\/(\d{4})$/;
 const MONEY = /^(?:0|[1-9]\d*)(?:\.\d{1,2})?$/;

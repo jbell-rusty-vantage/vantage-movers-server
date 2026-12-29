@@ -129,8 +129,6 @@ export const CLOUD_STORAGE_NAMESPACES: Record<CloudStorageNamespace, NamespaceDe
   },
 };
 
-/** Metadata key the Granot release review stores its evidence digest under. */
-export const GRANOT_RELEASE_EVIDENCE_KEY = "granotReleaseEvidence";
 /** Content types of today's objects. */
 export const CONTENT_TYPES = { granotHistory: "application/octet-stream", pack: "application/gzip", catalog: "application/json" } as const;
 

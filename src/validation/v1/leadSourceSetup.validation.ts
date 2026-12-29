@@ -32,7 +32,3 @@ export const leadSourceSetupCommandSchema = z
 export const leadSourceListQuerySchema = z.object({}).strict();
 
 export const leadSourceDetailQuerySchema = z.object({}).strict();
-
-export type LeadSourceSetupCommandInput = z.infer<
-  typeof leadSourceSetupCommandSchema
->;

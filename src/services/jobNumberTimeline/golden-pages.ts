@@ -281,63 +281,6 @@ export function goldenCancelledRows(): JobTimelineRows {
   };
 }
 
-export function goldenPolicySkipRows(): JobTimelineRows {
-  return {
-    ...emptyJobTimelineRows(),
-    observations: [
-      {
-        id: "obs-skip",
-        captured_at: T2,
-        normalized_job_no: "5005005",
-        route_event_class: "lead_created",
-      },
-    ],
-    leads: [
-      {
-        id: "lead-skip-1",
-        model: "FormLead",
-        ingestion_origin: "granot_lead_created",
-        timestamp: T0,
-        createdAt: T0,
-        job_no: "5005005",
-        normalized_job_no: "5005005",
-      },
-    ],
-    entity_changes: [
-      {
-        id: "chg-skip-create",
-        entity_model: "FormLead",
-        entity_id: "lead-skip-1",
-        command_name: "createLeadFromGranot",
-        applied_at: T0,
-        changed_paths: ["job_no", "normalized_job_no"],
-      },
-    ],
-    decisions: [
-      {
-        id: "dec-skip",
-        observation_id: "obs-skip",
-        attempt: 1,
-        decided_at: T0,
-        outcome: "created",
-        reason_code: "lead_created",
-        target: { model: "FormLead", id: "lead-skip-1" },
-      },
-    ],
-    lead_messages: [
-      {
-        id: "msg-skip-1",
-        lead_id: "lead-skip-1",
-        origin: "granot_lead_created",
-        purpose: "granot_lead_created_confirmation",
-        status: "skipped",
-        skip_reason: "consent_not_attested",
-        createdAt: T1,
-      },
-    ],
-  };
-}
-
 export function goldenResolvedBookingWithoutFactRows(): JobTimelineRows {
   return {
     ...emptyJobTimelineRows(),
@@ -391,34 +334,6 @@ export function goldenResolvedBookingWithoutFactRows(): JobTimelineRows {
         command_name: "createLeadFromGranot",
         applied_at: T0,
         changed_paths: ["job_no", "normalized_job_no"],
-      },
-    ],
-  };
-}
-
-export function goldenResolvedReleaseWithoutFactRows(): JobTimelineRows {
-  const booked = goldenBookedRows();
-  return {
-    ...booked,
-    observations: [
-      ...booked.observations ?? [],
-      {
-        id: "obs-final-rel",
-        captured_at: T3,
-        normalized_job_no: BOOKED_JOB,
-        route_event_class: "booking_status_changed",
-        booking_action_normalized: "release",
-      },
-    ],
-    release_cases: [
-      {
-        id: "case-final-rel",
-        kind: "release",
-        normalized_job_no: BOOKED_JOB,
-        state: "resolved",
-        mode: "release",
-        resolved_at: T3,
-        evidence: [{ observation_id: "obs-final-rel", captured_at: T3 }],
       },
     ],
   };

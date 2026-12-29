@@ -28,7 +28,7 @@ Granot evidence never becomes an official Booking or Cancellation by itself. CRM
 | `extensionApply.ts` | Owner apply-item capture → `claimAndProcessOrPoll` → safe compatibility result. Routes stay policy-free. |
 | `automationApply.ts` | Owner-approved HTTP automation action → `granot_http_automation` capture → `claimAndProcessOrPoll` → run-action receipt. |
 | `normalization.ts` | Callable Observation upsert. Exact Section 10 vocabulary. No matching or effects. |
-| `sourcePolicy.ts` | Fail-closed Registry read and eight-layer effect-gate snapshot (`EFFECT_GATE_NAMES`). No writes. Does not read `route_event_class`. Exactly three `lead_created_policy` values. `requested_effect` stays `"lead_created"`. No ninth gate. |
+| `sourcePolicy.ts` | Fail-closed Registry read and eight-layer effect-gate snapshot. No writes. Does not read `route_event_class`. Exactly three `lead_created_policy` values. `requested_effect` stays `"lead_created"`. No ninth gate. |
 | `identity.ts` | Read-only Form/Call ladders, Agent assertion, Booking delegation context. No Decision or Lead writes. |
 | `leadDesiredState.ts` | Pure origin-specific desired-state planner and temporal comparator. No writes. Create plans only on `lead_created` + `create_if_missing`. `priority_updated`, `link_only`, and `booking_status_changed` never plan create. |
 | `synchronizeLeadFromGranot.ts` | Canonical matched-Lead command: allowlisted desired state, Record-Link establish/attach/confirm, Lead CAS, Decision, `EntityChange`, Sheet Sync intent. Owner-facing later inbound match **synchronizes**; do not say upsert. |

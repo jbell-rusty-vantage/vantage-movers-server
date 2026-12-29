@@ -66,10 +66,6 @@ export function findCplRateDefinition(label: string): CplRateDefinition | undefi
   return CPL_RATE_DEFINITIONS.find((definition) => definition.label === label);
 }
 
-export function isCplRateLabel(label: string): boolean {
-  return findCplRateDefinition(label) !== undefined;
-}
-
 /** Cache/lookup key for a given source-company + lead-type + local triple. */
 export function cplRateCacheKey(
   sourceCompany: SourceCompany,

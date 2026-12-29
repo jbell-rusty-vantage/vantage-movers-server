@@ -97,9 +97,6 @@ export const CADENCE_FIELDS = Object.keys(cadenceFieldSchemas) as CadenceField[]
 
 /** A complete approved `cadence` value. */
 export type CadenceConfigurationValue = { [K in CadenceField]: z.infer<CadenceFieldSchemas[K]> };
-/** The persisted `cadence` value: every field may be null (bootstrap / not yet approved). */
-export type PersistedCadenceConfigurationValue = { [K in CadenceField]: z.infer<CadenceFieldSchemas[K]> | null };
-
 /** Strict persisted schema (unknown keys rejected; null allowed per field). */
 export const cadenceConfigurationValueSchema = z.strictObject(
   Object.fromEntries(CADENCE_FIELDS.map((field) => [field, cadenceFieldSchemas[field].nullable()])) as {

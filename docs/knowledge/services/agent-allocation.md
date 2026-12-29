@@ -49,7 +49,7 @@ Schema requires **at least one** **Agent Allocation**. **Primary agent** = first
 
 ## Name normalization (`agentName.ts`)
 
-`normalizeAgentName`: trim → collapse whitespace → lowercase. Used for duplicate detection within a list and for `split_agent` vs `agent` equality checks. Catalog lookup uses the same normalization via `normalizeCatalogName` and also matches `name_aliases`.
+`normalizeAgentName`: trim → collapse whitespace → lowercase. Used for duplicate detection within a list and for `split_agent` vs `agent` equality checks. Catalog lookup uses the same normalization and also matches `name_aliases`.
 
 Display/storage names are trimmed/collapsed but preserve caller casing until resolved; `agent_name_snapshot` stores the catalog’s canonical `name`.
 

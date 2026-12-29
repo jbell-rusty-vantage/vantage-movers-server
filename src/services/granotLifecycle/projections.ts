@@ -77,7 +77,6 @@ import type {
   EntityRef,
   ExecutionMode,
   GranotBookingAction,
-  GranotObservationKind,
   NormalizationIssueCode,
   NormalizationResult,
   ReceiptWorkState,
@@ -101,8 +100,6 @@ import { candidateSearchOr, matchesCaseSearch } from "./candidateSearch";
 import { resolveConfirmAttachment } from "./confirmAttachment";
 
 export const DEFAULT_TIMELINE_LIMIT = 100;
-export const JOB_PROJECTION_LIMIT = DEFAULT_TIMELINE_LIMIT;
-
 export type SafeRecordLinkProjection = {
   id: string;
   state: "active" | "superseded";
@@ -2456,5 +2453,3 @@ export function assertProjectionSafe(projection: unknown): void {
     throw new Error(`Lifecycle projection leaked forbidden keys: ${forbidden.join(",")}`);
   }
 }
-
-export const assertJobProjectionMasked = assertProjectionSafe;

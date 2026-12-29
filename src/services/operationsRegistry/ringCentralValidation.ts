@@ -93,23 +93,6 @@ export const validateRingCentralNumberAgainstAccount: RingCentralRouteValidator 
       loadAccessiblePhoneNumbers,
     );
 
-/**
- * Creates a validator that shares one account phone-number inventory request
- * across every number validated by the caller. M5 uses this to avoid issuing
- * parallel copies of the same rate-limited RingCentral request.
- */
-export function createRingCentralAccountRouteValidator(
-  loadPhoneNumbers: AccessiblePhoneNumberLoader = loadAccessiblePhoneNumbers,
-): RingCentralRouteValidator {
-  let sharedLoad: Promise<Record<string, unknown>[]> | undefined;
-  const loadOnce = () => {
-    sharedLoad ??= loadPhoneNumbers();
-    return sharedLoad;
-  };
-  return async (normalizedPhoneNumber) =>
-    validateWithPhoneNumberLoader(normalizedPhoneNumber, loadOnce);
-}
-
 async function loadAccessiblePhoneNumbers(): Promise<Record<string, unknown>[]> {
   const records: Record<string, unknown>[] = [];
   let page = 1;

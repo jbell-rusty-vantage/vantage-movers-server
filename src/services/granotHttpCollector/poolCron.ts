@@ -15,11 +15,6 @@ export function poolCronDuties(now: Date): PoolDuty[] {
   return duties;
 }
 
-/** Compatibility for callers selecting one lane; dispatchers must consume all duties. */
-export function poolCronDecision(now: Date): PoolDuty | { run: false; reason: 'outside_pool_hours' } {
-  return poolCronDuties(now).at(-1) ?? { run: false, reason: 'outside_pool_hours' };
-}
-
 export function poolLatestSlot(now: Date, lane: PoolLane): { slotKey: string; at: Date } {
   let at = new Date(Math.floor(+now / 3_600_000)*3_600_000);
   for (let i=0;i<27;i++,at=new Date(+at-3_600_000)) {

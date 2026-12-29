@@ -103,5 +103,3 @@ export function parseEmployeeBookingAutoMatchRules(
 
   return parsed;
 }
-
-export const EMPLOYEE_BOOKING_AUTO_MATCH_RULES = ALLOWED_AUTO_MATCH_RULES;

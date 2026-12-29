@@ -1,18 +1,9 @@
 import { z } from "zod";
-import { CSI_ERROR_CODES } from "../../config/domain/salesIntelligence";
 
 export const csiIdSchema = z.string().regex(/^[a-f\d]{24}$/i);
 export const csiTextSchema = z.string().trim().min(1).max(500);
 export const csiDateSchema = z.iso.datetime();
 export const csiRevisionSchema = z.number().int().positive();
-export const csiErrorSchema = z
-  .object({
-    ok: z.literal(false),
-    code: z.enum(CSI_ERROR_CODES),
-    error: csiTextSchema,
-    request_id: z.string().min(1).max(200),
-  })
-  .strict();
 const base = {
   expected_revision: csiRevisionSchema,
   expected_revisions: z
@@ -30,42 +21,6 @@ const base = {
   scope: z.literal("production").optional(),
 };
 const reason = { reason: csiTextSchema };
-const command = <K extends string, S extends z.ZodRawShape>(
-  kind: K,
-  shape: S,
-) => z.object({ command: z.literal(kind), ...base, ...shape }).strict();
-/** Owner commands of the retained Numbers surface: rebuild and reviewed Number↔Lead attachment. */
-export const csiCommandSchema = z.discriminatedUnion("command", [
-  command("rebuild_number", reason),
-  command("attach_lead", {
-    contact_number_id: csiIdSchema,
-    lead_ref: z
-      .object({ model: z.enum(["FormLead", "CallLead"]), id: csiIdSchema })
-      .strict(),
-    ...reason,
-  }),
-  command("reject_attachment", reason),
-  command("detach_attachment", reason),
-]);
-export type CsiCommand = z.infer<typeof csiCommandSchema>;
-export const CSI_OWNER_ACTIONS = [
-  ...csiCommandSchema.options.map((v) => v.shape.command.value),
-  "review_rep",
-  "create_rep",
-  "propose_reps",
-  "preview_nudge",
-  "send_nudge",
-  "update_settings",
-] as const;
-export const csiActionAvailabilitySchema = z
-  .object({
-    action: z.enum(CSI_OWNER_ACTIONS),
-    enabled: z.boolean(),
-    blocker_codes: z.array(z.enum(CSI_ERROR_CODES)),
-    target_id: csiIdSchema,
-    expected_revision: csiRevisionSchema,
-  })
-  .strict();
 const minutes = z.number().int().nonnegative();
 const shift = z
   .object({
@@ -197,28 +152,6 @@ export const csiStoredPolicySchema = z.object({
 export const csiSettingsCommandSchema = z
   .object({ command: z.literal("update_settings"), ...base, policy: csiPolicySchema, ...reason })
   .strict();
-export const csiRepInputSchema = z
-  .object({
-    agent_id: csiIdSchema,
-    rc_account_id: csiTextSchema,
-    rc_extension_id: csiTextSchema,
-    rc_team_messaging_person_id: z.string().regex(/^\d{1,30}$/).nullable().optional(),
-    role_kind: z.enum([
-      "sales_rep",
-      "service",
-      "manager",
-      "dialer",
-      "shared",
-      "excluded",
-    ]),
-    effective_from: csiDateSchema,
-    effective_to: csiDateSchema.nullable(),
-    nudge_channels_allowed: z.array(
-      z.enum(["team_messaging", "sms_to_rep", "pager"]),
-    ),
-  })
-  .strict()
-  .refine((v) => v.effective_to === null || new Date(v.effective_to) > new Date(v.effective_from));
 export const csiRepProposeSchema = z.object({
   ...base, rc_account_id: csiTextSchema, directory_snapshot_id: csiIdSchema,
   after_extension_id: csiTextSchema.optional(), limit: z.number().int().min(1).max(100).default(50), ...reason,

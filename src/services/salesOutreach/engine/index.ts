@@ -10,7 +10,6 @@ export {
   resolveEnginePolicy,
   type CadenceConfigurationValue,
   type CadenceField,
-  type PersistedCadenceConfigurationValue,
   type ResolveEnginePolicyResult,
 } from "./policy";
 export {

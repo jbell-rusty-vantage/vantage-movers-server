@@ -352,9 +352,3 @@ export async function getTodaySummary(now: () => Date = () => new Date(), loader
   }
   return inFlight.promise;
 }
-
-/** Tests only. */
-export function resetTodaySummaryCache(): void {
-  cached = null;
-  inFlight = null;
-}

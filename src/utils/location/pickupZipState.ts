@@ -59,7 +59,3 @@ async function getZippopotamusStateCodeForZip(
     return undefined;
   }
 }
-
-export async function getStateCodeForPickupZip(pickupZip: string): Promise<string | undefined> {
-  return getStateCodeForZip(pickupZip);
-}

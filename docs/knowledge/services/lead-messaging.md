@@ -86,7 +86,7 @@ If `dispatchOrQueuePersistedLeadMessage` throws after Twilio already accepted, i
 
 Status callbacks apply only to the current `twilio_message_sid` and never move backward. `scheduled` is rank 1 (may advance to queued, sent, or failed). Terminal `delivered` / `read` / `failed` / `undelivered` / `canceled` ignore later callbacks. Sid-mismatch history is recorded but does not change `status`.
 
-`SUCCESSFUL_LEAD_MESSAGE_STATUSES` is `accepted` | `sent` | `delivered`. `failed`, `undelivered`, `skipped`, and in-flight statuses do not count.
+A successful text is `accepted` | `sent` | `delivered`. `failed`, `undelivered`, `skipped`, and in-flight statuses do not count.
 
 ## Happy path — Granot create-if-missing
 

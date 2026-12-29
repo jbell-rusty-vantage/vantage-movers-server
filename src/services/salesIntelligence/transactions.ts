@@ -44,11 +44,6 @@ type IndexedCollection = {
  */
 const verifiedIndexFences = new Set<string>();
 
-/** Test seam; production never needs to forget a verified fence. */
-export function resetVerifiedIndexFences(): void {
-  verifiedIndexFences.clear();
-}
-
 export async function assertIndexes(
   collection: IndexedCollection,
   expected: readonly CsiIndex[],

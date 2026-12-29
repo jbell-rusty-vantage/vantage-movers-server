@@ -48,12 +48,3 @@ export function durableRunControlFields() {
     },
   } as const;
 }
-
-export function fencedLeaseFields() {
-  return {
-    scope: { type: String, required: true, trim: true, unique: true },
-    lease_owner: { type: String, default: null, trim: true },
-    leased_until: { type: Date, default: null, index: true },
-    lease_epoch: { type: Number, required: true, default: 0, min: 0 },
-  } as const;
-}

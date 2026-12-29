@@ -65,11 +65,6 @@ export function writeGranotCrmSourceListCache<T>(key: string, value: T): void {
   listCache.set(key, { value });
 }
 
-export function readGranotSourcePolicyCache<T>(key: string): T | undefined {
-  bindInvalidation();
-  return policyCache.get(key)?.value as T | undefined;
-}
-
 export function writeGranotSourcePolicyCache<T>(key: string, value: T): void {
   bindInvalidation();
   policyCache.set(key, { value });
