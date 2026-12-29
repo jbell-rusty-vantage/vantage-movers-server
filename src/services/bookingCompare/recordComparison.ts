@@ -42,7 +42,7 @@ const RECORD = { BookedLead: "booking", CancelledLead: "cancellation", FormLead:
 
 function inScope(r: CompareResult, scope: ComparisonScope): boolean {
   if ("job_no" in scope) {
-    const digits = bookingJobDigits(scope.job_no);
+    const digits = bookingJobDigits(scope.job_no.replace(/\s+/g, ""));
     return Boolean(digits) && [r.key, bookingJobDigits(r.vantage?.job_no), ...r.flags.map((f) => bookingJobDigits(f.other_job))].includes(digits);
   }
   const date = r.owner?.book_date ?? r.vantage?.book_date;

@@ -53,6 +53,9 @@ test("each sale is ready, has a question, or must not be filed, and every sale o
     ["merchant not in the catalog", [sale(2, "P5550001", { merchant: "Zelle" })], "needs_answer", ["merchant_unknown"]],
     ["former agent, retired merchant", [sale(2, "P5550001", { agent: "Rep Gone", merchant: "Old Pay" })], "needs_answer", ["agent_inactive", "merchant_inactive"]],
     ["blank customer and unreadable amounts", [sale(2, "P5550001", { customer: "", deposit: 0, binder: 0 })], "needs_answer", ["no_customer", "no_deposit", "no_binder"]],
+    ["a split whose second amount can't be read", [sale(2, "P5550001"), sale(3, "P5550001", { agent: "Rep Two", deposit: 0 })], "needs_answer", ["no_deposit"],
+      { issues: [{ tab: "Booked Deals", row: 3, column: "Deposit Amount", reason: "unreadable_amount" }] }],
+    ["a split with one agent missing", [sale(2, "P5550001"), sale(3, "P5550001", { agent: "" })], "needs_answer", ["no_agent"]],
     ["no job number", [sale(2, "call back")], "needs_answer", ["no_job_number"]],
     ["two payments", [sale(2, "P5550001"), sale(3, "P5550001", { deposit: 200 })], "needs_answer", ["several_payments"]],
     ["one agent spelled two ways", [sale(2, "P5550001"), sale(3, "P5550001", { agent: "Rep Uno" })], "needs_answer", ["same_agent_twice"]],
@@ -87,6 +90,7 @@ test("the lead follows the booking form's rules and never holds a sale back", as
   const found = (id: string, matched_by: FoundLead["matched_by"], state = {}): FoundLead => ({ model: "FormLead", matched_by, lead: { _id: id, ...state } });
   const { open } = await read(inputs([
     sale(2, "P5550001", { lid: LID }), sale(3, "P5550002", { lid: "n/a" }), sale(4, "P5550003"), sale(5, "P5550004"),
+    sale(6, "P5550005", { lid: LID, binder: 1 }), sale(7, "P5550005", { lid: "auto-lid-1", customer: "Customer GGGG" }), // the correction's LID, in the older format
   ]), async (lookup) => {
     asked.push(lookup);
     if (lookup.leadId) return [found("typed", ["lead_id"]), found("other", ["job_number"])];
@@ -94,8 +98,8 @@ test("the lead follows the booking form's rules and never holds a sale back", as
     if (lookup.jobNo === "P5550003") return [found("taken", ["job_number"], { booked: "b9" })];
     throw new Error("lookup down");
   });
-  assert.deepEqual(asked, [{ jobNo: "P5550001", leadId: LID }, { jobNo: "P5550002" }, { jobNo: "P5550003" }, { jobNo: "P5550004" }]);
+  assert.deepEqual(asked, [{ jobNo: "P5550001", leadId: LID }, { jobNo: "P5550002" }, { jobNo: "P5550003" }, { jobNo: "P5550004" }, { jobNo: "P5550005", leadId: "auto-lid-1" }]);
   assert.deepEqual(open.map((s) => [s.status, s.lead!.would_link?.lead_id ?? null, s.lead!.reason]), [
-    ["ready", "typed", null], ["ready", "by-job", null], ["ready", null, "lead_already_booked"], ["ready", null, "matching_unavailable"],
+    ["ready", "typed", null], ["ready", "by-job", null], ["ready", null, "lead_already_booked"], ["ready", null, "matching_unavailable"], ["ready", "typed", null],
   ]);
 });
