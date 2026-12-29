@@ -8,10 +8,11 @@ import { getLeadSourceCompanyModel } from "../../models/LeadSourceCompany";
 import { getLeadSourceGranularityModel } from "../../models/LeadSourceGranularity";
 import { createFormLeadSchema } from "../../validation/v1.validation";
 import { createVantageApiSecretActor } from "../domainCommands/existingWriteContext";
-import { granotDeliveryStatus, deliverFormLead, listGranotDeliveryIssues } from "../crm/formLeadDelivery";
+import { ValidationError } from "../errors";
+import { granotDeliveryStatus, deliverFormLead, drainGranotDeliveries, listGranotDeliveryIssues } from "../crm/formLeadDelivery";
 import { consumeFormRecovery, createWebsiteFormWithRecovery, drainFormIntakes, type FormIntake } from "./formIntakeRecovery";
 
-test("a retained Top 10 form and an offline Granot receipt backfill one lead each without resending", async (t) => {
+test("website forms, repeats included, reach Granot through failures and backfill one lead each", async (t) => {
   if (process.env.FORM_RECOVERY_REPLICA_TEST !== "true") return t.skip("requires an isolated loopback replica");
   assert.equal(process.env.MONGO_URI, "mongodb://127.0.0.1:27017/?directConnection=true");
   assert.match(getMongoDatabaseName(), /^testvantagemovers_formrecovery\d+$/);
@@ -36,24 +37,32 @@ test("a retained Top 10 form and an offline Granot receipt backfill one lead eac
   await company.save();
 
   let posts = 0;
+  let granotUp = true;
+  const labels: (string | null)[] = [];
   t.mock.method(globalThis, "fetch", async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
     assert.equal(new URL(String(url)).host, "lead.hellomoving.com");
     assert.equal(new URLSearchParams(String(init?.body)).get("leadno"), "");
     posts++;
+    if (!granotUp) throw new Error("timeout");
+    labels.push(new URLSearchParams(String(init?.body)).get("label"));
     return new Response("1234,0,OK,1,1");
   });
-  for (const [i, offline] of [false, true].entries()) {
-    const id = new mongoose.Types.ObjectId();
-    const actor = createVantageApiSecretActor(String(id));
-    const intake: FormIntake = {
+  const form = (i: number): FormIntake => {
+    const id = String(new mongoose.Types.ObjectId());
+    const actor = createVantageApiSecretActor(id);
+    return {
       data: createFormLeadSchema.parse({
         source_company: "top10_leads", source_company_site: "vantagemoves.com/top10", post_to_granot: true,
         name: "Recovery Test", email: "recovery" + i + "@example.com", phone_number: "202555019" + i,
         pickup_zip: "10001", destination_zip: "94105", move_size: "Studio", sms_consent: false,
       }),
-      context: { command_id: String(id), idempotency_key: String(id), payload_checksum: "1".repeat(64),
+      context: { command_id: id, idempotency_key: id, payload_checksum: "1".repeat(64),
         actor, initiator: actor, provenance: { origin: "vantage_admin", source_receipt_id: null, run_id: null, source_connection_key: null } },
     };
+  };
+  for (const [i, offline] of [false, true].entries()) {
+    const intake = form(i);
+    const id = new mongoose.Types.ObjectId(intake.context.command_id);
     if (offline) {
       await consumeFormRecovery({ kind: "backfill", intake, evidence: { status: "synced", response: "5678,0,OK,1,1" } });
     } else {
@@ -72,6 +81,41 @@ test("a retained Top 10 form and an offline Granot receipt backfill one lead eac
     assert.equal(posts, 1);
   }
   assert.equal(await db.collection("form_intake_recovery").countDocuments(), 0);
+
+  // A repeat of the first customer is flagged Duplicate and still posts. A timeout is sent again.
+  const deliveryRows = db.collection("form_lead_granot_deliveries");
+  const dueNow = () => deliveryRows.updateMany({ status: "pending" }, { $set: { due_at: new Date(0) } });
+  granotUp = false;
+  const repeat = await createWebsiteFormWithRecovery(form(0));
+  assert.ok(repeat.kind === "created");
+  assert.equal(repeat.data.lead.duplicate, true);
+  assert.equal(repeat.data.lead.post_to_granot, true);
+  assert.equal(repeat.data.crm_sync_status, "pending");
+  granotUp = true;
+  await dueNow();
+  await drainGranotDeliveries();
+  assert.equal((await granotDeliveryStatus(repeat.data.lead._id)).status, "synced");
+
+  // A send interrupted after its claim is sent again.
+  await deliveryRows.updateOne({ _id: repeat.data.lead._id }, { $set: { status: "sending", updatedAt: new Date(0) } });
+  await drainGranotDeliveries();
+  assert.equal((await granotDeliveryStatus(repeat.data.lead._id)).status, "synced");
+
+  // A create that can never succeed keeps retrying Granot from its receipt, then waits for a person.
+  const refusedForm = form(5);
+  granotUp = false;
+  await getLeadSourceCompanyModel().updateOne({ _id: company._id }, { $set: { active: false } });
+  const parked = await createWebsiteFormWithRecovery(refusedForm, { create: async () => { throw new ValidationError("inactive source"); } });
+  assert.equal(parked.kind, "queued");
+  const refusedId = new mongoose.Types.ObjectId(refusedForm.context.command_id);
+  assert.equal((await granotDeliveryStatus(refusedId)).status, "pending");
+  granotUp = true;
+  await drainFormIntakes();
+  assert.equal((await granotDeliveryStatus(refusedId)).status, "synced");
+  assert.equal(await getFormLeadModel().countDocuments({ _id: refusedId }), 0);
+  assert.equal((await db.collection<{ _id: string; status?: string }>("form_intake_recovery").findOne({ _id: String(refusedId) }))?.status, "review");
+  assert.deepEqual([...new Set(labels)], ["Top10 Forms"]);
+  await db.collection("form_intake_recovery").deleteMany({});
 
   // Alert list: only leads that need a person, never synced or still retrying ones.
   const since = new Date(Date.now() - 60_000), before = new Date(since.getTime() - 60_000);

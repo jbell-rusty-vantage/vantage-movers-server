@@ -364,10 +364,8 @@ async function prepareTheQuoteForIngestion(
     session,
   );
   const duplicate = duplicateMatch.duplicate;
-  const shouldPostToGranot = decideWhetherToPostToGranot(
-    post_to_granot,
-    duplicate,
-  );
+  // A Duplicate Form Lead posts too. Granot decides what to do with a repeat (Owner rule, 2026-12-28).
+  const shouldPostToGranot = Boolean(post_to_granot);
   const crmLabel = sourceResolution.crm_label_snapshot;
   const cplSnapshot = await resolveLeadCplSnapshot({
     sourceGranularityId: sourceAssignment.source_granularity_id
@@ -405,13 +403,6 @@ function normalizeTheCustomer(form: FormLeadPersistInput) {
 
 async function locateTheMove(form: FormLeadPersistInput) {
   return resolveRequiredLocation(form, { workflow: "form_lead_create" });
-}
-
-function decideWhetherToPostToGranot(
-  requested: boolean | undefined,
-  duplicate: boolean,
-): boolean {
-  return Boolean(requested) && !duplicate;
 }
 
 function giveTheLeadAnIdentity(form: FormLeadPersistInput) {

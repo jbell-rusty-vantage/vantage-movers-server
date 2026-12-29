@@ -56,7 +56,7 @@ Public `ingestFormLead` always assigns `ingestion_origin: "wordpress_form"` and 
 | 2. Derive | **Move Type** (`deriveFormLeadLocal` from pickup/delivery states: same known state is Local Move, different known states is Long Distance Move, and either side `not_found` is Local Move; the `best_relocation_sheet` `local` pass-through in `prepareTheQuoteForIngestion` is unreachable, because `runExistingCreateFormLead` forces `ingestion_source: undefined` (`existingWrites.ts` L119) and the schema refuses `local` without it), **CPL** snapshot (`resolveLeadCplSnapshot` → `operationsRegistry.resolveCpl`), Florida `timestamp`, **Tracking Reference** (`ref_no`, default `"not provided"`), `lid` (`generateLeadId` when omitted), `move_date` (`input.move_date ?? tx.now` on this create path), trusted `ingestion_origin`, immutable `ingested_contact_snapshot` / `ingested_move_snapshot` (`captured_at_ingestion`, same trusted `now`) |
 | 3. **Duplicate Lead** check | `findDuplicateFormLeadMatch` — throws if Source Granularity is missing; same exact `source_granularity_id`; earlier non-duplicate Form Lead; same cohort around `2026-04-30T04:00:00.000Z` (pre-cutoff looks only before the event timestamp; on/after cutoff looks `[cutoff, event)`); normalized phone **or** email |
 | 3b. [WordPress Form Submission Receipt](../../../../CONTEXT.md) | Authorized test path only — see **WordPress Form Submission Receipt** below. Capture runs **before** `FormLead.save`. Unauthorized / missing key / production DB: no receipt write; Lead create continues. |
-| 4. Persist + Sheet Sync intent | Atomic in queued mode via `runSheetSyncWrite`: save Form Lead with `duplicate` flag; `post_to_granot = post_to_granot && !duplicate`. `wordpress_submission_key` is stripped before persist. |
+| 4. Persist + Sheet Sync intent | Atomic in queued mode via `runSheetSyncWrite`: save Form Lead with `duplicate` flag; `post_to_granot` is stored as requested, for a duplicate too. `wordpress_submission_key` is stripped before persist. |
 | 4b. Form Fill (non-duplicates only) | `markMatchingCallLeadsWithFormFill` reads Call Leads, not Form Leads. Source scope is `source_company`, or `$or` of `lead_source_company` and `source_company` when a Lead Source Company is set. Phone is re-checked after a `normalized_phone_number` or regex sieve. Only reporting-eligible Calls (`reportingEligibleCallLeadFilter`) are candidates, and only the first 25 by `_id` inline; `form_fill_work` (scheduled for every new Form) drains the rest. Leads already `form_fill: true` are excluded. Each flip sets `form_fill=true` and returns a `call_lead.form_fill.update` job for the caller to persist in the same txn. One `command_execution_id` covers every flip. |
 | 4c. Enqueue | `source_lead` / `form_lead.create` unless persisted `no_sync === true` |
 | 5. Post-commit | See **Delivery and recovery** below |
@@ -77,11 +77,13 @@ The old WordPress pages post to Granot through their own webhooks and send `post
 
 ### Delivery and recovery
 
-An eligible nonduplicate Form Lead and its pending Granot delivery are written in the same canonical transaction. After commit, Granot is attempted before Sheets, messaging and reporting. Failures in those secondary steps are logged independently. The API exposes each integration's status.
+**Owner rule, 2026-12-28: every form that asks for Granot is posted there, and Granot handles repeats.** The duplicate flag only affects our own side (sheet tab, billing, messages, Form Fill).
 
-The five-minute `/api/cron/form-intake-recovery` job sends pending work. Inline delivery and the job contend for one Mongo claim per lead. HTTP 429 and connection failures known to precede transmission can retry up to five total normal attempts. A timeout, uncertain server error or interrupted send is held for review in `form_lead_granot_deliveries`. Check Granot for the lead before re-sending. Existing leads without a delivery record are never bulk-posted.
+A Form Lead with `post_to_granot: true` and its pending Granot delivery are written in the same canonical transaction. After commit, Granot is attempted before Sheets, messaging and reporting. Failures in those secondary steps are logged independently. The API exposes each integration's status.
 
-For the website forms above (`websiteGranotRecovery.ts:isWebsiteIntake`; Top 10 only until December 28, 2026), a validated, authenticated create that fails operationally first saves the submission to `form_intake_recovery` and attempts Granot independently. If Mongo is unavailable, a production Vercel Queue holds the submission for up to seven days. Its delivery worker posts to Granot without Mongo and hands a separate backfill message the original payload and gateway outcome. If queue publication also fails, the route attempts Granot directly. The outage path uses the page's own Granot label and preserves an empty partner reference. Duplicate checks resume when Mongo is reachable. During a complete outage the Owner accepts a possible duplicate, including a worker interrupted after the POST and before the result handoff.
+The five-minute `/api/cron/form-intake-recovery` job sends pending work. Inline delivery and the job contend for one Mongo claim per lead. Granot answers a new lead with `<number>,0,OK,1,1` and a repeat with `<number>,15,DUPLICATE,1,1`. Both mean Granot has the customer, so both are `synced`; the reply is kept in `response`. Any other numbered receipt is a final refusal (`failed`). A timeout, connection error, throttle, HTTP error, error page or interrupted send is sent again, up to eight attempts over about three hours, even when the first POST may have arrived. After that the delivery is held for a person (`review`) in `form_lead_granot_deliveries`. Existing leads without a delivery record are never bulk-posted.
+
+For the website forms above (`websiteGranotRecovery.ts:isWebsiteIntake`; Top 10 only until December 28, 2026), a validated, authenticated create that fails for any reason, including a permanent one such as an inactive source, first saves the submission to `form_intake_recovery` and attempts Granot independently. If Mongo is unavailable, a production Vercel Queue holds the submission for up to seven days. Its delivery worker posts to Granot without Mongo and hands a separate backfill message the original payload and gateway outcome. If queue publication also fails, the route attempts Granot directly. Only a reused idempotency key with other contents is returned as an error. The Granot label comes from the registry, or from the page's own fixed label when the registry refuses or cannot answer. An empty partner reference is preserved. When the lead can never be saved, its receipt keeps retrying Granot until that delivery settles, then waits for a person as `not_saved`.
 
 **Alert.** `GET /api/v1/form-leads/granot-delivery-issues?since=<ISO time>` lists leads that will not reach Granot without a person: `refused` (final refusal), `unconfirmed` (held for review) and `not_saved` (recovery gave up). Deliveries still retrying are left out, and the answer holds no contact details. The `vantage-critical-alerts` project reads it every five minutes and emails each lead once, grouped by 15 minutes. Its daily report reads the same list, so a broken check shows there. The alert never sends or changes a lead.
 
@@ -105,10 +107,10 @@ CRM Posting and Sheet Sync tables below are unchanged.
 
 ### CRM Posting
 
-- When `post_to_granot` and not Duplicate Lead → `submitFormLeadToCrm`
+- When `post_to_granot`, Duplicate Leads included → `submitFormLeadToCrm`
 - Granot payload `label` comes from Operations Registry `crm_label_snapshot` on the resolved source assignment. Request `crm_company_label` is logged as `requestedCompanyLabel` only; it is not persisted and does not set CRM `label`.
 - Payload `leadno` = persisted **Tracking Reference** (`FormLead.ref_no`); Granot exposes it as the **Granot Form Reference** in `ref_no`. Exact `FormLead.ref_no` lookup is primary; a valid Mongo `_id`-shaped Granot `ref_no` is compatibility fallback only after the exact lookup misses. CRM wire names live in `formLeadPayload.ts` + `crm/types.ts`.
-- Duplicate Form Leads and caller-disabled posting → skip; emit `crm.form_lead.submit.skipped`
+- Caller-disabled posting → skip; emit `crm.form_lead.submit.skipped`
 
 ### CPL snapshot
 
@@ -160,7 +162,7 @@ Manual / `vantage_admin` create defaults [No-Sync Lead](../../../../CONTEXT.md) 
 
 | Rule | Detail |
 |------|--------|
-| Duplicate Form Leads | Always saved; Sheet Sync selects `Duplicate Forms` unless canonical/trusted imported bad evidence selects the reason-based destinations above. The duplicate flag is preserved; **never CRM-posted**. |
+| Duplicate Form Leads | Always saved; Sheet Sync selects `Duplicate Forms` unless canonical/trusted imported bad evidence selects the reason-based destinations above. The duplicate flag is preserved. CRM-posted like any other form since December 28, 2026. |
 | Unknown-state Move Type | Either pickup or delivery `not_found` → Local Move (`deriveFormLeadLocal`). Call Leads still use optional location / `deriveLocal`. |
 | Form Fill | Inline at create for a non-duplicate Form (first 25 Calls), plus durable `form_fill_work`, which is also rescheduled whenever a Form EntityChange touches `phone_number`, source fields or `duplicate` (`entityChange.ts` L418–L421). The drain skips duplicate Forms. Deleting a Form does not un-flip Calls. |
 | Helpers | Do not bypass Source Company, location, duplicate, or Sheet Sync scheduling |
