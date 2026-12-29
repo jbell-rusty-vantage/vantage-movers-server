@@ -77,13 +77,14 @@ test("Compare routes: Owner-only reads and Refresh, cron secret, and one status 
   const ranges: unknown[] = [];
   let sales: unknown = { status: "ok", data: {} };
   const salesDeps = { ...deps, salesToFinalize: (async (range: unknown) => { ranges.push(range); return sales; }) as never,
+    verifySheets: (async (input: unknown) => { ranges.push(input); return { checked_at: "now", items: [{ id: "x", outcome: "Verified" }] }; }) as never,
     compareRecords: (async (scope: unknown) => { ranges.push(scope); return sales; }) as never };
   const as = (kind: string) => serve(express.Router().use((req, _res, go) => { Object.assign(req, { vantageAuth: { kind } }); go(); })
     .use(createBookingCompareAdminRouter(salesDeps)));
   const [key, scoped] = [await as("secret"), await as("scoped_key")];
   const day = (base: string, query = "from=2026-12-28&to=2026-12-28", headers = {}, path = "booking-sales-to-finalize") =>
     fetch(`${base}/api/v1/admin/${path}?${query}`, { headers }).then((r) => r.status);
-  for (const path of ["booking-sales-to-finalize", "booking-record-comparison"]) {
+  for (const path of ["booking-sales-to-finalize", "booking-record-comparison", "record-sheet-check"]) {
     assert.equal(await day(gated, undefined, {}, path), 403);
     assert.equal(await day(scoped, undefined, {}, path), 403);
     assert.equal(await day(key, undefined, { "x-vantage-admin-role": "admin" }, path), 403);
@@ -98,6 +99,11 @@ test("Compare routes: Owner-only reads and Refresh, cron secret, and one status 
     assert.equal(await day(key, query, {}, "booking-record-comparison"), status, query);
   }
   assert.deepEqual(ranges.slice(1), [{ job_no: "P5550001" }, { from: "2026-12-28", to: "2026-12-28" }]);
+  const id = "A".repeat(24);
+  for (const [query, status] of [[`entity_model=BookedLead&id=${id}`, 200], [`entity_model=Customer&id=${id}`, 400], ["entity_model=BookedLead&id=1", 400]] as const) {
+    assert.equal(await day(key, query, {}, "record-sheet-check"), status, query);
+  }
+  assert.deepEqual(ranges.at(-1), { entity_model: "BookedLead", ids: [id.toLowerCase()] });
   sales = { status: "not_connected" };
   assert.equal(await day(key), 409);
 

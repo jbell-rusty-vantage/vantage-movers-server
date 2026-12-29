@@ -1,6 +1,6 @@
 /**
  * Booking Compare (B7b) and Conflicts (B8a) for the Owner: the last run's summary, a rate-limited Refresh, the
- * conflict list, "Keep as is" the day's sales to finalize and the four-way record comparison. Mounted behind `requireApiSecret` in `v1.routes.ts`; Owner-only, like Systems.
+ * conflict list, "Keep as is" the day's sales to finalize, the four-way record comparison and the sheet check after a save. Mounted behind `requireApiSecret` in `v1.routes.ts`; Owner-only, like Systems.
  * Fixing a conflict uses the existing booking and cancellation routes; nothing here changes a booking.
  */
 import { Router, type Request, type Response } from "express";
@@ -12,6 +12,7 @@ import type { VantageAuthContext } from "../middleware/requireApiSecret";
 import { CONFLICT_STATES } from "../services/bookingCompare/conflicts";
 import { decideBookingConflict, listBookingConflicts } from "../services/bookingCompare/conflictStore";
 import { OwnerWorkbookError } from "../services/bookingCompare/ownerWorkbook";
+import { verifyFields } from "../services/googleSheets/verifyFields";
 import { compareBookingRecords } from "../services/bookingCompare/recordComparison";
 import { COMPARE_WINDOW, readBookingCompareOverview, runBookingCompare } from "../services/bookingCompare/run";
 import { MAX_SALE_DAYS, readSalesToFinalize } from "../services/bookingCompare/salesToFinalize";
@@ -24,6 +25,7 @@ export type BookingCompareAdminRouteDeps = {
   run?: () => ReturnType<typeof runBookingCompare>;
   listConflicts?: (...args: Tail<typeof listBookingConflicts>) => ReturnType<typeof listBookingConflicts>;
   salesToFinalize?: (...args: Tail<typeof readSalesToFinalize>) => ReturnType<typeof readSalesToFinalize>;
+  verifySheets?: (...args: Parameters<typeof verifyFields>) => ReturnType<typeof verifyFields>;
   compareRecords?: (...args: Tail<typeof compareBookingRecords>) => ReturnType<typeof compareBookingRecords>;
   decideConflict?: (...args: Tail<typeof decideBookingConflict>) => ReturnType<typeof decideBookingConflict>;
   requireOwner?: (req: Request) => Pick<RegistryActorContext, "actorId" | "actorLabel">;
@@ -36,6 +38,7 @@ const salesQuery = z.object({ from: z.iso.date(), to: z.iso.date() }).strict()
   .refine(({ from }) => from >= COMPARE_WINDOW.from, `Sales are checked from ${COMPARE_WINDOW.from}.`)
   .refine(({ from, to }) => (Date.parse(to) - Date.parse(from)) / 864e5 < MAX_SALE_DAYS, `Ask for at most ${MAX_SALE_DAYS} days at a time.`);
 const jobQuery = z.object({ job_no: z.string().trim().regex(/^[A-Za-z]{0,3}\s?\d{5,12}$/, "Enter one job number, for example P5550001.") }).strict();
+const recordQuery = z.object({ entity_model: z.enum(["FormLead", "CallLead", "BookedLead", "CancelledLead"]), id: z.string().regex(/^[a-f\d]{24}$/i, "Enter a record id.") }).strict();
 const decisionBody = z.object({
   action: z.enum(["keep_as_is", "undo_keep_as_is"]),
   /** The fingerprint the Owner was looking at: a conflict whose facts changed since is refused. */
@@ -132,6 +135,13 @@ export function createBookingCompareAdminRouter(deps: BookingCompareAdminRouteDe
     const scope = "job_no" in query ? jobQuery.parse(query) : salesQuery.parse(query);
     await connect();
     return compareRecords(scope);
+  });
+  // After a save: is this record, and everything linked to it, on the right Master sheet rows?
+  ownerRead("/api/v1/admin/record-sheet-check", async (query) => {
+    const { entity_model, id } = recordQuery.parse(query);
+    await connect();
+    const { checked_at, items } = await (deps.verifySheets ?? verifyFields)({ entity_model, ids: [id.toLowerCase()] });
+    return { status: "ok", data: { checked_at, ...items[0] } };
   });
 
   router.post("/api/v1/admin/booking-conflicts/:id/decision", async (req, res) => {
