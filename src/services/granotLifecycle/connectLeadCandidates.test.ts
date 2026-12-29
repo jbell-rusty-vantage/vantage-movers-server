@@ -4,6 +4,7 @@ import { inspect } from "node:util";
 import mongoose from "mongoose";
 import { toObjectId } from "../../utils/objectId";
 import { BookedLead } from "../../models/BookedLead";
+import { BookingLeadReconciliationCase } from "../../models/BookingLeadReconciliationCase";
 import { getCallLeadModel } from "../../models/CallLead";
 import { getFormLeadModel } from "../../models/FormLead";
 import { getGranotRecordLinkModel } from "../../models/GranotRecordLink";
@@ -26,6 +27,7 @@ let CallLead: MutableModel | undefined;
 let originalFormFind: unknown;
 let originalCallFind: unknown;
 const originalBookingFindById = BookedLead.findById;
+const originalCaseFindOne = BookingLeadReconciliationCase.findOne;
 const Link = getGranotRecordLinkModel() as unknown as MutableModel;
 const originalLinkFindOne = Link.findOne;
 
@@ -37,17 +39,19 @@ afterEach(() => {
   if (FormLead && originalFormFind) FormLead.find = originalFormFind;
   if (CallLead && originalCallFind) CallLead.find = originalCallFind;
   BookedLead.findById = originalBookingFindById;
+  BookingLeadReconciliationCase.findOne = originalCaseFindOne;
   Link.findOne = originalLinkFindOne;
 });
 
-test("empty Connect q does not dump the book", async () => {
+test("empty Connect q does not dump the book, and a failed suggestion lookup just offers none", async () => {
+  BookingLeadReconciliationCase.findOne = (() => { throw new Error("lookup down"); }) as typeof BookingLeadReconciliationCase.findOne;
   stubBooking({ is_leadless_booking: true, is_referral_booking: false });
   const form = stubFind(bindForm(), [{ _id: formLeadId, name: "Should not appear" }]);
   stubFind(bindCall(), []);
   stubLink();
 
   const result = await listConnectLeadCandidates(String(bookingId), { limit: 25 });
-  assert.deepEqual(result, { items: [], next_cursor: null });
+  assert.deepEqual(result, { items: [], next_cursor: null, suggestions: [] });
   assert.equal(form.filter, undefined);
 });
 

@@ -11,6 +11,7 @@ import {
 } from "../../config/domain";
 import { toFloridaTimestamp } from "../../utils/easternTime";
 import { newObjectIdHex, toObjectId } from "../../utils/objectId";
+import { Customer } from "../../models/Customer";
 import { BookedLead } from "../../models/BookedLead";
 import { CancelledLead } from "../../models/CancelledLead";
 import type {
@@ -95,6 +96,8 @@ type CreateBookedLeadServiceInput = Omit<CreateBookedLeadInput, "job_no"> & {
   refuse_existing_booking?: boolean;
   /** Book lead: why the job number differs from the linked lead's (stored on the booking). */
   job_no_override_reason?: string;
+  /** The source someone typed for this booking when it differs from the lead's. The lead keeps its own. */
+  stated_source?: { source: string; source_granularity: Record<string, unknown> };
 };
 
 /**
@@ -185,6 +188,7 @@ export async function createBookedLead(input: CreateBookedLeadServiceInput) {
     receiver_agent_source_value: _receiverAgentSourceValue,
     ingestion_source: _ingestionSource,
     refuse_existing_booking: _refuseExistingBooking,
+    stated_source: _statedSource,
     ...bookingInput
   } = input;
   const canonicalBookingInput = { ...bookingInput, merchant };
@@ -236,6 +240,7 @@ export async function createBookedLeadInTransaction(
     receiver_agent_source_value: _receiverAgentSourceValue,
     ingestion_source: _ingestionSource,
     refuse_existing_booking: _refuseExistingBooking,
+    stated_source: _statedSource,
     ...bookingInput
   } = input;
   const canonicalBookingInput = { ...bookingInput, merchant };
@@ -379,6 +384,7 @@ export async function persistBookedLeadCreateInTransaction(
     const booking = new BookedLead({
       ...canonicalBookingInput,
       source: canonicalSource,
+      ...(input.stated_source ?? {}),
       agent_allocations,
       total_binder_amount,
       timestamp: toFloridaTimestamp(input.timestamp ?? new Date()),
@@ -619,6 +625,15 @@ export async function updateBookedLeadInTransaction(
   const lead = standalone ? null : await getLinkedLead(leadModel, booking.lead_ref!.toString(), tx.session);
   const leadBefore = (lead?.toObject() ?? {}) as Record<string, unknown>;
   booking.local = input.local ?? booking.local ?? lead?.local;
+  // Screens and Master Booked print the linked customer's name first, so a corrected name goes there too.
+  if (input.customer_name !== undefined && input.customer_name !== before.customer_name) {
+    const linked = booking.customer ? await Customer.findById(booking.customer).session(tx.session ?? null).lean().exec() : null;
+    const customer = await upsertCustomerFromBookingContact(
+      { customer_name: input.customer_name, customer_phone: linked?.phone_number, lead: lead ?? undefined },
+      tx.session,
+    );
+    if (customer) booking.set("customer", customer._id);
+  }
   const after = booking.toObject() as Record<string, unknown>;
   const bookingFields = collectDocumentFieldChanges(
     before,
