@@ -47,7 +47,7 @@ The spec files left the working tree. The [spec hub](./spec-hub.md#removed-sourc
 | `granot-lead-lifecycle/owner-booking-intake-and-lead-attachment-specification.md` | One Binder split evenly between at most two Agents; Confirm without a required Lead; Connect Booking to Lead | Landed. Owner-intake unmasking was never built |
 | `granot-lead-lifecycle/release-into-booking-intake-specification.md` | Release lands on the booking case | Landed. **Wins on Release routing** |
 | `booking-intake-lead-attachment/` (BILA-01 to 03) | Search by any known contact; optional Lead on Confirm; Connect from Bookings | Landed |
-| `exact-job-booking-attach/` | Precise Form and employee pending bookings are not Granot official Leadless, so Connect refuses them | Landed |
+| `exact-job-booking-attach/` | Precise Form and employee pending bookings are not Granot official Leadless, so Connect refuses them | Landed; the Connect refusal was removed December 29, 2026 |
 | `referral-review-release-first/` | A Referral review may start from a Release | Landed. No action no longer needs a live policy (#298) |
 | `owner-booking-intake-presentation/` | No action from the list on reviews; Confirm Granot Cancellation stayed off `/intakes` | Changed since: the finish sheet now offers it on a review whose latest event is a Release |
 

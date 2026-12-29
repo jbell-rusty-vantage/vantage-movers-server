@@ -54,7 +54,7 @@ Reps report sales on the Owner's own Google Form, not in Vantage. That sheet is 
 | Existing-booking reviews: `review_existing_booking` | Owner: usually No action | `/intakes?tab=existing` |
 | Granot discrepancies (identity conflicts, Booked after a cancellation) | Owner | `/ingestion/granot/lifecycle/discrepancies` |
 | Conflicts between Vantage, Granot and the Owner's sheet | Owner: fix it, or Keep as is | `/bookings/conflicts`. [Booking Compare](../services/booking-compare.md) |
-| Pending lead cases (`BookingLeadReconciliationCase`) | Nobody in Admin: the workbench is closed. A cron retries `no_match` and `matching_unavailable`; the rest need the Owner API | [Owner case actions](../services/employee-bookings.md#owner-case-actions) |
+| Pending lead cases (`BookingLeadReconciliationCase`) | Nobody in Admin: the workbench is closed. Connecting a lead resolves the case. A cron retries `no_match` and `matching_unavailable`; the rest need the Owner API | [Owner case actions](../services/employee-bookings.md#owner-case-actions) |
 
 **Counts on December 21, 2026 (evening):** 6 open booking cases (3 to create, 2 to review, 1 with no suggested lead) and 1 discrepancy. Earlier that day there were 0 pending lead cases.
 
@@ -120,7 +120,7 @@ Book lead and the employee form don't write `source_granularity`. The cell then 
 - **Edit:** `PATCH /api/v1/booked-leads/:id` works for lead, no-lead and Referral bookings since December 21 (#292). A Referral keeps its source. [Update rules](../services/bookings.md#update-updatebookedlead)
 - **Owner-only fields (#307):** `allow_former_agents` and `source_granularity_label`.
 - **Cancel:** `POST /api/v1/cancelled-leads` works for all three kinds. `CancelledLead.kind` is `refund` or `cancellation`, and unset on older records. Any cancellation marks the whole booking cancelled, so a partial refund has no proper place yet (B9). [Cancellations](../services/cancelled-lead.md)
-- **Connect a lead later:** only for no-lead bookings from To finish or the backfill. `owner_booking` and `employee_booking` are refused, so a Leadless booking from Book lead can't be connected in Admin.
+- **Connect a lead later:** the server accepts any active, non-referral booking without a lead, whichever form filed it (`isConnectableLeadlessBooking`). Connecting resolves the booking's pending lead case in the same transaction. Admin still hides the button for `owner_booking` and `employee_booking` until its own gate (`canConnectBookingToLead`) is widened.
 
 ## Decisions D1 to D8 (jbell acting as Owner, December 20, 2026)
 
