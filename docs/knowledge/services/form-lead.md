@@ -114,6 +114,7 @@ CRM Posting and Sheet Sync tables below are unchanged.
 - When `post_to_granot`, Duplicate Leads included → `submitFormLeadToCrm`
 - Granot payload `label` comes from Operations Registry `crm_label_snapshot` on the resolved source assignment. Request `crm_company_label` is logged as `requestedCompanyLabel` only; it is not persisted and does not set CRM `label`.
 - Payload `leadno` = persisted **Tracking Reference** (`FormLead.ref_no`); Granot exposes it as the **Granot Form Reference** in `ref_no`. Exact `FormLead.ref_no` lookup is primary; a valid Mongo `_id`-shaped Granot `ref_no` is compatibility fallback only after the exact lookup misses. CRM wire names live in `formLeadPayload.ts` + `crm/types.ts`.
+- Payload `servtypeid` = `102` (Long Distance Move) on every post, local moves included (Owner rule, 2026-12-29). He files every lead as long distance in Granot. Never derive it from `FormLead.local`.
 - Caller-disabled posting → skip; emit `crm.form_lead.submit.skipped`
 
 ### CPL snapshot
