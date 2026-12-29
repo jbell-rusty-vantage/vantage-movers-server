@@ -5,8 +5,6 @@ import {
   type SourceCompany,
 } from "../../config/domain";
 import { CallLead } from "../../models/CallLead";
-import { getLeadSourceCompanyModel } from "../../models/LeadSourceCompany";
-import { getLeadSourceGranularityModel } from "../../models/LeadSourceGranularity";
 import {
   findBestCallLeadMatchByPhone,
   getLinkedLead,
@@ -19,6 +17,7 @@ import type {
 } from "../../validation/v1.validation";
 import { V1ServiceError } from "../v1ServiceError";
 import { bestRelocationImportLeadFilter } from "./bestRelocationImportGuard";
+import { bookingSourceGranularity, resolveBookingSourceLabel } from "./bookingSource";
 import {
   applyLeadChangeStamp,
   BOOKING_SOURCE_RESOLVER_ACTOR_ID,
@@ -28,26 +27,14 @@ import {
 } from "../domainCommands/leadChangeEmission";
 
 /**
- * The Owner names a booking's source by one of our labels (`crm_label`), usually to follow Granot. The label must
- * belong to exactly one source. `source` keeps the company slug, like the other granularity writers; the lead keeps
- * its own company (decision D7).
+ * The Owner names a booking's source by one of our labels (`crm_label`), usually to follow Granot. `source` keeps
+ * the company slug, like the other granularity writers; the lead keeps its own company (decision D7).
  */
 export async function resolveOwnerSourceOverride(label: string, tx: { session?: ClientSession; now: Date }) {
-  const matches = await getLeadSourceGranularityModel().find({ crm_label: label }).limit(2).session(tx.session ?? null).lean().exec();
-  if (matches.length !== 1) throw new V1ServiceError(matches.length ? `More than one source is called ${label}` : `Unknown source: ${label}`, 422);
-  const granularity = matches[0]!;
-  const company = await getLeadSourceCompanyModel().findById(granularity.source_company).session(tx.session ?? null).lean().exec();
-  if (!company) throw new V1ServiceError("Source company not found for granularity", 422);
+  const resolved = await resolveBookingSourceLabel(label, tx.session);
   return {
-    source: company.company_slug as string,
-    source_granularity: {
-      granularity_id: granularity._id,
-      granularity_key: granularity.granularity_key,
-      label: granularity.crm_label,
-      lead_source_company: company._id,
-      basis: "owner_override" as const,
-      resolved_at: tx.now,
-    },
+    source: resolved.company.company_slug as string,
+    source_granularity: bookingSourceGranularity(resolved, "owner_override", tx.now),
   };
 }
 

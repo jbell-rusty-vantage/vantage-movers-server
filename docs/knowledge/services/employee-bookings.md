@@ -76,6 +76,8 @@ Positive rules, first enabled winner:
 | `call_job_no_exact` | Call channel + unique job-number Call Lead, source-compatible |
 | `form_job_no_exact` | Form channel + unique job-number Form Lead, source-compatible |
 
+**No stated source** (`source_company: "not_provided"`, Owner bookings only): no Lead source can conflict (`sourceCompatibility: "not_stated"`), and the Lead that holds the Job Number decides the preferred model instead of the channel. The case keeps `source_assignment` with only `source_company` and `channel`.
+
 Phone, email, name, and LID never auto-attach. Claim-time failures (Lead cancelled / already booked / duplicate / Call `created_on_unmatched`) downgrade a would-be link to pending. Opposite-channel-only Job Number stays `channel_conflict`. Rematch and Owner pending snapshots use `snapshotEmployeeBookingAutoMatchPolicy()`.
 
 ## Owner case actions

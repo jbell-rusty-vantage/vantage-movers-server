@@ -1,3 +1,4 @@
+import { statedBookingSource } from "../bookings/bookingSource";
 import type { LeadModel } from "./types";
 
 export type ConnectSelectedLead = {
@@ -99,9 +100,7 @@ export function bookingSourceAssignment(
         : {}),
     };
   }
-  const text = typeof booking.source === "string" && booking.source.trim()
-    ? booking.source.trim()
-    : undefined;
+  const text = typeof booking.source === "string" ? statedBookingSource(booking.source) : undefined;
   return text ? { source_text: text } : {};
 }
 

@@ -3,6 +3,7 @@ import {
   getEmployeeBookingMatchingConfig,
   type EmployeeBookingAutoMatchRule,
 } from "../../config/domain";
+import { statedBookingSource } from "../bookings/bookingSource";
 import type {
   EmployeeBookingMatchOutcome,
   EvaluatedLeadCandidate,
@@ -17,8 +18,7 @@ export async function evaluateEmployeeBookingMatch(
   const config = getEmployeeBookingMatchingConfig();
   const shared = preferFormLeadForSharedJob(allCandidates);
   const candidates = shared ?? allCandidates;
-  const preferredModel =
-    shared || submission.sourceAssignment.channel === "form" ? "FormLead" : "CallLead";
+  const preferredModel = shared ? "FormLead" : preferredLeadModel(submission, candidates);
 
   const identityConflict = detectIdentityConflict(submission, candidates);
   if (identityConflict) {
@@ -54,6 +54,19 @@ export async function evaluateEmployeeBookingMatch(
     detectFallbackReason(submission, candidates, preferredModel),
     candidates,
   );
+}
+
+/** A stated source says how the customer came in. A blank one does not, so the lead holding the job number decides. */
+function preferredLeadModel(
+  submission: PreparedEmployeeBookingSubmission,
+  candidates: readonly EvaluatedLeadCandidate[],
+): "FormLead" | "CallLead" {
+  if (!statedBookingSource(submission.sourceAssignment.source_company)) {
+    const byJob = candidates.filter((candidate) => candidate.matchMethods.includes("job_no"));
+    if (byJob.some((candidate) => candidate.leadModel === "FormLead")) return "FormLead";
+    if (byJob.length > 0) return "CallLead";
+  }
+  return submission.sourceAssignment.channel === "form" ? "FormLead" : "CallLead";
 }
 
 function evaluatePositiveRule(
@@ -266,6 +279,7 @@ function detectFallbackReason(
 function isSourceCompatibleForAutoAttach(candidate: EvaluatedLeadCandidate): boolean {
   return (
     candidate.sourceCompatibility === "exact_granularity" ||
+    candidate.sourceCompatibility === "not_stated" ||
     (candidate.sourceCompatibility === "same_company" &&
       !candidate.snapshot.source_granularity_key)
   );
