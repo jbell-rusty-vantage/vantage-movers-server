@@ -2,7 +2,6 @@ export {
   createCatalogItem,
   getCatalogItem,
   listCatalogItems,
-  normalizeCatalogName,
   resolveActiveAgentByName,
   resolveAgentByName,
   resolveActiveMerchantName,

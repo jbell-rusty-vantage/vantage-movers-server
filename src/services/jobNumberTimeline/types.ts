@@ -222,12 +222,6 @@ export type JobTimelinePage = {
   events: JobTimelineEvent[];
 };
 
-export type JobTimelineAssembleStatus =
-  | "ok"
-  | "invalid_job_number"
-  | "not_found"
-  | "filtered_out";
-
 export type JobTimelineResolvedScope = {
   kind: "lead" | "record_link" | "decision" | "observation_route";
   source_granularity_id: string | null;
@@ -259,29 +253,4 @@ export const JOB_TIMELINE_TYPE_PRIORITY: Record<JobTimelineEventKind, number> = 
   official_booking: 90,
   official_cancellation: 100,
   sheet_sync: 110,
-};
-
-export const SUCCESSFUL_LEAD_MESSAGE_STATUSES = [
-  "accepted",
-  "sent",
-  "delivered",
-] as const;
-
-export type JobTimelineAssembleFilters = {
-  source_granularity_id?: string;
-  source_company_id?: string;
-  company_granularity_ids?: string[];
-};
-
-export type JobTimelineDiscoverOptions = {
-  minScore?: number;
-  limit?: number;
-};
-
-export type JobTimelineDiscoverRow = {
-  normalized_job_no: string;
-  source_granularity_label: string | null;
-  score: number;
-  present_kinds: JobTimelineEventKind[];
-  proof_shape: JobTimelineProofShape;
 };

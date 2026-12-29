@@ -145,11 +145,6 @@ function fence(lease: JobLease, now = new Date()) {
 const SWEEP_INTERVAL_MS = 60_000;
 let lastSweepAt = 0;
 
-/** Test seam; production relies on the interval alone. */
-export function resetCsiJobSweepClock(): void {
-  lastSweepAt = 0;
-}
-
 async function sweepExhaustedCsiJobsOnCadence(now: Date) {
   if (now.getTime() - lastSweepAt < SWEEP_INTERVAL_MS) return;
   lastSweepAt = now.getTime();

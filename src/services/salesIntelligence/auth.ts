@@ -59,9 +59,6 @@ export function assertTrustedActor(actor: CsiActor, kind?: CsiActor["kind"]) {
 }
 /** S8-REP: a trusted rep actor with its signed Agent. Everything a rep may do is gated on this. */
 export type CsiRepActor = CsiActor & { kind: "rep"; role: "rep"; agent_id: string };
-export function isCsiRepActor(actor: CsiActor): actor is CsiRepActor {
-  return trustedActors.has(actor) && actor.kind === "rep" && actor.role === "rep" && typeof actor.agent_id === "string" && /^[a-f\d]{24}$/.test(actor.agent_id);
-}
 export function requireCsiOwner(req: Request): CsiActor {
   const auth = getVantageAuth(req);
   if (!auth || auth.kind === "scoped_key") throw new CsiError("OWNER_REQUIRED");

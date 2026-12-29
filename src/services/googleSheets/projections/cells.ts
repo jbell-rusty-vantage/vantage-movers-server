@@ -76,10 +76,6 @@ export function formatNumber(value: number | null | undefined): string {
   return value === null || value === undefined || Number.isNaN(value) ? "" : String(value);
 }
 
-export function primaryBookingAgent(booking?: PopulatedBookedLead): string {
-  return booking?.agent_allocations?.[0]?.agent_name_snapshot ?? "";
-}
-
 export function splitCell(allocations: AgentAllocationSheetSource[]): string {
   const namedAllocations = allocations.filter((allocation) => allocation.agent_name_snapshot.trim());
   const nonZeroAmount = allocations.some((allocation) => allocation.binder_amount !== 0);

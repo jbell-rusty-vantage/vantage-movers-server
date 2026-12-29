@@ -64,10 +64,6 @@ export function getRingCentralAdoptionsTotal(
   return adoptionsTotal.get(outcome) ?? 0;
 }
 
-export function getRingCentralCallLogLeaseContentionTotal(): number {
-  return callLogLeaseContentionTotal;
-}
-
 export function resetRingCentralMetrics(): void {
   callLogRuntimeMs.length = 0;
   adoptionsTotal.clear();

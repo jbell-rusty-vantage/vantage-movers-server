@@ -21,10 +21,6 @@ export function isLeadSheetExcludedCall(lead: { ringcentral?: unknown }): boolea
   return normalized != null && LEAD_SHEET_EXCLUDED_NUMBERS.has(normalized);
 }
 
-export function isNoSyncLead(lead: { no_sync?: boolean | null }): boolean {
-  return lead.no_sync === true;
-}
-
 export function noSyncAppliesToNormalTabs(lead: {
   _id?: unknown;
   no_sync?: boolean | null;

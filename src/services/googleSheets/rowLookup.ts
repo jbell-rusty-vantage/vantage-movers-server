@@ -52,16 +52,6 @@ export async function upsertRow(
   return appended;
 }
 
-export async function findRowNumberByMongoId(
-  sheets: sheets_v4.Sheets,
-  spreadsheetId: string,
-  tabName: string,
-  headers: readonly string[],
-  mongoId: string,
-): Promise<number | undefined> {
-  return (await findRowNumbersByMongoId(sheets, spreadsheetId, tabName, headers, mongoId))[0];
-}
-
 export async function findRowNumbersByMongoId(
   sheets: sheets_v4.Sheets, spreadsheetId: string, tabName: string,
   headers: readonly string[], mongoId: string,
@@ -87,27 +77,4 @@ export async function deleteSheetRowsByNumbers(sheets: sheets_v4.Sheets, spreads
       spreadsheetId, requestBody: { requests: ordered.slice(offset, offset + 100).map((rowNumber) => ({ deleteDimension: { range: { sheetId, dimension: "ROWS", startIndex: rowNumber - 1, endIndex: rowNumber } } })) },
     }));
   }
-}
-
-export async function rowNumberContainsMongoId(
-  sheets: sheets_v4.Sheets,
-  spreadsheetId: string,
-  tabName: string,
-  headers: readonly string[],
-  mongoId: string,
-  rowNumber: number,
-): Promise<boolean> {
-  const mongoIdIndex = headers.indexOf("Mongo ID");
-  if (mongoIdIndex < 0) {
-    return false;
-  }
-
-  const response = await withSheetsRetry("values.get.rowCheck", () =>
-    sheets.spreadsheets.values.get({
-      spreadsheetId,
-      range: `${escapeSheetTitleForRange(tabName)}!A${rowNumber}:${SHEET_ROW_LOOKUP_END_COLUMN}${rowNumber}`,
-    }),
-  );
-  const row = response.data.values?.[0] ?? [];
-  return row[mongoIdIndex] === mongoId;
 }

@@ -13,24 +13,6 @@ import type {
   SynchronizationReasonCode,
 } from "./types";
 
-export const GRANOT_LIFECYCLE_SECTION_33_METRIC_NAMES = [
-  "granot_lifecycle_receipts_total",
-  "granot_lifecycle_queue_due",
-  "granot_lifecycle_oldest_due_seconds",
-  "granot_lifecycle_claim_recoveries_total",
-  "granot_lifecycle_technical_retries_total",
-  "granot_lifecycle_dead_letters_total",
-  "granot_lifecycle_decisions_total",
-  "granot_lifecycle_capture_to_decision_ms",
-  "granot_lifecycle_decision_to_effect_ms",
-  "granot_lifecycle_open_cases",
-  "granot_lifecycle_open_discrepancies",
-  "granot_lifecycle_command_conflicts_total",
-  "ringcentral_call_log_runtime_ms",
-  "ringcentral_adoptions_total",
-  "ringcentral_call_log_lease_contention_total",
-] as const;
-
 export const GRANOT_LIFECYCLE_RECEIPT_EVENT_CLASSES = [
   ...ROUTE_EVENT_CLASSES,
   "none",
@@ -243,26 +225,6 @@ export function incrementGranotLifecycleCommandConflicts(code: string): void {
   commandConflictsTotal.set(bounded, (commandConflictsTotal.get(bounded) ?? 0) + 1);
 }
 
-export function getGranotLifecycleOpenCases(
-  kind: GranotLifecycleCaseKind,
-  mode: GranotLifecycleCaseMode,
-): number {
-  return openCases.get(caseKey(kind, mode)) ?? 0;
-}
-
-export function getGranotLifecycleOpenBookingCases(
-  mode: Exclude<GranotLifecycleCaseMode, "release">,
-): number {
-  return getGranotLifecycleOpenCases("booking", mode);
-}
-
-export function getGranotLifecycleOpenDiscrepancies(
-  kind: GranotLifecycleCaseKind,
-  reasonCode: string,
-): number {
-  return openDiscrepancies.get(discrepancyKey(kind, reasonCode)) ?? 0;
-}
-
 export function getGranotLifecycleReceiptsTotal(
   labels: GranotLifecycleReceiptMetricLabels,
 ): number {
@@ -273,50 +235,12 @@ export function getGranotLifecycleCaptureFailures(): number {
   return captureFailuresTotal;
 }
 
-export function getGranotLifecycleQueuePublishFailures(): number {
-  return queuePublishFailuresTotal;
-}
-
-export function getGranotLifecycleDecisionsTotal(
-  labels: GranotLifecycleDecisionMetricLabels,
-): number {
-  return decisionsTotal.get(decisionKey(labels)) ?? 0;
-}
-
-export function getGranotLifecycleCaptureToDecisionSamples(): readonly number[] {
-  return captureToDecisionMs;
-}
-
-export function getGranotLifecycleDecisionToEffectSamples(): readonly number[] {
-  return decisionToEffectMs;
-}
-
-export function getGranotLifecycleActivationsTotal(): number {
-  return activationsTotal;
-}
-
-export function getGranotLifecycleQueueDue(): number {
-  return queueDue;
-}
-
-export function getGranotLifecycleOldestDueSeconds(): number {
-  return oldestDueSeconds;
-}
-
 export function getGranotLifecycleClaimRecoveriesTotal(): number {
   return claimRecoveriesTotal;
 }
 
-export function getGranotLifecycleTechnicalRetriesTotal(code: string): number {
-  return technicalRetriesTotal.get(code) ?? 0;
-}
-
 export function getGranotLifecycleDeadLettersTotal(code: string): number {
   return deadLettersTotal.get(code) ?? 0;
-}
-
-export function getGranotLifecycleCommandConflictsTotal(code: string): number {
-  return commandConflictsTotal.get(code) ?? 0;
 }
 
 export function resetGranotLifecycleMetrics(): void {

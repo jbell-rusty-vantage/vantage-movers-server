@@ -11,11 +11,6 @@ export async function getTopAgentsByDeposit(
   return items.slice(0, limit);
 }
 
-export async function getAgentPerformance(models: AdminModels, query: AnalyticsQuery) {
-  const items = await aggregateAgentPerformance(models, query);
-  return { items };
-}
-
 async function aggregateAgentPerformance(models: AdminModels, query: AnalyticsQuery) {
   return models["booked-leads"].aggregate([
     ...bookedLeadPrefix(query),

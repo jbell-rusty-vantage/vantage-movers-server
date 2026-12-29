@@ -350,11 +350,6 @@ function readFormValues(html: string): URLSearchParams {
   return values;
 }
 
-function hasInput(html: string, name: string): boolean {
-  const $ = cheerio.load(html);
-  return $(`input[name="${name}"]`).length > 0;
-}
-
 /** The title and visible text of an unexpected reply, bounded for logs. Field values are not text, so posted credentials never appear. */
 function describeGranotReply(html: string): string {
   const $ = cheerio.load(html);

@@ -45,10 +45,7 @@ export const cachedExpectedTokenLookup: ExpectedTokenLookup = async (subscriptio
 
 let lookupOverride: ExpectedTokenLookup | null = null;
 
-/** Test seams: clear the cache; inject a lookup (`null` restores the stored-subscription lookup). */
-export function clearVerificationTokenCache(): void {
-  cache.clear();
-}
+/** Test seam: inject a lookup (`null` restores the stored-subscription lookup). */
 export function setVerificationTokenLookupForTests(lookup: ExpectedTokenLookup | null): void {
   lookupOverride = lookup;
 }

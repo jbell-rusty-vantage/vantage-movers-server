@@ -1,6 +1,3 @@
-import { repSmsSyncScope } from "../../../config/domain/ringcentralRepSms";
-import { getSalesIntelligenceSyncStateModel } from "../../../models/SalesIntelligenceSyncState";
-
 /**
  * SMS capture coverage per reviewed mailbox (RINGCENTRAL-CAPTURE §8), for the desk's SMS freshness
  * chip and for `EngineCoverage.sms.complete_through` (SRV-6 / S1 reads).
@@ -41,13 +38,4 @@ export function mailboxCoverage(
 export function worstMailboxCoverage(items: readonly RepSmsMailboxCoverage[]): RepSmsMailboxCoverage | null {
   const rank = { never_synced: 0, delayed: 1, current: 2 } as const;
   return [...items].sort((a, b) => rank[a.state] - rank[b.state] || (a.known_complete_through ?? "").localeCompare(b.known_complete_through ?? ""))[0] ?? null;
-}
-
-export async function readRepSmsCoverage(extensionIds: readonly string[], now: Date): Promise<RepSmsMailboxCoverage[]> {
-  if (!extensionIds.length) return [];
-  const rows = await getSalesIntelligenceSyncStateModel()
-    .find({ scope: { $in: extensionIds.map(repSmsSyncScope) } }, { scope: 1, known_complete_through: 1, message_sync: 1 })
-    .lean();
-  const byExtension = new Map(rows.map((row) => [String(row.scope).slice("rep_sms:".length), row]));
-  return extensionIds.map((id) => mailboxCoverage(id, (byExtension.get(id) as never) ?? null, now));
 }

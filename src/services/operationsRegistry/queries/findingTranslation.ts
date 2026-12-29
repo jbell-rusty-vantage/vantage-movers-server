@@ -209,19 +209,12 @@ export const FINDING_TRANSLATION_TABLE: Record<string, FindingTranslationRow> = 
   },
 };
 
-export const FINDING_TRANSLATIONS = FINDING_TRANSLATION_TABLE;
-export const TRANSLATED_HEALTH_CODES = Object.keys(FINDING_TRANSLATION_TABLE).sort();
-
 const GENERIC_FALLBACK: FindingTranslationRow = {
   severity: "reviewable",
   owner_message: "This connection needs an Owner review.",
   owner_action: "Open Registry Health and act on the raw finding.",
   deep_link: HEALTH,
 };
-
-export function listTranslatedHealthCodes(): string[] {
-  return [...TRANSLATED_HEALTH_CODES];
-}
 
 export function translateFinding(
   finding: {
@@ -287,8 +280,6 @@ export function translateFindings(
 ): OwnerFinding[] {
   return findings.map((finding) => translateFinding(finding, scope));
 }
-
-export const translateHealthFinding = translateFinding;
 
 function specializeDeepLink(
   code: string,

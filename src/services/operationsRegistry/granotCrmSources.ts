@@ -22,7 +22,6 @@ import {
   writeGranotCrmSourceDetailCache,
   writeGranotCrmSourceListCache,
 } from "./granotCrmSourceCache";
-import { normalizeGranotSourceLabel } from "../granotLifecycle/sourceLabel";
 import type {
   GranotLeadCreatedPolicy,
   GranotLifecycleDisposition,
@@ -565,10 +564,6 @@ function record(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
-}
-
-export function normalizeCommandLabel(raw: string): string | undefined {
-  return normalizeGranotSourceLabel(raw);
 }
 
 export type { GranotCrmSourceRouteInput };

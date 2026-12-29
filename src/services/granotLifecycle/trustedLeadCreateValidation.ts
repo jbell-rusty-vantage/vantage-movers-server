@@ -105,10 +105,3 @@ export const trustedGranotCallLeadCreateSchema = z
     post_to_granot: false as const,
     ingestion_origin: "granot_lead_created" as const,
   }));
-
-export type TrustedGranotFormLeadCreateInput = z.infer<
-  typeof trustedGranotFormLeadCreateSchema
->;
-export type TrustedGranotCallLeadCreateInput = z.infer<
-  typeof trustedGranotCallLeadCreateSchema
->;

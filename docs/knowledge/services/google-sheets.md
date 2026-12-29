@@ -114,7 +114,7 @@ Master targets always come first. Source Company Sheets are normally derivatives
 
 ## Public operations and verification
 
-`syncFormLeadToSheets`, `syncCallLeadToSheets`, `syncBookedLeadToSheets`, `syncCancelledLeadToSheets` return target outcomes. Corresponding delete functions remove matching IDs. `ensureAllConfiguredSheetTabs` provisions reporting containers. Owner-only `POST /api/v1/admin/sheet-sync/contains` is read-only and does not trust metadata or enqueue writes (maximum 25 IDs).
+`syncFormLeadToSheets`, `syncCallLeadToSheets`, `syncBookedLeadToSheets`, `syncCancelledLeadToSheets` return target outcomes. Corresponding delete functions remove matching IDs. Owner-only `POST /api/v1/admin/sheet-sync/contains` is read-only and does not trust metadata or enqueue writes (maximum 25 IDs).
 
 Focused offline tests: `googleSheets/**/*.test.ts` and `sheetSync/**/*.test.ts`, including migration replay, ambiguous titles, qualification/no-sync routing, inert imported notes, destination/delete interruption recovery, physical duplicate repair and writer-fence lease boundaries. Production release still requires independent per-ID membership, formula and billing readback.
 

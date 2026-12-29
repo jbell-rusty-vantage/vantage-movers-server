@@ -47,13 +47,6 @@ export { requireDeskConfiguration, resolveBusinessDay, type DeskReadDeps } from 
  */
 
 /**
- * The call watermarks a rep-day read needs (olr C0): the Call Log capture row and the contact-event
- * derivation row `readFreshness` loads (olr A2 moved the assembly to `common.ts` `readCallWatermarks`
- * so every desk read shares it).
- */
-export const repDayCallWatermarks = readCallWatermarks;
-
-/**
  * The effective roster of a business day for a read (P08a-1): under `desk_reps` the desk reps (active
  * Agents with a current reviewed `sales_rep` link) at the day's roster instant — `now` today, the end
  * of the New York day for a past day — joined to their configured settings; under the explicit rule
@@ -105,7 +98,7 @@ async function composeRepDays(input: {
   today: string;
   now: Date;
   agent_id: string | null;
-  /** Capture + derivation call watermarks (`repDayCallWatermarks`). */
+  /** Capture + derivation call watermarks (`readCallWatermarks`). */
   watermarks: CallWatermarks;
   /** The read's channel coverage (olr A2): the overdue counts honour it. */
   coverage: DeskReadCoverage;
@@ -164,7 +157,6 @@ async function composeRepDays(input: {
     other_callers,
   };
 }
-
 
 /** `GET /capabilities` — Owner, Manager and linked Rep; answers even when the desk is off or broken. */
 export async function readDeskCapabilities(actor: OutreachActor, deps: DeskReadDeps): Promise<SalesOutreachCapabilitiesDto> {
@@ -264,7 +256,6 @@ export async function readTeam(actor: OutreachActor, query: SalesOutreachTeamQue
         : null,
   };
 }
-
 
 /** Low-priority Daily Operations goals: reuse goal/coverage policy without queue or cadence fan-out. */
 export async function readDailyOperationsGoalSummary(deps: DeskReadDeps) {

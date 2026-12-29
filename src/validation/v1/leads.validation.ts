@@ -374,13 +374,6 @@ export const browseCallLeadsQuerySchema = z
 
 export type CreateFormLeadInput = z.infer<typeof createFormLeadSchema>;
 export type UpdateFormLeadInput = z.infer<typeof updateFormLeadSchema>;
-export type SearchFormLeadsInput = z.infer<typeof searchFormLeadsSchema>;
-export type ResolveGranotFormLeadInput = z.infer<
-  typeof resolveGranotFormLeadSchema
->;
-export type GranotFormLeadSyncInput = z.infer<
-  typeof granotFormLeadSyncSchema
->;
 export type CreateCallLeadInput = z.infer<typeof createCallLeadSchema>;
 export type UpdateCallLeadInput = z.infer<typeof updateCallLeadSchema>;
 export type SearchCallLeadsInput = z.infer<typeof searchCallLeadsSchema>;

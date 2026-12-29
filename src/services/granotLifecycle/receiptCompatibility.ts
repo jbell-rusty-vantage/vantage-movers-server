@@ -9,12 +9,6 @@ import {
 
 export const LEGACY_RECEIVED_PROCESSING_STATUS = "received" as const;
 
-export const REFUSED_LEGACY_PROCESSING_STATUSES = [
-  "processed",
-  "ignored",
-  "failed",
-] as const;
-
 export type ReceiptProcessingDefaults = {
   state: Extract<ReceiptWorkState, "pending">;
   technical_attempts: number;

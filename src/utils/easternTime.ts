@@ -7,13 +7,6 @@ const easternDateFormatter = new Intl.DateTimeFormat("en-US", {
   day: "2-digit",
 });
 
-const floridaCalendarDisplayFormatter = new Intl.DateTimeFormat("en-US", {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-});
-
 const easternDateTimeFormatter = new Intl.DateTimeFormat("en-US", {
   timeZone: FLORIDA_TIME_ZONE,
   year: "numeric",
@@ -90,10 +83,6 @@ export function parseFloridaCalendarDate(value: unknown): Date {
   return new Date(
     Date.UTC(parsed.getUTCFullYear(), parsed.getUTCMonth(), parsed.getUTCDate()),
   );
-}
-
-export function formatFloridaCalendarDate(value: Date): string {
-  return floridaCalendarDisplayFormatter.format(value);
 }
 
 export function formatFloridaCalendarDateIso(value: Date): string {

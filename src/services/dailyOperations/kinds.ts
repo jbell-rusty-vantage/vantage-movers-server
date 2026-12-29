@@ -232,12 +232,6 @@ export type DailyOperationsKindExtras = {
   bookingKind?: string | null;
 };
 
-export function getDailyOperationsKindDefinition(
-  kind: DailyOperationsKind,
-): DailyOperationsKindDefinition {
-  return DAILY_OPERATIONS_KIND_CATALOG[kind];
-}
-
 export function laneForKind(kind: DailyOperationsKind): DailyOperationsLane {
   return DAILY_OPERATIONS_KIND_CATALOG[kind].lane;
 }

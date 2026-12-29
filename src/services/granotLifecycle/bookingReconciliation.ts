@@ -955,10 +955,6 @@ function isRetryableBookingCaseRace(error: unknown): boolean {
   );
 }
 
-function maskLifecycleId(value: string): string {
-  return value.length <= 10 ? "***" : `${value.slice(0, 6)}...${value.slice(-4)}`;
-}
-
 function observationToObservedContext(observation: {
   contact?: { first_name?: string; last_name?: string; display_name?: string; phone_raw?: string; email_raw?: string };
   move?: { move_date?: Date; estimated_cubic_feet?: number };

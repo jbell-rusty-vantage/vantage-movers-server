@@ -85,8 +85,6 @@ export const createTariffAdjustmentsSchema = z
   });
 
 export type CreateTariffAdjustmentsInput = z.infer<typeof createTariffAdjustmentsSchema>;
-export type TariffAdjustmentRequestRow = CreateTariffAdjustmentsInput["rows"][number];
-
 export function formatTariffEffectiveDate(date: Date = new Date()): string {
   return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
 }

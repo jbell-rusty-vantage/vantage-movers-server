@@ -163,12 +163,6 @@ export const catalogActivationSchema = z
   })
   .strict();
 
-export const cplRateUpdateSchema = z
-  .object({
-    cpl: moneyAmount,
-  })
-  .strict();
-
 const stringListSchema = z.array(nonEmptyString).default([]);
 
 export const leadSourceGranularitySchema = z
@@ -415,27 +409,7 @@ export const sourceResolutionPreviewSchema = z
 
 export type AdminBrowseQuery = z.infer<typeof adminBrowseQuerySchema>;
 export type AdminSearchQuery = z.infer<typeof adminSearchQuerySchema>;
-export type CatalogListQuery = z.infer<typeof catalogListQuerySchema>;
 export type CatalogCreateInput = z.infer<typeof catalogCreateSchema>;
 export type CatalogUpdateInput = z.infer<typeof catalogUpdateSchema>;
-export type CatalogActivationInput = z.infer<typeof catalogActivationSchema>;
-export type CplRateUpdateInput = z.infer<typeof cplRateUpdateSchema>;
 export type LeadSourceCompanyCreateInput = z.infer<typeof leadSourceCompanyCreateSchema>;
 export type LeadSourceCompanyUpdateInput = z.infer<typeof leadSourceCompanyUpdateSchema>;
-export type SourceGranularityListQuery = z.infer<typeof sourceGranularityListQuerySchema>;
-export type SourceGranularityCreateInput = z.infer<typeof sourceGranularityCreateSchema>;
-export type SourceGranularityUpdateInput = z.infer<typeof sourceGranularityUpdateSchema>;
-export type SourceActivationInput = z.infer<typeof sourceActivationSchema>;
-export type SourceResolutionPreviewInput = z.infer<typeof sourceResolutionPreviewSchema>;
-export type GranotCrmSourceRegistryUpdateInput = z.infer<
-  typeof granotCrmSourceRegistryUpdateSchema
->;
-export type GranotCrmSourceLifecycleActivationInput = z.infer<
-  typeof granotCrmSourceLifecycleActivationSchema
->;
-export type GranotCrmSourceOutboundSmsInput = z.infer<
-  typeof granotCrmSourceOutboundSmsSchema
->;
-export type OwnerGranotNameCreateInput = z.infer<
-  typeof ownerGranotNameCreateSchema
->;
