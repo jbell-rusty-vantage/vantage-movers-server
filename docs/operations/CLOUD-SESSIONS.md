@@ -18,7 +18,7 @@
   - Anything a session needs must be in the repo, in the cloud environment, or in a claude.ai connector.
   - The handoff docs ([NEXT-SESSION](NEXT-SESSION.md), the roadmap and the program) replace local memory.
 - **Every push to `main` still deploys production** (`vercel-main-server-production.yml`), and cloud sessions push to `claude/`-prefixed branches by default.
-  - **CI bundles the functions before `vercel build`** (`ops/bundle-functions.mjs`), so deployed functions run `dist/functions/**` instead of separate compiled `src/` files. Stack traces still name `src/` files. `ops/verify-granot-retention-build.cjs` checks the packaged result. To bundle locally, run `node ops/bundle-functions.mjs --no-stubs`.
+  - **CI bundles the functions before `vercel build`** (`ops/bundle-functions.mjs`), so deployed functions run `dist/functions/**` instead of separate compiled `src/` files. Stack traces still name `src/` files. `ops/verify-granot-retention-build.cjs` checks the packaged result. To bundle locally, run `node ops/bundle-functions.mjs --no-stubs`. The same check starts each of the seven functions outside the repo with only its packaged files, and requests `/health` from the API. A missing package that our code or gaxios loads stops the deploy; one that another dependency loads lazily is not caught.
   - The release rule does not change: open a PR, get an independent review, then merge with Owner approval just after a top-of-hour slot.
   - **`gh pr …` is blocked** in cloud sessions, because the GitHub proxy rejects GraphQL. Use `gh api` REST instead (section 5).
 
