@@ -58,8 +58,7 @@ export const DESK_STATE_SUMMARY_VERSION = 3;
 
 /**
  * CC-04 commit instant: `call_interactions` rows started before it predate the `call_log_state`
- * stamp (OPS-1 settles the Inbound/Outbound ones; `Internal` rows stay null on purpose). Same
- * instant as `CC04_INSTANT` in `sales-outreach-settle-pre-cc04.ts` (a unit test pins it).
+ * stamp (OPS-1 settles the Inbound/Outbound ones; `Internal` rows stay null on purpose).
  */
 export const DESK_STATE_CC04_INSTANT = new Date("2026-09-24T01:28:03Z");
 /** Directions OPS-1 settles; every other direction (`Internal`, null) is reported apart. */
