@@ -129,7 +129,7 @@ export async function getCallLogSyncState(): Promise<RingCentralCallLogSyncState
 
 /**
  * Fails closed when the singleton key index is missing. Runtime never creates
- * indexes; `pnpm migration:granot-lifecycle:indexes` owns that deployment.
+ * indexes; see "Retired commands" in docs/operations/README.md to recreate one.
  */
 export async function assertCallLogSyncStateSingletonIndex(): Promise<void> {
   const collection = await getCollection();

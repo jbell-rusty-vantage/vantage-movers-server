@@ -120,7 +120,7 @@ Copied from the populated booking so cancellation rows remain usable independent
 
 The four correlation snapshot fields are **immutable after insert** (`CancelledLead` pre-validate). Official create (`persistCancelledLeadCreateInTransaction` and `createCancellationForVerifiedBookingInTransaction`) stamps them from the surviving Booking via `snapshotsForCancelledLeadCreate`. Historical consolidation planner insert of CancelledLead stamps from the planned Booking document, not the Sheet Job Number cell. Schema `autoIndex` is false. Named partial index `CANCELLED_LEAD_NORMALIZED_JOB_SNAPSHOT_INDEX` = `cancelled_lead_normalized_job_no_snapshot` on `normalized_job_no_snapshot`.
 
-Report-first backfill: `pnpm migration:cancellation-correlation-snapshots -- --report | --apply --confirm-production=<db> | --verify` (`scripts/migrations/cancellation-correlation-snapshots.ts` and `.lib.ts`). Default live target is `testvantagemovers` (`TEST_MODE=true`). Remainder rows are not guessed. Production apply, production index, and `vantagemovers` backfill remain unauthorized.
+Report-first backfill: `migration:cancellation-correlation-snapshots -- --report | --apply --confirm-production=<db> | --verify` (retired command) (`scripts/migrations/cancellation-correlation-snapshots.ts` and `.lib.ts`). Default live target is `testvantagemovers` (`TEST_MODE=true`). Remainder rows are not guessed. Production apply, production index, and `vantagemovers` backfill remain unauthorized.
 
 The lifecycle primitive `createCancellationForVerifiedBookingInTransaction` is a separate CAS claim (`domain_revision` + `normalized_job_no` + unset `cancelled`). It may fall back to `booking.customer_name` and parses official `cancel_date` as UTC midnight. It is not the public route.
 

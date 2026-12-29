@@ -54,4 +54,4 @@ generated:
 
 Non-owner Extension Users stay 403 on every other `/api/v1` data route.
 
-Proof runner: `pnpm prove:tariff-append`. Seed Granot Carrier Codes: `pnpm db:seed-granot-carrier-codes -- --apply`.
+Proof runner: `prove:tariff-append` (retired command). Seed Granot Carrier Codes: `db:seed-granot-carrier-codes -- --apply` (retired command).
