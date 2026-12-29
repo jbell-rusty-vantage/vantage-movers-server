@@ -55,9 +55,3 @@ export {
   updateCancelledLead,
 } from "./cancellations";
 
-export {
-  createCustomer,
-  deleteCustomer,
-  findAllCustomers,
-  updateCustomer,
-} from "./customers";

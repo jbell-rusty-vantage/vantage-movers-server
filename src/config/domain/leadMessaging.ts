@@ -188,8 +188,6 @@ export function shouldPublishLeadMessagingQueue(): boolean {
 export const LEAD_MESSAGING_MAX_ATTEMPTS = 4;
 export const LEAD_MESSAGING_LEASE_MS = 60_000;
 export const LEAD_MESSAGING_DRAIN_LIMIT = 25;
-export const LEAD_MESSAGING_MAX_MANUAL_RETRIES = 3;
-
 export function getLeadMessagingDestinationCooldownMs(): number {
   return parsePositiveInt(
     process.env.LEAD_MESSAGING_DESTINATION_COOLDOWN_MINUTES,

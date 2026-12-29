@@ -43,16 +43,11 @@ import { searchCallLeads } from "../services/callLeadSearch.service";
 import { browseCallLeads, browseFormLeads } from "../services/search";
 import { previewCallLeadEnrichment } from "../services/callLeadEnrichment.service";
 import { previewBookedCallLeadReconciliation } from "../services/bookedCallLeadReconciliation.service";
-import { checkGoogleMapsGeocodingHealth } from "../services/googleMaps/geocoding";
 import { sanitizeFormLeadBodyPreview } from "../utils/logging/sanitizeFormLeadForLog";
 import {
-  createCustomer,
-  deleteCustomer,
   findFormLeadForEnrichment,
   findAllBookedLeads,
   findAllCancelledLeads,
-  findAllCustomers,
-  updateCustomer,
   V1ServiceError,
 } from "../services/v1.service";
 import {
@@ -139,7 +134,6 @@ import {
   createBookedLeadFromSourceSchema,
   createBookedLeadSchema,
   createCancelledLeadSchema,
-  createCustomerSchema,
   createEmployeeBookingSubmissionSchema,
   createFormLeadSchema,
   createReferralBookingSchema,
@@ -201,10 +195,7 @@ import {
   updateBookedLeadSchema,
   updateCallLeadSchema,
   updateCancelledLeadSchema,
-  updateCustomerSchema,
   updateFormLeadSchema,
-  leadMessagesQuerySchema,
-  leadMessageRetrySchema,
   registryChangesQuerySchema,
   registryOverviewQuerySchema,
   registryHealthQuerySchema,
@@ -259,11 +250,6 @@ import {
   listMovingCarriers,
   updateMovingCarrier,
 } from "../services/movingCarriers";
-import {
-  getLeadMessage,
-  listLeadMessages,
-  requestLeadMessageRetry,
-} from "../services/leadMessaging";
 
 const router = Router();
 
@@ -466,10 +452,6 @@ router.patch("/api/v1/admin/operations-registry/identities", async(req,res)=>{
   }catch(error){return sendError(req,res,error);}
 });
 router.get("/api/v1/admin/sheet-sync/health", handleSheetSyncHealth);
-router.get(
-  "/api/v1/admin/google-maps/geocoding-health",
-  handleGoogleMapsGeocodingHealth,
-);
 router.get("/api/v1/admin/sheet-sync/jobs", handleSheetSyncJobs);
 router.get("/api/v1/admin/sheet-sync/record-status", handleSheetSyncRecordStatus);
 router.get("/api/v1/admin/sheet-sync/job-status", handleSheetSyncJobStatus);
@@ -525,9 +507,6 @@ router.post(
   "/api/v1/admin/booking-lead-reconciliations/:id/reopen",
   handleBookingLeadReconciliationReopen,
 );
-router.get("/api/v1/admin/lead-messages", handleLeadMessagesList);
-router.get("/api/v1/admin/lead-messages/:id", handleLeadMessageDetail);
-router.post("/api/v1/admin/lead-messages/:id/retry", handleLeadMessageRetry);
 
 router.get(
   "/api/v1/admin/operations-registry/overview",
@@ -700,17 +679,6 @@ router.delete(
     runExistingDeleteCancelledLead({ cancellation_id: id, context }),
   ),
 );
-
-router.get("/api/v1/customers", handleFindAll(findAllCustomers));
-router.post(
-  "/api/v1/customers",
-  handleCreate(createCustomerSchema, createCustomer),
-);
-router.patch(
-  "/api/v1/customers/:id",
-  handleUpdate(updateCustomerSchema, updateCustomer),
-);
-router.delete("/api/v1/customers/:id", handleDelete(deleteCustomer));
 
 router.get("/api/v1/testimonials", handleListTestimonials);
 router.get("/api/v1/moving-carriers", handleMovingCarriersList);
@@ -1603,16 +1571,6 @@ async function handleSheetSyncHealth(req: Request, res: Response) {
   }
 }
 
-async function handleGoogleMapsGeocodingHealth(req: Request, res: Response) {
-  try {
-    const zip = typeof req.query.zip === "string" ? req.query.zip : undefined;
-    const data = await checkGoogleMapsGeocodingHealth(zip);
-    return res.status(data.ok ? 200 : 503).json({ ok: data.ok, data });
-  } catch (error) {
-    return sendError(req, res, error);
-  }
-}
-
 async function handleLeadSourceProjectionList(req: Request, res: Response) {
   try {
     leadSourceListQuerySchema.parse(req.query);
@@ -1788,56 +1746,6 @@ async function handleSheetContains(req: Request, res: Response) {
   }
 }
 
-async function handleLeadMessagesList(req: Request, res: Response) {
-  try {
-    await connectMongo();
-    const parsed = leadMessagesQuerySchema.parse(req.query);
-    const data = await listLeadMessages({
-      page: parsed.page,
-      limit: parsed.limit,
-      status: parsed.status,
-      formLeadId: parsed.form_lead_id,
-      phone: parsed.phone,
-    });
-    return res.json({ ok: true, data });
-  } catch (error) {
-    return sendError(req, res, error);
-  }
-}
-
-async function handleLeadMessageDetail(req: Request, res: Response) {
-  try {
-    await connectMongo();
-    const data = await getLeadMessage(getValidObjectId(req));
-    return res.json({ ok: true, data });
-  } catch (error) {
-    return sendError(req, res, error);
-  }
-}
-
-async function handleLeadMessageRetry(req: Request, res: Response) {
-  try {
-    await connectMongo();
-    leadMessageRetrySchema.parse(req.body);
-    const data = await requestLeadMessageRetry(
-      getValidObjectId(req),
-      describeAuthActor(req),
-    );
-    return res.status(202).json({ ok: true, data });
-  } catch (error) {
-    return sendError(req, res, error);
-  }
-}
-
-function describeAuthActor(req: Request): string {
-  const auth = (req as Request & { vantageAuth?: VantageAuthContext })
-    .vantageAuth;
-  if (!auth) return "unknown";
-  if (auth.kind === "user") return `user:${auth.userId}`;
-  if (auth.kind === "scoped_key") return `scoped_key:${auth.scopedKeyName}`;
-  return "api_secret";
-}
-
 function handleOverviewReport() {
   return async (req: Request, res: Response) => {
     try {
@@ -1965,22 +1873,6 @@ function handleCanonicalDelete(
         return res.status(200).json({ ok: true, data: { deleted: true, id } });
       }
       return res.status(204).send();
-    } catch (error) {
-      return sendError(req, res, error);
-    }
-  };
-}
-
-function handleCreate<T>(
-  schema: ZodType<T>,
-  create: (input: T) => Promise<unknown>,
-) {
-  return async (req: Request, res: Response) => {
-    try {
-      await connectMongo();
-      const parsed = schema.parse(req.body);
-      const data = await create(parsed);
-      return res.status(201).json({ ok: true, data });
     } catch (error) {
       return sendError(req, res, error);
     }
@@ -2419,39 +2311,6 @@ export function buildGranotSyncExpectedFilter(
     duplicate: { $ne: true },
     ...expectedSnapshot,
     ...(clauses.length > 0 ? { $and: clauses } : {}),
-  };
-}
-
-function handleUpdate<T>(
-  schema: ZodType<T>,
-  update: (id: string, input: T) => Promise<unknown>,
-) {
-  return async (req: Request, res: Response) => {
-    try {
-      const id = getValidObjectId(req);
-      await connectMongo();
-      const parsed = schema.parse(req.body);
-      const data = await update(id, parsed);
-      return res.json({ ok: true, data });
-    } catch (error) {
-      return sendError(req, res, error);
-    }
-  };
-}
-
-function handleDelete(
-  remove: (id: string, cascade: boolean) => Promise<unknown>,
-) {
-  return async (req: Request, res: Response) => {
-    try {
-      const id = getValidObjectId(req);
-      await connectMongo();
-      const cascade = req.query.cascade === "true";
-      await remove(id, cascade);
-      return res.status(204).send();
-    } catch (error) {
-      return sendError(req, res, error);
-    }
   };
 }
 

@@ -39,8 +39,6 @@ generated:
 |---------|------|----------|
 | Form create | `POST /api/v1/form-leads` | `persistLeadMessageIntent` in the Form Lead transaction; `dispatchOrQueuePersistedLeadMessage` after commit ([`form-lead.md`](./form-lead.md)) |
 | Granot create-if-missing | `createLeadFromGranot` finalize | `sendGranotCreatedLeadConfirmation` after Sheet Sync finalize ([`processor.md`](../granot-lifecycle/processor.md)) |
-| Admin list / detail | `GET /api/v1/admin/lead-messages`, `GET /api/v1/admin/lead-messages/:id` | `listLeadMessages` (omits `body` / attempts / history), `getLeadMessage` |
-| Admin retry | `POST /api/v1/admin/lead-messages/:id/retry` | `requestLeadMessageRetry` → 202 |
 | Provider callback | Twilio message-status webhook | `applyTwilioStatusCallback` |
 | Queue | `api/queues/lead-messaging-consumer.ts` | `runLeadMessagingDrain("queue")` |
 | Cron | `ALL /api/cron/lead-messaging-drain` | `runLeadMessagingDrain("cron")` (`CRON_SECRET`) |
@@ -105,7 +103,7 @@ Body uses the CRM Source template (placeholders `{first_name}`, `{company}` only
 
 ## Manual retry
 
-`requestLeadMessageRetry` accepts only `failed` / `undelivered` rows with no Twilio SID, `manual_retry_count < 3`. Otherwise 409 (`ConflictError`): already has a SID (reconcile, do not retry), retry limit, or wrong status.
+There is none. The admin list, detail and retry routes were deleted in December 2026 because nothing called them. The drainer still retries by itself, up to 4 attempts.
 
 ## Related services
 
