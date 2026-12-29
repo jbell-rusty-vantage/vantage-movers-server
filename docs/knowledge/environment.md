@@ -231,7 +231,7 @@ Granot lifecycle flags (`granotLifecycle.ts`), each `true` or `false` if set: `G
 
 ## Daily Operations, bookings and Granot CSV
 
-Daily Operations transport retired (2026-10-23): no runtime module constructs a Redis client or reads the Redis credentials. Existing `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` and `KV_REST_API_URL` / `KV_REST_API_TOKEN` may remain configured during rollout; values are secrets and are not needed by Daily Operations. `getDailyOperationsRedis()` and `shouldPublishDailyOperationsRedis()` are compatibility helpers returning null/false. There is no environment flag that can re-enable this retired transport. The authenticated board uses a shared Mongo read view; see [efficiency specification](../daily-operations-efficiency/PROPOSAL.md) and [release runbook](../daily-operations-efficiency/RELEASE.md). The snapshot `redis.configured=false` field is legacy compatibility data, not a service-health probe.
+Redis is retired (2026-10-23) and its client was removed in December 2026. `UPSTASH_REDIS_*` and `KV_REST_API_*` may still be set in Vercel; the server does not read them.
 
 Booking reconciliation (`bookingReconciliation.ts`, `employeeBookingMatching.ts`): `BOOKING_RECONCILIATION_AUTO_REMATCH_ENABLED` (on unless `false`), `BOOKING_RECONCILIATION_AUTO_REMATCH_REASONS`, `BOOKING_RECONCILIATION_AUTO_REMATCH_DELAYS_MINUTES`, `BOOKING_RECONCILIATION_AUTO_REMATCH_BATCH_SIZE`, `EMPLOYEE_BOOKING_PUBLIC_THROTTLE_WINDOW_SECONDS`, `EMPLOYEE_BOOKING_PUBLIC_THROTTLE_PER_CLIENT_LIMIT`, `EMPLOYEE_BOOKING_PUBLIC_THROTTLE_GLOBAL_LIMIT`, `EMPLOYEE_BOOKING_AUTO_MATCH_POLICY_VERSION`, `EMPLOYEE_BOOKING_AUTO_MATCH_RULES`. Optional, not secrets.
 

@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { getDailyOperationsRedisEnv } from "../../config/domain/dailyOperations";
+import { getDailyOperationsEnv } from "../../config/domain/dailyOperations";
 import { connectMongo } from "../../db";
 import { logger } from "../../logger";
 import { getDailyOperationsReadViewModel, type DailyOperationsReadViewDocument } from "../../models/DailyOperationsReadView";
@@ -101,7 +101,7 @@ export async function getCachedDailyOperationsReadView<T>(args: {
   const now = args.now ?? (() => new Date());
   const started = now();
   const intervalMs = Math.max(DAILY_OPERATIONS_POLL_AFTER_MS, args.intervalMs);
-  const key = `${getDailyOperationsRedisEnv()}:${args.day ?? easternDayKey(started)}:${args.scope}:v${DAILY_OPERATIONS_READ_VIEW_SCHEMA_VERSION}`;
+  const key = `${getDailyOperationsEnv()}:${args.day ?? easternDayKey(started)}:${args.scope}:v${DAILY_OPERATIONS_READ_VIEW_SCHEMA_VERSION}`;
   const stores = args.stores ?? createMongoDailyOperationsReadViewStore();
   const cached = await stores.read(key);
   if (cached?.payload != null && cached.generated_at && started.getTime() - new Date(cached.generated_at).getTime() < intervalMs) return result<T>(cached, false);

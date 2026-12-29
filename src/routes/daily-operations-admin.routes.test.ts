@@ -88,11 +88,6 @@ let boardCalls = 0;
 let boardUnavailable = false;
 let rebuildCalls = 0;
 let closeCalls = 0;
-let liveNow = Date.parse("2026-09-06T18:14:00.000Z");
-function nextLiveNow(): number {
-  liveNow += 1;
-  return liveNow;
-}
 let lastClosed: { today: string; closed_days: string[]; already_closed: boolean } = {
   today: "2026-09-06",
   closed_days: ["2026-09-05"],
@@ -156,45 +151,6 @@ app.use(
         revision: 2,
       };
     },
-    findLiveEventById: async (eventId) =>
-      eventId === "68bcf1a0c4d5e6f708901235"
-        ? {
-            _id: { toString: () => eventId },
-            day: "2026-09-06",
-            occurred_at: new Date("2026-09-06T18:15:00.000Z"),
-            lane: "granot",
-            kind: "granot.priority_updated",
-            title: "Granot priority updated",
-            source_company: null,
-            ingestion_origin: "granot_lead_created",
-            lead_kind: null,
-            job_no: "P5562401",
-            entity_type: "GranotObservationReceipt",
-            entity_id: "rec_1",
-            parent_receipt_id: null,
-            links: { receipt_id: "rec_1" },
-            card: {},
-            metric_touches: ["webhooks.priority_updated"],
-            redis_stream_id: "1717200000001-0",
-          }
-        : null,
-    listLiveAfter: async () => [],
-    listLiveNewest: async () => null,
-    getLiveRedis: () => ({
-      async xread() {
-        return [
-          {
-            redis_stream_id: "1717200000001-0",
-            event_id: "68bcf1a0c4d5e6f708901235",
-          },
-        ];
-      },
-    }),
-    liveStreamSleep: async () => undefined,
-    liveStreamNow: nextLiveNow,
-    liveStreamMaxMs: 3,
-    liveStreamPollMs: 1,
-    liveStreamHeartbeatMs: 60_000,
   }),
 );
 app.use(
