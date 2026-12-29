@@ -72,7 +72,7 @@ test("only Granot's own refusal is final; every other failure is sent again unti
       if (http === 0) throw new Error("timeout");
       return new Response(body, { status: http });
     });
-    const result = await submitFormLeadToCrm(hydrateFormLead(), { offline: true });
+    const result = await submitFormLeadToCrm(hydrateFormLead());
     assert.equal(deliveryEvidence(result, 1).status, expected, body);
     assert.equal(deliveryEvidence(result, 8).status, expected === "pending" ? "review" : expected, body);
   }
