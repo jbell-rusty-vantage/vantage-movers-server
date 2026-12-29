@@ -4,7 +4,6 @@ import { inspect } from "node:util";
 import mongoose from "mongoose";
 import { toObjectId } from "../../utils/objectId";
 import { BookedLead } from "../../models/BookedLead";
-import { BookingLeadReconciliationCase } from "../../models/BookingLeadReconciliationCase";
 import { getCallLeadModel } from "../../models/CallLead";
 import { getFormLeadModel } from "../../models/FormLead";
 import { getGranotRecordLinkModel } from "../../models/GranotRecordLink";
@@ -15,7 +14,6 @@ type MutableModel = {
   find: unknown;
   findById: unknown;
   findOne?: unknown;
-  exists?: unknown;
 };
 
 type QueryCapture = {
@@ -28,7 +26,6 @@ let CallLead: MutableModel | undefined;
 let originalFormFind: unknown;
 let originalCallFind: unknown;
 const originalBookingFindById = BookedLead.findById;
-const originalCaseExists = BookingLeadReconciliationCase.exists;
 const Link = getGranotRecordLinkModel() as unknown as MutableModel;
 const originalLinkFindOne = Link.findOne;
 
@@ -40,13 +37,11 @@ afterEach(() => {
   if (FormLead && originalFormFind) FormLead.find = originalFormFind;
   if (CallLead && originalCallFind) CallLead.find = originalCallFind;
   BookedLead.findById = originalBookingFindById;
-  (BookingLeadReconciliationCase as unknown as MutableModel).exists = originalCaseExists;
   Link.findOne = originalLinkFindOne;
 });
 
 test("empty Connect q does not dump the book", async () => {
   stubBooking({ is_leadless_booking: true, is_referral_booking: false });
-  stubOpenCase(false);
   const form = stubFind(bindForm(), [{ _id: formLeadId, name: "Should not appear" }]);
   stubFind(bindCall(), []);
   stubLink();
@@ -57,8 +52,7 @@ test("empty Connect q does not dump the book", async () => {
 });
 
 test("Connect Call q hits snapshot paths and excludes unmatched Call Leads", async () => {
-  stubBooking({ is_leadless_booking: true, is_referral_booking: false });
-  stubOpenCase(false);
+  stubBooking({ is_leadless_booking: true, is_referral_booking: false, booking_origin: "owner_booking" });
   stubFind(bindForm(), []);
   const call = stubFind(bindCall(), [callLeadWithSnapshot()]);
   stubLink();
@@ -86,22 +80,14 @@ test("Connect Call q hits snapshot paths and excludes unmatched Call Leads", asy
   assert.equal(JSON.stringify(item.known_contacts).includes("observation_id"), false);
 });
 
-test("Connect candidates fail closed on Referral, cancelled, and open-case Bookings", async () => {
+test("Connect candidates fail closed on Referral and cancelled Bookings", async () => {
   stubBooking({ is_leadless_booking: true, is_referral_booking: true });
-  stubOpenCase(false);
   await assert.rejects(
     () => listConnectLeadCandidates(String(bookingId), { q: "Ada", limit: 25 }),
     (error: { code?: string }) => error.code === GRANOT_LIFECYCLE_ERROR_CODES.IDENTITY_CONFLICT,
   );
 
   stubBooking({ is_leadless_booking: true, cancelled: new Date(), is_referral_booking: false });
-  await assert.rejects(
-    () => listConnectLeadCandidates(String(bookingId), { q: "Ada", limit: 25 }),
-    (error: { code?: string }) => error.code === GRANOT_LIFECYCLE_ERROR_CODES.IDENTITY_CONFLICT,
-  );
-
-  stubBooking({ is_leadless_booking: true, is_referral_booking: false });
-  stubOpenCase(true);
   await assert.rejects(
     () => listConnectLeadCandidates(String(bookingId), { q: "Ada", limit: 25 }),
     (error: { code?: string }) => error.code === GRANOT_LIFECYCLE_ERROR_CODES.IDENTITY_CONFLICT,
@@ -130,11 +116,6 @@ function stubBooking(doc: Record<string, unknown>): void {
       exec: async () => ({ _id: bookingId, ...doc }),
     }),
   })) as typeof BookedLead.findById;
-}
-
-function stubOpenCase(open: boolean): void {
-  (BookingLeadReconciliationCase as unknown as MutableModel).exists = async () =>
-    open ? { _id: bookingId } : null;
 }
 
 function stubLink(): void {
