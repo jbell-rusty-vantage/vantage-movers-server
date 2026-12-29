@@ -80,7 +80,7 @@ const SEVERITY_RANK: Record<Severity, number> = { money: 3, check: 2, info: 1 };
 const text = (v: string | null | undefined) => (v ?? "").trim().toLowerCase().replace(/\s+/g, " ");
 const names = (v: string[] | undefined) => (v ?? []).map(text).sort();
 
-function sidesOf(r: CompareResult): ConflictSides {
+export function sidesOf(r: CompareResult): ConflictSides {
   const { owner: o, vantage: v, granot: g } = r;
   return {
     owner: o && { rows: o.rows, customer: o.customer, book_date: o.book_date, agents: o.agents, deposit: o.deposit, binder: o.binder, source: o.source, shape: o.shape },
@@ -119,7 +119,7 @@ function factsOf(kind: CompareKind, details: string[], s: ConflictSides, otherJo
 }
 
 /** The Owner types "P5550001 P5550001" or "p 5550001": one clean number for the form. */
-const cleanJob = (job: string | null) => job?.toUpperCase().match(/P?\s*\d{5,}/)?.[0].replace(/\s+/g, "") ?? job;
+export const cleanJob = (job: string | null) => job?.toUpperCase().match(/P?\s*\d{5,}/)?.[0].replace(/\s+/g, "") ?? job;
 
 /** Deposit = first payment (D1). A two-agent split is one payment on two rows; mixed rows need a person. */
 const firstPayment = (o: NonNullable<CompareResult["owner"]>) =>

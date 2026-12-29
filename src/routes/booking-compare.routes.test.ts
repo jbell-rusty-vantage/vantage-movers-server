@@ -73,6 +73,34 @@ test("Compare routes: Owner-only reads and Refresh, cron secret, and one status 
   }
   assert.deepEqual(decisions[0], ["booking:1:money", keep, { id: "o1", label: "Owner" }]);
 
+  // The MCP reads these two with the plain API key; anyone who comes through the dashboard must be the Owner.
+  const ranges: unknown[] = [];
+  let sales: unknown = { status: "ok", data: {} };
+  const salesDeps = { ...deps, salesToFinalize: (async (range: unknown) => { ranges.push(range); return sales; }) as never,
+    compareRecords: (async (scope: unknown) => { ranges.push(scope); return sales; }) as never };
+  const as = (kind: string) => serve(express.Router().use((req, _res, go) => { Object.assign(req, { vantageAuth: { kind } }); go(); })
+    .use(createBookingCompareAdminRouter(salesDeps)));
+  const [key, scoped] = [await as("secret"), await as("scoped_key")];
+  const day = (base: string, query = "from=2026-12-28&to=2026-12-28", headers = {}, path = "booking-sales-to-finalize") =>
+    fetch(`${base}/api/v1/admin/${path}?${query}`, { headers }).then((r) => r.status);
+  for (const path of ["booking-sales-to-finalize", "booking-record-comparison"]) {
+    assert.equal(await day(gated, undefined, {}, path), 403);
+    assert.equal(await day(scoped, undefined, {}, path), 403);
+    assert.equal(await day(key, undefined, { "x-vantage-admin-role": "admin" }, path), 403);
+  }
+  for (const bad of ["from=2026-12-28", "from=2026-12-29&to=2026-12-28", "from=2026-12-20&to=2026-12-27", "from=2026-01-01&to=2026-01-02"]) {
+    assert.equal(await day(key, bad), 400, bad);
+  }
+  assert.deepEqual(ranges, []);
+  assert.equal(await day(key, "from=2026-12-21&to=2026-12-27"), 200);
+  assert.deepEqual(ranges, [{ from: "2026-12-21", to: "2026-12-27" }]);
+  for (const [query, status] of [["job_no=P5550001", 200], ["job_no=", 400], ["job_no=P5550001&from=2026-12-28", 400], ["from=2026-12-28&to=2026-12-28", 200]] as const) {
+    assert.equal(await day(key, query, {}, "booking-record-comparison"), status, query);
+  }
+  assert.deepEqual(ranges.slice(1), [{ job_no: "P5550001" }, { from: "2026-12-28", to: "2026-12-28" }]);
+  sales = { status: "not_connected" };
+  assert.equal(await day(key), 409);
+
   const { crons } = JSON.parse(readFileSync("vercel.json", "utf8")) as { crons: Array<{ path: string; schedule: string }> };
   assert.equal(crons.find((c) => c.path === "/api/cron/booking-compare")?.schedule, "15 11 * * *");
 });
