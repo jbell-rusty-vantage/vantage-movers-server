@@ -102,4 +102,15 @@ test("out-of-scope without override is rejected; with reason it connects", () =>
     out_of_scope_override_reason: "Owner confirmed this is the same household.",
   });
   assert.deepEqual(withReason, { kind: "connect", in_scope: false });
+
+  // The Owner filed it himself: the difference is recorded, not questioned (2026-12-29).
+  const ownerForm = evaluateConnectPreconditions({
+    booking: { ...leadlessBooking, booking_origin: "owner_booking" },
+    expected_booking_revision: 2,
+    selected_lead: selected,
+    lead: eligibleLead,
+    lead_owned_by_other_booking: false,
+    source_assignment: assignment,
+  });
+  assert.deepEqual(ownerForm, { kind: "connect", in_scope: false });
 });

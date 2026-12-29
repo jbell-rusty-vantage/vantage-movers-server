@@ -1,3 +1,4 @@
+import { leadProblem } from "../bookings/bookingLeadLookup";
 import { statedBookingSource } from "../bookings/bookingSource";
 import type { LeadModel } from "./types";
 
@@ -70,13 +71,15 @@ export function isEligibleConnectLead(
   lead: ConnectLeadView | null | undefined,
   leadModel: LeadModel,
 ): boolean {
-  if (!lead) return false;
-  if (lead.duplicate === true) return false;
-  if (leadModel === "FormLead" && lead.bad_lead != null && lead.bad_lead !== "") return false;
-  if (lead.cancelled) return false;
-  if (lead.booked) return false;
-  if (leadModel === "CallLead" && lead.created_on_unmatched === true) return false;
-  return true;
+  return Boolean(lead) && leadProblem(lead!, leadModel) === null;
+}
+
+/**
+ * A booking filed in Vantage's own forms names its source by hand, or not at all. The Owner picks its lead without
+ * explaining a source difference; the difference is still recorded on the closed lead case.
+ */
+export function connectNeedsOverrideReason(booking: ConnectBookingView, inScope: boolean): boolean {
+  return !inScope && booking.booking_origin !== "owner_booking" && booking.booking_origin !== "employee_booking";
 }
 
 export function bookingSourceAssignment(
@@ -192,7 +195,7 @@ export function evaluateConnectPreconditions(input: {
   }
   const assignment = input.source_assignment ?? bookingSourceAssignment(booking);
   const inScope = leadMatchesBookingSource(input.lead!, assignment);
-  if (!inScope && !validConnectOverride(input.out_of_scope_override_reason)) {
+  if (connectNeedsOverrideReason(booking, inScope) && !validConnectOverride(input.out_of_scope_override_reason)) {
     return {
       kind: "reject",
       code: "VALIDATION_FAILED",
