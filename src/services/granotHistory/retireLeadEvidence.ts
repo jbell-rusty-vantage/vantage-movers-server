@@ -93,12 +93,22 @@ function eligible(c: ArchivedChain, cold: boolean) {
   );
 }
 
+/**
+ * A retired receipt as far as its locator knows it: every field the cold checks read except the
+ * completion time. The oldest possible time can only let too many proven winners through, never too few.
+ */
+const receiptFromLocator = (header: Document): Document => ({
+  ...header,
+  processing: { completed_at: new Date(0), ...header.processing },
+});
+
+/** `read: null` keeps retired receipts as their locators, so nothing is downloaded. */
 async function loadPage(
   db: Db,
   observations: Document[],
   previous?: Map<string, Work>,
   session?: ClientSession,
-  read: ArchiveRead = readArchiveObject,
+  read: ArchiveRead | null = readArchiveObject,
 ) {
   const opts = { session, maxTimeMS: 5000 };
   const ids = observations.map((o) => o.receipt_id);
@@ -140,7 +150,8 @@ async function loadPage(
       if (previous && (!old || !isDeepStrictEqual(old.header, header)))
         continue;
       const original =
-        old?.chain.receipt ?? (await readRetiredReceipt(db, o.receipt_id, { read }));
+        old?.chain.receipt ??
+        (read ? await readRetiredReceipt(db, o.receipt_id, { read }) : receiptFromLocator(header));
       if (!original) continue;
       receipt = original;
     }
@@ -176,8 +187,18 @@ async function releasable(db: Db, rows: Work[], session?: ClientSession, provenR
   );
 }
 
+/**
+ * What one page releases. Most retired receipts stay held lap after lap, so the page is first judged
+ * from MongoDB alone. Only a chain that could leave downloads its original, for the full checks.
+ */
 export async function selectLeadEvidence(db: Db, page: Document[], read: ArchiveRead = readArchiveObject) {
-  return releasable(db, await loadPage(db, page, undefined, undefined, read));
+  const possible = await releasable(db, await loadPage(db, page, undefined, undefined, null));
+  if (!possible.length) return [];
+  const ids = new Set(possible.map((r) => String(r.chain.observation._id)));
+  return releasable(
+    db,
+    await loadPage(db, page.filter((o) => ids.has(String(o._id))), undefined, undefined, read),
+  );
 }
 
 /** Read-only: the eligible chains of one page and what the pass releases with the proven-winner switch off and on. */
