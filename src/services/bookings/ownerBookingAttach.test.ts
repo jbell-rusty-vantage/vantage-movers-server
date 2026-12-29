@@ -7,6 +7,7 @@ import type {
   SourceAssignmentSnapshot,
 } from "../employeeBookings/types";
 import {
+  buildOwnerCallLeadSubmission,
   evaluateOwnerCallLeadMatch,
 } from "./ownerBookingAttach";
 
@@ -45,6 +46,13 @@ function candidate(
     ...overrides,
   };
 }
+
+test("a blank source stays not provided and is never resolved to Main Site", async () => {
+  for (const source_company of [undefined, " ", "not_provided", "Not Provided"]) {
+    const submission = await buildOwnerCallLeadSubmission({ ...callInput, source_company });
+    assert.deepEqual(submission.sourceAssignment, { source_company: "not_provided", channel: "call" });
+  }
+});
 
 const resolveSource = async () => sourceAssignment;
 

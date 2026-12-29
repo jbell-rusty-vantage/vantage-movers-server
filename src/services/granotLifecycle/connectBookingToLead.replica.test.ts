@@ -13,6 +13,7 @@ import { getEntityChangeModel } from "../../models/EntityChange";
 import { getFormLeadModel } from "../../models/FormLead";
 import { SheetSyncJob } from "../../models/SheetSyncJob";
 import { normalizeJobNo } from "../bookings/bookingIdentity";
+import { notProvidedSourceAssignment } from "../bookings/bookingSource";
 import { buildOwnerPendingCasePayload } from "../bookings/ownerBookingAttach";
 import { connectBookingToLead } from "./connectBookingToLead";
 import { GRANOT_LIFECYCLE_ERROR_CODES } from "./errors";
@@ -151,7 +152,7 @@ test("Connect links an Owner form Booking and closes its pending case; a refused
   if (!await replicaReady(t)) return;
   const flags = { ...GRANOT_LIFECYCLE_FLAG_DEFAULTS, booking_commands_enabled: true };
   const fixture = await seedLeadless("form");
-  await BookedLead.updateOne({ _id: fixture.bookingId }, { $set: { booking_origin: "owner_booking" } });
+  await BookedLead.updateOne({ _id: fixture.bookingId }, { $set: { booking_origin: "owner_booking", source: "not_provided" } });
   const pending = await BookingLeadReconciliationCase.create({
     ...buildOwnerPendingCasePayload({
       bookingId: toObjectId(fixture.bookingId),
@@ -163,17 +164,8 @@ test("Connect links an Owner form Booking and closes its pending case; a refused
       merchant: "Cash",
       agent: "Connect Agent",
       bookDate: new Date("2026-08-01T00:00:00.000Z"),
-      sourceAssignment: {
-        lead_source_company: id(),
-        source_granularity_id: id(),
-        source_granularity_key: "main_site",
-        source_company: "main_site",
-        source_company_label_snapshot: "Main Site",
-        source_granularity_label_snapshot: "Main Site",
-        crm_source_label_snapshot: "Main Site",
-        channel: "form",
-      },
-      reason: "source_conflict",
+      sourceAssignment: notProvidedSourceAssignment("form"),
+      reason: "multiple_matches",
     }),
     retry: { attempt_count: 1, next_attempt_at: new Date(), lease_owner: "cron", leased_until: new Date() },
   });
@@ -189,7 +181,9 @@ test("Connect links an Owner form Booking and closes its pending case; a refused
   assert.equal((await BookingLeadReconciliationCase.findById(pending._id).lean())?.status, "pending");
 
   assert.equal((await connect(0, "ok")).outcome, "connected");
-  assert.equal(String((await BookedLead.findById(fixture.bookingId).lean())?.lead_ref), fixture.leadId);
+  const linked = await BookedLead.findById(fixture.bookingId).lean();
+  assert.equal(String(linked?.lead_ref), fixture.leadId);
+  assert.equal(linked?.source, "best-relocation", "a booking filed without a source takes its lead's");
   const closed = await BookingLeadReconciliationCase.findById(pending._id).lean();
   assert.equal(closed?.status, "resolved");
   assert.equal(closed?.revision, 1);

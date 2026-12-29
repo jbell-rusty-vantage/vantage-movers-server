@@ -19,6 +19,7 @@ import type {
   SourceAssignmentSnapshot,
 } from "../employeeBookings/types";
 import { normalizeComparisonName, normalizeJobNo } from "./bookingIdentity";
+import { notProvidedSourceAssignment, statedBookingSource } from "./bookingSource";
 import type { FullSheetSyncJob } from "../sheetSync";
 
 const NOT_PROVIDED_PHONE = "not provided";
@@ -77,8 +78,10 @@ export async function resolveOwnerSourceAssignment(input: {
   sourceLabel?: string;
   channel: "call" | "form";
 }): Promise<OwnerSourceAssignment> {
+  const stated = statedBookingSource(input.sourceLabel ?? input.sourceCompany);
+  if (!stated) return notProvidedSourceAssignment(input.channel);
   const { assignment } = await resolveLeadSourceAssignment({
-    value: input.sourceLabel ?? input.sourceCompany,
+    value: stated,
     channel: input.channel,
   });
   return {

@@ -8,6 +8,8 @@ export type SourceCompatibility =
   | "exact_granularity"
   | "same_company"
   | "unassigned"
+  /** The booking named no source, so no lead source can disagree with it. */
+  | "not_stated"
   | "conflict";
 
 type SourceComparable = {
@@ -35,6 +37,10 @@ export function classifyLeadSourceCompatibility(
   const leadSourceCompany = normalizeObjectId(lead.lead_source_company);
   const leadCompany = normalizeString(lead.source_company);
   const leadGranularity = normalizeString(lead.source_granularity_key);
+
+  if (!expectedLeadSourceCompany && (!expectedSourceCompany || expectedSourceCompany === "not_provided")) {
+    return "not_stated";
+  }
 
   if (
     expectedLeadSourceCompany &&

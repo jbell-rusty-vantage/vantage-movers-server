@@ -133,7 +133,7 @@ function addCandidates(
 
     const sourceCompatibility = classifyLeadSourceCompatibility(doc, {
       source_company: submission.sourceAssignment.source_company,
-      lead_source_company: submission.sourceAssignment.lead_source_company.toString(),
+      lead_source_company: submission.sourceAssignment.lead_source_company?.toString(),
       source_granularity_key: submission.sourceAssignment.source_granularity_key,
     });
     const warnings = buildCandidateWarnings(

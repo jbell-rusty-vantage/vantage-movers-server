@@ -247,7 +247,7 @@ export async function updatePendingEmployeeBooking(
       submission_id: submission.submission_id,
       lead_source_company_id:
         patch.lead_source_company_id ??
-        submission.source_assignment.lead_source_company.toString(),
+        submission.source_assignment.lead_source_company?.toString(),
       source_granularity_key:
         patch.source_granularity_key ??
         submission.source_assignment.source_granularity_key,
@@ -760,7 +760,8 @@ function preparedFromCase(caseDoc: any): PreparedEmployeeBookingSubmission {
     sourceDisplayLabel:
       caseDoc.submission.source_assignment.crm_source_label_snapshot ||
       caseDoc.submission.source_assignment.source_granularity_label_snapshot ||
-      caseDoc.submission.source_assignment.source_company_label_snapshot,
+      caseDoc.submission.source_assignment.source_company_label_snapshot ||
+      caseDoc.submission.source_assignment.source_company,
     local: undefined,
     agentAllocations: [],
   };
@@ -911,7 +912,7 @@ function deriveLiveLeadWarnings(
   }
   const sourceCompatibility = classifyLeadSourceCompatibility(lead, {
     source_company: prepared.sourceAssignment.source_company,
-    lead_source_company: prepared.sourceAssignment.lead_source_company.toString(),
+    lead_source_company: prepared.sourceAssignment.lead_source_company?.toString(),
     source_granularity_key: prepared.sourceAssignment.source_granularity_key,
   });
   if (sourceCompatibility === "conflict") warnings.add("source_conflict");

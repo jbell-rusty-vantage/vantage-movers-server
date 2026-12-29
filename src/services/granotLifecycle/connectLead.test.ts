@@ -61,6 +61,7 @@ test("a form Booking's stored source label is in scope for a Lead of that source
   assert.equal(inScope("10best_leads"), true);
   assert.equal(inScope("10best Inbounds"), true);
   assert.equal(inScope("Main Site"), false);
+  assert.equal(inScope("not_provided"), true);
 });
 
 test("IDENTITY_CONFLICT when another Booking already owns the Lead", () => {

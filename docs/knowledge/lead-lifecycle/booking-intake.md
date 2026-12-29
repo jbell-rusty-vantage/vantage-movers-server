@@ -110,8 +110,11 @@ Master Booked's Source cell prints `source_granularity.label` first (`bookedLead
 | `referral` | Any Referral booking; the stamp |
 | `owner_sheet` | Owner backfill |
 | `owner_override` | The Owner's `source_granularity_label` on a booking update |
-| `booking_input`, `lead_origin` | The stamp only |
+| `booking_input` | A no-lead booking filed with `source_granularity_label`; the stamp |
+| `lead_origin` | The stamp only |
 | `granot_snapshot`, `company_channel` | Nothing yet |
+
+**A blank source is stored as `not_provided`, never as Main Site** (since December 29, 2026). Matching then ignores source, and connecting a lead later copies the lead's source label.
 
 Book lead and the employee form don't write `source_granularity`. The cell then falls back to the entered label or the company's label.
 
