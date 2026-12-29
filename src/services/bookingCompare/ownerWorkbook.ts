@@ -44,6 +44,8 @@ const TABS = {
     columns: { timestamp: "Timestamp", date: "Refund Request Date", status: "Status", job: "Job Number", customer: "Customer Name", amount: "Deposit Amount" },
   },
 } as const;
+/** Booked Deals columns only filing needs. Compare must keep running without them, so a missing one reads as blank. */
+const FILING_COLUMNS = { merchant: "Merchant", lid: "LID" } as const;
 type TabKey = keyof typeof TABS;
 const TAB_KEYS = Object.keys(TABS) as TabKey[];
 
@@ -114,9 +116,15 @@ export function parseOwnerWorkbook(tabs: Record<TabKey, unknown[][]>): OwnerWork
       }];
     });
   };
+  const bookedHead = (tabs.booked[0] ?? []).map(header);
+  const filing = (row: number, field: keyof typeof FILING_COLUMNS) => {
+    const index = bookedHead.indexOf(header(FILING_COLUMNS[field]));
+    return index < 0 ? "" : text(tabs.booked[row - 1]?.[index]);
+  };
   const booked = read("booked").map((r) => ({
     row: r.row, job: r.cell("job"), book_date: r.date(), agent: r.cell("agent"), customer: r.cell("customer"),
     deposit: r.amount("deposit"), binder: r.amount("binder"), source: r.cell("source"), refunded: r.cell("refunded"),
+    merchant: filing(r.row, "merchant"), lid: filing(r.row, "lid"),
   }));
   const qa = read("qa").map((r) => ({
     row: r.row, job: r.cell("job"), date: r.date(), agent: r.cell("agent"), customer: r.cell("customer"), amount: r.amount("amount"),
