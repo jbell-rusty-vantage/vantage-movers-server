@@ -1,4 +1,3 @@
-import { shouldPublishDailyOperationsRedis } from "../../config/domain/dailyOperations";
 import { SOURCE_COMPANIES } from "../../config/domain/sources";
 import { getDailyOperationsDayModel } from "../../models/DailyOperationsDay";
 import type {
@@ -54,6 +53,7 @@ export type DailyOperationsSnapshot = {
   yesterday: string;
   day_before: string;
   generated_at: string;
+  /** Redis is retired. Admin still reads this field. */
   redis: { configured: boolean; mode: "stream" };
   metrics: {
     leads: DailyOperationsHeadlinePace & {
@@ -107,7 +107,6 @@ export type DailyOperationsSnapshotDeps = {
   loadDays?: (days: string[]) => Promise<(DailyOperationsDayDocument | null)[]>;
   countOpenIntakes?: () => Promise<number>;
   countHeldMessages?: () => Promise<number>;
-  redisConfigured?: () => boolean;
 };
 
 export async function getDailyOperationsSnapshot(
@@ -123,8 +122,6 @@ export async function getDailyOperationsSnapshot(
     : defaultLoadDays);
   const countOpenIntakes = deps.countOpenIntakes ?? defaultCountOpenIntakes;
   const countHeldMessages = deps.countHeldMessages ?? defaultCountHeldMessages;
-  const redisConfigured =
-    deps.redisConfigured ?? shouldPublishDailyOperationsRedis;
 
   const [dayDocs, stillOpen, heldNow] = await Promise.all([
     loadDays([todayKey, yesterdayKey, dayBeforeKey]),
@@ -185,7 +182,7 @@ export async function getDailyOperationsSnapshot(
     yesterday: yesterdayKey,
     day_before: dayBeforeKey,
     generated_at: now.toISOString(),
-    redis: { configured: redisConfigured(), mode: "stream" },
+    redis: { configured: false, mode: "stream" },
     metrics: {
       leads: {
         ...pace(

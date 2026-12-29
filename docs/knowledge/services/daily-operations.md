@@ -94,9 +94,9 @@ A booking whose Daily Operations fact is missing (the known replay-skips-finaliz
 
 ## Redis is retired
 
-`getDailyOperationsRedis()` returns `null` and `shouldPublishDailyOperationsRedis()` returns `false` ([`config/domain/dailyOperations.ts`](../../../src/config/domain/dailyOperations.ts)). No Redis credentials are read. New events omit `redis_stream_id`; they no longer store `null`. Older events keep their real stream IDs.
+Nothing in the server connects to Redis or reads its credentials. The snapshot still answers `redis: { configured: false }` because Admin reads that field. New events omit `redis_stream_id`; older events keep their real stream IDs.
 
-[`liveStream.ts`](../../../src/services/dailyOperations/liveStream.ts) still holds the SSE replay code and its tests, including the skip past retired webhook cards (a12d7bda). No route calls it. `/live` answers 204 so an old `EventSource` stops reconnecting.
+The live stream code was deleted in December 2026. `/live` answers 204 so an old `EventSource` stops reconnecting.
 
 ## Writing facts
 

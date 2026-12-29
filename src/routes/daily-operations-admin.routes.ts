@@ -13,7 +13,6 @@ import {
   DailyOperationsEventsQueryError,
   listDailyOperationsEvents,
 } from "../services/dailyOperations/eventsPage";
-import type { DailyOperationsLiveSseDeps } from "../services/dailyOperations/liveStream";
 import { getDailyOperationsBoard } from "../services/dailyOperations/readView";
 import { DailyOperationsReadViewUnavailable } from "../services/dailyOperations/readViewCache";
 import { getDailyOperationsGoalSummary, getDailyOperationsLeadSpend } from "../services/dailyOperations/auxiliaryReadViews";
@@ -33,15 +32,6 @@ export type DailyOperationsAdminRouteDeps = {
   getTodaySummary?: () => ReturnType<typeof getTodaySummary>;
   listEvents?: typeof listDailyOperationsEvents;
   rebuild?: typeof rebuildOpenDailyOperationsDay;
-  findLiveEventById?: DailyOperationsLiveSseDeps["findEventById"];
-  listLiveAfter?: DailyOperationsLiveSseDeps["listAfter"];
-  listLiveNewest?: DailyOperationsLiveSseDeps["listNewest"];
-  getLiveRedis?: DailyOperationsLiveSseDeps["getRedis"];
-  liveStreamSleep?: (ms: number) => Promise<void>;
-  liveStreamNow?: () => number;
-  liveStreamPollMs?: number;
-  liveStreamHeartbeatMs?: number;
-  liveStreamMaxMs?: number;
 };
 
 export function createDailyOperationsAdminRouter(
@@ -107,7 +97,6 @@ export function createDailyOperationsAdminRouter(
   });
 
   // Retired endpoint: native EventSource stops reconnecting on HTTP 204.
-  // It never constructs Redis or enters a Mongo tail loop, even for old tabs.
   router.get("/api/v1/admin/daily-operations/live", (req, res) => {
     try {
       requireDailyOperationsReader(req);
