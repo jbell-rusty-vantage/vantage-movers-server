@@ -26,6 +26,9 @@ export type OwnerBookedRow = {
   binder: number;
   source: string;
   refunded?: string;
+  /** Compare ignores these two; `salesToFinalize.ts` files with them. */
+  merchant?: string;
+  lid?: string;
 };
 export type OwnerQaRow = { row: number; job: string; date: string; agent: string; customer: string; amount: number };
 export type OwnerAutoRow = { row: number; job: string; book_date: string; agent: string; customer: string; deposit: number };
@@ -238,13 +241,16 @@ function moneyFlag(o: OwnerSide, ownerRows: OwnerBookedRow[], v: VantageBooking)
  * A refund row on a job with QA Deals is a QA refund (not a booking refund) when it fits within the
  * QA charges and is not the deposit. "No refund" rows are neither.
  */
-function splitRefunds(refunds: OwnerRefundRow[], qa: OwnerQaRow[], deposit: number | undefined) {
+export function splitRefunds(refunds: OwnerRefundRow[], qa: OwnerQaRow[], deposit: number | undefined) {
   const qaTotal = qa.reduce((s, r) => s + r.amount, 0);
   const isQaRefund = (r: OwnerRefundRow) =>
     qaTotal > 0 && r.amount <= qaTotal + 0.009 && (deposit === undefined || !eq(r.amount, deposit));
   const live = refunds.filter((r) => !/no refund/i.test(r.status));
   return { qaRefunds: live.filter(isQaRefund), bookingRefunds: live.filter((r) => !isQaRefund(r)) };
 }
+
+/** The Refunded cell on Booked Deals says the sale was refunded, charged back or voided. */
+export const markedRefunded = (row: Pick<OwnerBookedRow, "refunded">) => /refund|charge ?back|void/i.test(row.refunded ?? "");
 
 /** Booking refunds compare against Vantage's cancellation. */
 function refundFlags(
@@ -255,7 +261,7 @@ function refundFlags(
   v: VantageBooking | null,
 ): CompareFlag[] {
   const { qaRefunds, bookingRefunds } = splitRefunds(refunds, qa, o?.deposit ?? v?.deposit);
-  const markedOnBooked = ownerRows.some((r) => /refund|charge ?back|void/i.test(r.refunded ?? ""));
+  const markedOnBooked = ownerRows.some(markedRefunded);
   const ownerRefund = bookingRefunds.length
     ? round(bookingRefunds.reduce((s, r) => s + r.amount, 0))
     : markedOnBooked && o && !qaRefunds.length ? o.deposit : null;

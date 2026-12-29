@@ -27,8 +27,8 @@ test("the Owner workbook parses by header name, reports unreadable cells and fai
     refunds: [heads.refunds, ["2026-12-02", "refunded", "", "", "", "5000002", "Sam Roe", "$10.00", "see note"]],
   }));
   assert.deepEqual(rows.booked, [
-    { row: 2, job: "P5000001", book_date: "2026-09-10", agent: "Rep One", customer: "Pat Doe", deposit: 534.06, binder: 1002, source: "10best Inbounds", refunded: "" },
-    { row: 4, job: "5000002", book_date: "2026-12-01", agent: "Rep Two", customer: "Sam Roe", deposit: 10, binder: 10, source: "Referral", refunded: "Refund" },
+    { row: 2, job: "P5000001", book_date: "2026-09-10", agent: "Rep One", customer: "Pat Doe", deposit: 534.06, binder: 1002, source: "10best Inbounds", refunded: "", merchant: "M1", lid: "" },
+    { row: 4, job: "5000002", book_date: "2026-12-01", agent: "Rep Two", customer: "Sam Roe", deposit: 10, binder: 10, source: "Referral", refunded: "Refund", merchant: "M1", lid: "" },
   ]);
   assert.deepEqual([rows.qa![0]!.date, rows.qa![0]!.amount, rows.refunds![0]!.date, rows.refunds![0]!.amount], ["", 250, "2026-12-02", 0]);
   assert.deepEqual(rows_per_tab, { booked: 2, qa: 1, auto: 0, refunds: 1 });
@@ -39,6 +39,9 @@ test("the Owner workbook parses by header name, reports unreadable cells and fai
 
   assert.throws(() => parseOwnerWorkbook(tabs({ booked: [heads.booked.map((h) => (h === "Deposit Amount" ? "Deposit" : h))] })),
     code("column_missing", /"Booked Deals": column "Deposit Amount" is missing/));
+  // Only filing needs Merchant and LID: losing one must not stop the daily Compare.
+  const slim = heads.booked.filter((h) => h !== "Merchant" && h !== "LID");
+  assert.deepEqual(parseOwnerWorkbook(tabs({ booked: [slim, slim.map(() => "x")] })).rows.booked.map((r) => [r.merchant, r.lid]), [["", ""]]);
   assert.throws(() => parseOwnerWorkbook(tabs({ auto: [] })), code("tab_empty", /Auto Deals/));
 
   const failing = (status: number, message: string) => ({
