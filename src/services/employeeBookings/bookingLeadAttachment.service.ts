@@ -18,6 +18,7 @@ import {
   clearBookingFromLead,
   mirrorBookingToLead,
 } from "../bookings";
+import { BOOKING_SOURCE_NOT_PROVIDED, leadSourceLabel, statedBookingSource } from "../bookings/bookingSource";
 import { type FullSheetSyncJob } from "../sheetSync";
 import type { LeadChangeRecorder } from "../domainCommands/leadChangeEmission";
 import { getLinkedLead } from "../leads";
@@ -51,7 +52,8 @@ export async function attachLeadToEmployeeBooking(args: {
 }): Promise<FullSheetSyncJob> {
   await args.leadChanges?.track(args.leadModel, args.leadId);
   const lead = await getLinkedLead(args.leadModel, args.leadId, args.session);
-  if (args.sourceResolution === "apply_submission_source") {
+  const sourceStated = Boolean(statedBookingSource(args.prepared.sourceAssignment.source_company));
+  if (args.sourceResolution === "apply_submission_source" && sourceStated) {
     const resolution = await resolveLeadSourceAssignment({
       value: args.prepared.sourceAssignment.source_company,
       company_slug: args.prepared.sourceAssignment.source_company,
@@ -92,8 +94,8 @@ export async function attachLeadToEmployeeBooking(args: {
   args.booking.lead_model = args.leadModel;
   args.booking.is_leadless_booking = false;
   args.booking.source =
-    args.sourceResolution === "preserve_lead_source"
-      ? sourceDisplayLabel(lead)
+    args.sourceResolution === "preserve_lead_source" || !sourceStated
+      ? leadSourceLabel(lead) ?? BOOKING_SOURCE_NOT_PROVIDED
       : args.prepared.sourceDisplayLabel;
   args.booking.local = (lead.local as any) ?? args.prepared.local ?? args.booking.local;
   await args.booking.save({ session: args.session });
@@ -255,27 +257,4 @@ export async function reassignEmployeeBookingLead(args: {
   }
   jobs.push(attachJob);
   return jobs;
-}
-
-function sourceDisplayLabel(lead: {
-  crm_source_label_snapshot?: unknown;
-  source_granularity_label_snapshot?: unknown;
-  source_company_label_snapshot?: unknown;
-  source_company?: unknown;
-}): string {
-  return [
-    lead.crm_source_label_snapshot,
-    lead.source_granularity_label_snapshot,
-    lead.source_company_label_snapshot,
-    lead.source_company,
-  ].find((value) => typeof value === "string" && value.trim())
-    ? String(
-        [
-          lead.crm_source_label_snapshot,
-          lead.source_granularity_label_snapshot,
-          lead.source_company_label_snapshot,
-          lead.source_company,
-        ].find((value) => typeof value === "string" && value.trim()),
-      )
-    : "unknown";
 }

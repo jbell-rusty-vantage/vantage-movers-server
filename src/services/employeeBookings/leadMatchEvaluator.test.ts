@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { notProvidedSourceAssignment } from "../bookings/bookingSource";
+import { classifyLeadSourceCompatibility } from "../leads/leadSourceCompatibility";
 import { evaluateEmployeeBookingMatch } from "./leadMatchEvaluator";
 import type { EvaluatedLeadCandidate, PreparedEmployeeBookingSubmission } from "./types";
 
@@ -192,4 +194,18 @@ test("evaluateEmployeeBookingMatch rematch attaches only after a unique job appe
     assert.equal(after.rule, "call_job_no_exact");
     assert.equal(after.leadId, "64c0f47e4d8b0e8888888888");
   }
+});
+
+test("a booking with no stated source links the one lead holding its Job Number, whatever that lead's source or channel", async () => {
+  const lead = { source_company: "tbm_leads", source_granularity_key: "10best_inbounds" };
+  const sourceAssignment = notProvidedSourceAssignment("form");
+  const call = candidate({
+    leadId: "64c0f47e4d8b0e7777777777",
+    leadModel: "CallLead",
+    matchMethods: ["job_no"],
+    sourceCompatibility: classifyLeadSourceCompatibility(lead, { source_company: sourceAssignment.source_company }),
+  });
+  const result = await evaluateEmployeeBookingMatch({ ...formSubmission, sourceAssignment }, [call]);
+  assert.equal(result.kind, "linked");
+  if (result.kind === "linked") assert.equal(result.leadId, call.leadId);
 });

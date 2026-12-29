@@ -424,7 +424,7 @@ function leadlessInputFromOwnerCallLead(
   return {
     book_date: input.book_date,
     job_no: jobNo,
-    source_company: input.source_company?.trim() || "not_provided",
+    source_company: input.source_company,
     source: input.source_company,
     customer_name: input.customer_name,
     customer_phone: input.customer_phone || callPhone,
