@@ -3,6 +3,7 @@ import { retireCompletedWebhooks } from "../services/granotHistory/completedWebh
 import mongoose from "mongoose";
 import { Router } from "express";
 import { connectMongo } from "../db";
+import { logger } from "../logger";
 import { retireUsedReceipts } from "../services/granotHistory/retireOnUse";
 import { endOfLifePass } from "../services/granotHistory/endOfLife";
 import { archiveDueScheduledRuns } from "../services/granotHistory/scheduledRunArchive";
@@ -16,7 +17,19 @@ router.all(
       await connectMongo();
       const db = mongoose.connection.db;
       if (!db) throw new Error("Granot retention database unavailable");
-      const [receipts, runs, webhooks, evidence, endOfLife] = await Promise.allSettled([retireUsedReceipts(db), archiveDueScheduledRuns(db), retireCompletedWebhooks(db), retireLeadEvidence(db), endOfLifePass(db)]);
+      const passMs: Record<string, number> = {};
+      const timed = <T>(name: string, pass: Promise<T>) => {
+        const started = Date.now();
+        return pass.finally(() => { passMs[name] = Date.now() - started; });
+      };
+      const [receipts, runs, webhooks, evidence, endOfLife] = await Promise.allSettled([
+        timed("receipts", retireUsedReceipts(db)),
+        timed("runs", archiveDueScheduledRuns(db)),
+        timed("webhooks", retireCompletedWebhooks(db)),
+        timed("evidence", retireLeadEvidence(db)),
+        timed("end_of_life", endOfLifePass(db)),
+      ]);
+      logger.info({ msg: "granot_retention.passes_timed", pass_ms: passMs });
       if (receipts.status === "rejected") throw receipts.reason;
       if (runs.status === "rejected") throw runs.reason;
       if (webhooks.status === "rejected") throw webhooks.reason;
