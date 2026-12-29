@@ -20,14 +20,14 @@ The main server owns retention. A completed scheduled Estimates run is due for a
 
 ## Online processing
 
-The authenticated `/api/cron/granot-storage-retention` job runs every two minutes ([`vercel.json`](../../../vercel.json), [route](../../../src/routes/granot-retention-cron.routes.ts)). Four passes run together in one invocation:
+The authenticated `/api/cron/granot-storage-retention` job runs every two minutes ([`vercel.json`](../../../vercel.json), [route](../../../src/routes/granot-retention-cron.routes.ts)). Five passes run together in one invocation: the four below and [end of life](#end-of-life). Each run logs `granot_retention.passes_timed` with the milliseconds each pass took.
 
 | Pass | Code | Budget per invocation |
 | --- | --- | --- |
 | Retire on use (all channels) | [`retireOnUse.ts`](../../../src/services/granotHistory/retireOnUse.ts) | 32 due receipts, only once enabled |
 | Fulfilled scheduled runs | [`scheduledRunArchive.ts`](../../../src/services/granotHistory/scheduledRunArchive.ts) | 16 runs, four at a time |
 | Fulfilled inbound Lead webhooks | [`completedWebhooks.ts`](../../../src/services/granotHistory/completedWebhooks.ts) | 8 receipts per route (`lead_created`, `priority_updated`) |
-| Fulfilled Lead Observations and Decisions | [`retireLeadEvidence.ts`](../../../src/services/granotHistory/retireLeadEvidence.ts) | one page of 192 Observations, GCS object at most 7 MiB |
+| Fulfilled Lead Observations and Decisions | [`retireLeadEvidence.ts`](../../../src/services/granotHistory/retireLeadEvidence.ts) | one page of 192 Observations, GCS object at most 7 MiB. A retired receipt is judged from its locator first; its original is downloaded only when the chain could leave |
 
 The route returns HTTP 503 when the run, webhook or retire-on-use pass records a failure.
 
