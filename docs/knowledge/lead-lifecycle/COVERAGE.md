@@ -520,7 +520,6 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | bad_lead | ops/lib/numbers-mint-lead-numbers.ts | 60,97 | reader-only | projection and skip counter for Contact Number minting | R1 Form |
 | bad_lead | ops/lib/sales-outreach-desk-state.ts | 80,589 | reader-only | read-only Desk state snapshot (DeskStateReader); projection and number-decision input | R4 Routing/Downstream |
 | bad_lead | ops/lib/sales-outreach-subjects-without-numbers.ts | 78 | reader-only | diagnostic projection only | R4 Routing/Downstream |
-| bad_lead | ops/pool-prototype/inspect-anchors.ts | 15 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
 | bad_lead | ops/sales-outreach/call-lead-form-siblings.ts | 66 | historical-script | Owner 2026-10-28 one-time Form/Call sibling backfill (39 pairs, run 2026-10-29); these lines are its read filters; its writes go through mirrorFormLeadToCallSibling, see granot-effects.md#5-the-formcall-sibling-mirror-mirrorformleadtocallsibling (owned by R3) | R4 Routing/Downstream |
 | bad_lead | ops/sheet-sync-recovery/replica.ts | 100, 357, 362 | test-harness | replica Sheet Sync recovery proof | R1 Form |
 | bad_lead | ops/sheet-sync-recovery/replica.ts | 100,357,362 | test-harness | Sheet Sync recovery replica proof (synthetic Leads, fixture workbook) | R4 Routing/Downstream |
@@ -543,11 +542,6 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | bad_lead | src/validation/v1/leads.validation.ts | 159 | schema-or-validation | updateFormLeadSchema L159 lets PATCH /api/v1/form-leads/:id set or clear it: bad-leads.md#paths-that-make-a-form-bad | R1 Form |
 | booked | ops/call-billing-review/replica.ts | 192 | test-harness | replica proof harness (synthetic rows on loopback replica) | R2 Call |
 | booked | ops/insights/seed-synthetic.ts | 174 | test-harness | seeds csi01 loopback test DB only (--database=test...); synthetic Insights data | R4 Routing/Downstream |
-| booked | ops/local-integration/phase1-metrics-proof.ts | 45,52,53 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
-| booked | ops/pool-prototype/desk.html | 35 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| booked | ops/pool-prototype/inspect-anchors.ts | 15 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| booked | ops/pool-read-evidence/canonical_inventory.py | 83 | reader-only | Owner-signed GET-only Pool evidence collector; no Mongo write | R4 Routing/Downstream |
-| booked | ops/pool-read-evidence/test_read_evidence.py | 85 | test-harness | Python unit test fixture for the Pool read-evidence collector | R4 Routing/Downstream |
 | booked | ops/sales-outreach/write-dto-examples.ts | 277 | test-harness | regenerates Desk DTO example JSON from in-memory fixtures; no DB | R4 Routing/Downstream |
 | booked | src/models/BookingLeadReconciliationCase.ts | 32 | not-lifecycle | BookingLeadReconciliationCase candidate snapshot string (case evidence, not a Lead field) | R3 Granot/Bookings |
 | booked | src/models/CallLead.ts | 107 | schema-or-validation | schema; not in updateCallLeadSchema (PATCH cannot set); writers are Booking commands (R3) | R2 Call |
@@ -601,14 +595,7 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | booked | src/validation/v1/leads.validation.ts | 339,356 | schema-or-validation | Zod browse query filters (browseFormLeadsQuerySchema, browseCallLeadsQuerySchema); not client-settable on the Lead | R3 Granot/Bookings |
 | cancelled | ops/call-billing-review/replica.ts | 192,195 | test-harness | replica proof harness (synthetic rows on loopback replica) | R2 Call |
 | cancelled | ops/insights/seed-synthetic.ts | 151,172,189 | test-harness | seeds csi01 loopback test DB only (--database=test...); synthetic Insights data | R4 Routing/Downstream |
-| cancelled | ops/local-integration/phase1-metrics-proof.ts | 36,46 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
 | cancelled | ops/pool-production/shared-duty.replica.ts | 224,324 | test-harness | Pool shared-duty replica proof; synthetic Leads on the loopback replica | R4 Routing/Downstream |
-| cancelled | ops/pool-prototype/contracts.ts | 7,11 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| cancelled | ops/pool-prototype/desk.html | 35 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| cancelled | ops/pool-prototype/inspect-anchors.ts | 15 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| cancelled | ops/pool-prototype/inspect-live.ts | 59,61,62 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| cancelled | ops/pool-prototype/matching.ts | 72 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| cancelled | ops/pool-read-evidence/canonical_inventory.py | 68,80,234 | reader-only | Owner-signed GET-only Pool evidence collector; no Mongo write | R4 Routing/Downstream |
 | cancelled | src/models/BookedLead.ts | 92 | schema-or-validation | BookedLead.cancelled schema ref; server-only (cancellations.validation exposes no cancelled field) | R3 Granot/Bookings |
 | cancelled | src/models/BookingLeadReconciliationCase.ts | 33 | not-lifecycle | BookingLeadReconciliationCase candidate snapshot string | R3 Granot/Bookings |
 | cancelled | src/models/CallLead.ts | 108 | schema-or-validation | schema; not client-settable; writers are Cancellation commands (R3) | R2 Call |
@@ -698,11 +685,7 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | created_on_unmatched | (no writer) | - | schema-or-validation | searched src/api/ops for created_on_unmatched: true and $set writers: none (call-leads.md#closed-creation-paths-cite-the-guard) | R2 Call |
 | created_on_unmatched | ops/best-relocation-retirement/callBackfill.ts | 73 | historical-script | Nov 1 general Call backfill library; projection/plan only, writes go through persistRingCentralFinalCallLogResult and repairCallFormFillForReporting; runner removed in 226dba24 | R2 Call |
 | created_on_unmatched | ops/call-billing-review/audit.ts | 30 | reader-only | read-only production inventory (--production-read-only); projection and what-if decision only | R2 Call |
-| created_on_unmatched | ops/local-integration/phase1-metrics-proof.ts | 53 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
 | created_on_unmatched | ops/pool-production/report.ts | 33 | reader-only | read-only Pool production evidence (GET/find/count, no writes); projection or filter | R4 Routing/Downstream |
-| created_on_unmatched | ops/pool-prototype/contracts.ts | 7 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| created_on_unmatched | ops/pool-prototype/inspect-anchors.ts | 15 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| created_on_unmatched | ops/pool-prototype/inspect-live.ts | 61 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
 | created_on_unmatched | ops/sales-outreach/call-lead-form-siblings.ts | 56 | historical-script | Owner 2026-10-28 one-time Form/Call sibling backfill (39 pairs, run 2026-10-29); these lines are its read filters; its writes go through mirrorFormLeadToCallSibling, see granot-effects.md#5-the-formcall-sibling-mirror-mirrorformleadtocallsibling (owned by R3) | R4 Routing/Downstream |
 | created_on_unmatched | src/models/CallLead.ts | 133 | schema-or-validation | schema default false; no runtime writer sets true at 9955430d; not client-settable | R2 Call |
 | created_on_unmatched | src/services/analytics/leadCost.service.ts | 36 | reader-only | legacy Analytics lead-cost filter (billableCallLeadFilter + duplicate/unmatched); see downstream-consumers.md#insights-and-analytics-lead-spend | R4 Routing/Downstream |
@@ -727,8 +710,6 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | domain_revision | ops/call-billing-review/replica.ts | 61,174 | test-harness | replica proof harness (synthetic rows on loopback replica) | R2 Call |
 | domain_revision | ops/capacity/granot-measurement-fixture.ts | 41,46 | test-harness | synthetic Granot measurement fixture; inserts into a disposable measurement DB, opens no provider socket | R4 Routing/Downstream |
 | domain_revision | ops/granot-frequency/replica.ts | 44,50,104 | test-harness | ops/granot-frequency/replica.ts synthetic replica fixture insert | R3 Granot/Bookings |
-| domain_revision | ops/local-integration/phase1-entity-changes.ts | 46,47 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
-| domain_revision | ops/local-integration/phase1-metrics-proof.ts | 45 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
 | domain_revision | ops/pool-production/deployed-reads.ts | 171 | reader-only | read-only Pool production evidence (GET/find/count, no writes); projection or filter | R4 Routing/Downstream |
 | domain_revision | ops/pool-production/shared-duty.replica.ts | 69,206,309,319 | test-harness | Pool shared-duty replica proof; synthetic Leads on the loopback replica | R4 Routing/Downstream |
 | domain_revision | ops/sales-outreach/call-lead-move-dates.replica.ts | 43 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
@@ -775,23 +756,13 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | duplicate | ops/call-billing-review/audit.ts | 30 | reader-only | read-only production inventory (--production-read-only); projection and what-if decision only | R2 Call |
 | duplicate | ops/call-billing-review/replica.ts | 62,96,97,106,172 | test-harness | replica proof harness (synthetic rows on loopback replica) | R2 Call |
 | duplicate | ops/capacity/lead-intake-replica.cjs | 219 | test-harness | disposable rs0 127.0.0.1:27983 capacity proof; count only | R4 Routing/Downstream |
-| duplicate | ops/capacity/retire-redundant-indexes-2026-11-20.cjs | 28 | not-lifecycle | index key spec for the Nov 20 hidden-index drop; reads/writes no Lead field | R4 Routing/Downstream |
 | duplicate | ops/granot-frequency/replica.ts | 46 | test-harness | ops/granot-frequency/replica.ts synthetic replica fixture insert | R3 Granot/Bookings |
 | duplicate | ops/insights/seed-synthetic.ts | 114 | test-harness | seeds csi01 loopback test DB only (--database=test...); synthetic Insights data | R4 Routing/Downstream |
 | duplicate | ops/lib/numbers-mint-lead-numbers.ts | 59,97 | reader-only | Contact Number mint skip filter | R1 Form |
 | duplicate | ops/lib/sales-outreach-desk-state.ts | 79,589 | reader-only | read-only Desk state snapshot (DeskStateReader); projection and number-decision input | R4 Routing/Downstream |
 | duplicate | ops/lib/sales-outreach-subjects-without-numbers.ts | 78 | reader-only | diagnostic projection only | R4 Routing/Downstream |
-| duplicate | ops/local-integration/phase1-metrics-proof.ts | 45,52,53 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
 | duplicate | ops/numbers-v2/mint-lead-numbers.ts | 86 | reader-only | Contact Number mint query filter | R1 Form |
 | duplicate | ops/pool-production/report.ts | 33 | reader-only | read-only Pool production evidence (GET/find/count, no writes); projection or filter | R4 Routing/Downstream |
-| duplicate | ops/pool-prototype/contracts.ts | 7 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| duplicate | ops/pool-prototype/fixtures.ts | 22 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| duplicate | ops/pool-prototype/inspect-anchors.ts | 15,32 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| duplicate | ops/pool-prototype/inspect-live.ts | 61 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| duplicate | ops/pool-prototype/matching.ts | 72 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| duplicate | ops/pool-read-evidence/api_read.py | 145,147 | reader-only | Owner-signed GET-only Pool evidence collector; no Mongo write | R4 Routing/Downstream |
-| duplicate | ops/pool-read-evidence/canonical_inventory.py | 82,106,155,216 | reader-only | Owner-signed GET-only Pool evidence collector; no Mongo write | R4 Routing/Downstream |
-| duplicate | ops/pool-read-evidence/test_read_evidence.py | 116 | test-harness | Python unit test fixture for the Pool read-evidence collector | R4 Routing/Downstream |
 | duplicate | ops/sales-outreach/call-lead-form-siblings.ts | 56,66 | historical-script | Owner 2026-10-28 one-time Form/Call sibling backfill (39 pairs, run 2026-10-29); these lines are its read filters; its writes go through mirrorFormLeadToCallSibling, see granot-effects.md#5-the-formcall-sibling-mirror-mirrorformleadtocallsibling (owned by R3) | R4 Routing/Downstream |
 | duplicate | ops/sales-outreach/capacity-refresh.replica.ts | 58 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
 | duplicate | ops/sales-outreach/commands.replica.ts | 133 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
@@ -938,13 +909,10 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | granot_priority | ops/capacity/granot-measurement-fixture.ts | 42 | test-harness | synthetic Granot measurement fixture; inserts into a disposable measurement DB, opens no provider socket | R4 Routing/Downstream |
 | granot_priority | ops/granot-estimates/verify-state.ts | 22 | reader-only | read-only signed inventory script reading Owner API browse rows | R3 Granot/Bookings |
 | granot_priority | ops/granot-frequency/replica.ts | 46,51,105 | test-harness | ops/granot-frequency/replica.ts synthetic replica fixture insert | R3 Granot/Bookings |
-| granot_priority | ops/local-integration/phase1-metrics-proof.ts | 45,52,53 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
 | granot_priority | ops/pool-production/deployed-reads.ts | 171 | reader-only | read-only Pool production evidence (GET/find/count, no writes); projection or filter | R4 Routing/Downstream |
 | granot_priority | ops/pool-production/inventory.ts | 24,26 | reader-only | read-only Pool production evidence (GET/find/count, no writes); projection or filter | R4 Routing/Downstream |
 | granot_priority | ops/pool-production/report.ts | 33 | reader-only | read-only Pool production evidence (GET/find/count, no writes); projection or filter | R4 Routing/Downstream |
 | granot_priority | ops/pool-production/shared-duty.replica.ts | 69,298,302,309 | test-harness | Pool shared-duty replica proof; synthetic Leads on the loopback replica | R4 Routing/Downstream |
-| granot_priority | ops/pool-prototype/inspect-anchors.ts | 15 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| granot_priority | ops/pool-read-evidence/test_read_evidence.py | 83 | test-harness | Python unit test fixture for the Pool read-evidence collector | R4 Routing/Downstream |
 | granot_priority | ops/sales-outreach/call-lead-move-dates.replica.ts | 43 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
 | granot_priority | ops/sales-outreach/capacity-refresh-generations.replica.ts | 63,155 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
 | granot_priority | ops/sales-outreach/capacity-refresh.replica.ts | 42 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
@@ -971,18 +939,8 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | job_no | ops/capacity/granot-measurement-fixture.ts | 14,42 | test-harness | synthetic Granot measurement fixture; inserts into a disposable measurement DB, opens no provider socket | R4 Routing/Downstream |
 | job_no | ops/granot-estimates/verify-state.ts | 8 | reader-only | type in the read-only inventory script | R3 Granot/Bookings |
 | job_no | ops/granot-frequency/replica.ts | 46,103,104 | test-harness | ops/granot-frequency/replica.ts synthetic replica fixture insert | R3 Granot/Bookings |
-| job_no | ops/local-integration/phase1-browser-mutation.ts | 9 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
-| job_no | ops/local-integration/phase1-live-proof.ts | 14,16,17,19 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
-| job_no | ops/local-integration/phase1-metrics-proof.ts | 45,46,53 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
-| job_no | ops/local-integration/phase1-queue-fixtures.ts | 11 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
 | job_no | ops/pool-production/inspect.ts | 46,50 | reader-only | read-only Pool production evidence (GET/find/count, no writes); projection or filter | R4 Routing/Downstream |
 | job_no | ops/pool-production/shared-duty.replica.ts | 70,211,212,213,215,216,217,218,309,311,314,323 | test-harness | Pool shared-duty replica proof; synthetic Leads on the loopback replica | R4 Routing/Downstream |
-| job_no | ops/pool-prototype/contracts.ts | 7,11,26 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| job_no | ops/pool-prototype/fixtures.ts | 22,23 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| job_no | ops/pool-prototype/inspect-anchors.ts | 15 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| job_no | ops/pool-prototype/inspect-live.ts | 59,61,62,63 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| job_no | ops/pool-prototype/parser.ts | 86,91 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| job_no | ops/pool-read-evidence/test_read_evidence.py | 83,85,95,152 | test-harness | Python unit test fixture for the Pool read-evidence collector | R4 Routing/Downstream |
 | job_no | ops/sales-outreach/call-lead-move-dates.replica.ts | 42 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
 | job_no | ops/sales-outreach/call-leads-without-job.ts | 48 | historical-script | Owner 2026-10-28 one-time backfill nominating outreach_lead_change jobs for jobless Call subjects; line is a read filter; writes no Lead field | R4 Routing/Downstream |
 | job_no | ops/sales-outreach/commands.replica.ts | 153 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
@@ -1137,7 +1095,6 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | local | src/validation/v1/bookings.validation.ts | 55,124,141,155 | schema-or-validation | Zod body local on booked-leads, referral, leadless and PATCH booked-leads — client-settable BookedLead local | R3 Granot/Bookings |
 | local | src/validation/v1/leads.validation.ts | 136,272 | schema-or-validation | createFormLeadSchema L136 (refused unless best_relocation_sheet) and Call schema L272 | R1 Form |
 | move_date | ops/capacity/granot-measurement-fixture.ts | 16 | test-harness | synthetic Granot measurement fixture; inserts into a disposable measurement DB, opens no provider socket | R4 Routing/Downstream |
-| move_date | ops/local-integration/phase1-queue-fixtures.ts | 12,14,15 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
 | move_date | ops/sales-outreach/call-lead-move-dates.replica.ts | 41,61 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
 | move_date | ops/sales-outreach/commands.replica.ts | 153 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
 | move_date | ops/sales-outreach/queue-performance.replica.ts | 34 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
@@ -1199,14 +1156,7 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | no_sync | ops/best-relocation-retirement/callBackfill.ts | 73 | historical-script | Nov 1 general Call backfill library; projection/plan only, writes go through persistRingCentralFinalCallLogResult and repairCallFormFillForReporting; runner removed in 226dba24 | R2 Call |
 | no_sync | ops/call-billing-review/audit.ts | 30 | reader-only | read-only production inventory (--production-read-only); projection and what-if decision only | R2 Call |
 | no_sync | ops/granot-frequency/replica.ts | 51,105 | test-harness | ops/granot-frequency/replica.ts synthetic replica fixture insert | R3 Granot/Bookings |
-| no_sync | ops/local-integration/phase1-metrics-proof.ts | 45,52,53 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
 | no_sync | ops/pool-production/deployed-reads.ts | 171,173 | reader-only | read-only Pool production evidence (GET/find/count, no writes); projection or filter | R4 Routing/Downstream |
-| no_sync | ops/pool-prototype/contracts.ts | 7 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| no_sync | ops/pool-prototype/fixtures.ts | 22 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| no_sync | ops/pool-prototype/inspect-anchors.ts | 15,32 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| no_sync | ops/pool-prototype/inspect-live.ts | 61 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| no_sync | ops/pool-read-evidence/canonical_inventory.py | 85 | reader-only | Owner-signed GET-only Pool evidence collector; no Mongo write | R4 Routing/Downstream |
-| no_sync | ops/pool-read-evidence/test_read_evidence.py | 84 | test-harness | Python unit test fixture for the Pool read-evidence collector | R4 Routing/Downstream |
 | no_sync | ops/sales-outreach/call-lead-move-dates.replica.ts | 43 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
 | no_sync | ops/sales-outreach/commands.replica.ts | 134 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
 | no_sync | ops/sales-outreach/seed-synthetic-pilot.ts | 266 | test-harness | seeds a synthetic Desk pilot on the loopback test DB only; never production | R4 Routing/Downstream |
@@ -1233,14 +1183,8 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | normalized_job_no | ops/granot-frequency/replica.ts | 46,103,104 | test-harness | ops/granot-frequency/replica.ts synthetic replica fixture insert | R3 Granot/Bookings |
 | normalized_job_no | ops/granot-history-archive.ts | 10,47 | not-lifecycle | Observation identity.normalized_job_no query in the Granot history archive script | R3 Granot/Bookings |
 | normalized_job_no | ops/granot-read-facts-backfill.ts | 45 | not-lifecycle | Observation read-facts index key in a backfill script | R3 Granot/Bookings |
-| normalized_job_no | ops/local-integration/phase1-metrics-proof.ts | 45,53 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
 | normalized_job_no | ops/pool-production/inspect.ts | 41,46,50,55 | reader-only | read-only Pool production evidence (GET/find/count, no writes); projection or filter | R4 Routing/Downstream |
 | normalized_job_no | ops/pool-production/shared-duty.replica.ts | 70,201,205,217,218,309,311,314,315,319,324 | test-harness | Pool shared-duty replica proof; synthetic Leads on the loopback replica | R4 Routing/Downstream |
-| normalized_job_no | ops/pool-prototype/contracts.ts | 7,11,12 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| normalized_job_no | ops/pool-prototype/fixtures.ts | 22,23 | test-harness | Pool prototype synthetic contract/fixture/parser; no Lead DB write; not a supported runtime path | R4 Routing/Downstream |
-| normalized_job_no | ops/pool-prototype/inspect-anchors.ts | 15 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| normalized_job_no | ops/pool-prototype/inspect-live.ts | 59,60,61,62,72 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| normalized_job_no | ops/pool-read-evidence/test_read_evidence.py | 83 | test-harness | Python unit test fixture for the Pool read-evidence collector | R4 Routing/Downstream |
 | normalized_job_no | ops/sales-outreach/call-lead-form-siblings.ts | 57,66 | historical-script | Owner 2026-10-28 one-time Form/Call sibling backfill (39 pairs, run 2026-10-29); these lines are its read filters; its writes go through mirrorFormLeadToCallSibling, see granot-effects.md#5-the-formcall-sibling-mirror-mirrorformleadtocallsibling (owned by R3) | R4 Routing/Downstream |
 | normalized_job_no | ops/sales-outreach/call-lead-move-dates.replica.ts | 41,42 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
 | normalized_job_no | ops/sales-outreach/call-leads-without-job.ts | 48 | historical-script | Owner 2026-10-28 one-time backfill nominating outreach_lead_change jobs for jobless Call subjects; line is a read filter; writes no Lead field | R4 Routing/Downstream |
@@ -1343,13 +1287,9 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | receiver_agent | ops/call-billing-review/replica.ts | 173 | test-harness | replica proof harness (synthetic rows on loopback replica) | R2 Call |
 | receiver_agent | ops/granot-frequency/replica.ts | 63,102 | test-harness | ops/granot-frequency/replica.ts synthetic replica fixture insert | R3 Granot/Bookings |
 | receiver_agent | ops/insights/seed-synthetic.ts | 132 | test-harness | seeds csi01 loopback test DB only (--database=test...); synthetic Insights data | R4 Routing/Downstream |
-| receiver_agent | ops/local-integration/phase1-live-proof.ts | 33,52 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
-| receiver_agent | ops/local-integration/phase1-metrics-proof.ts | 45,52,53 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
 | receiver_agent | ops/pool-production/deployed-reads.ts | 171 | reader-only | read-only Pool production evidence (GET/find/count, no writes); projection or filter | R4 Routing/Downstream |
 | receiver_agent | ops/pool-production/report.ts | 33 | reader-only | read-only Pool production evidence (GET/find/count, no writes); projection or filter | R4 Routing/Downstream |
 | receiver_agent | ops/pool-production/shared-duty.replica.ts | 69,140,145,309 | test-harness | Pool shared-duty replica proof; synthetic Leads on the loopback replica | R4 Routing/Downstream |
-| receiver_agent | ops/pool-prototype/inspect-anchors.ts | 15 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
-| receiver_agent | ops/pool-read-evidence/test_read_evidence.py | 84 | test-harness | Python unit test fixture for the Pool read-evidence collector | R4 Routing/Downstream |
 | receiver_agent | ops/sales-outreach/commands.replica.ts | 128,195,256 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
 | receiver_agent | ops/sales-outreach/roster.replica.ts | 137 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
 | receiver_agent | ops/sales-outreach/seed-synthetic-pilot.ts | 272,329 | test-harness | seeds a synthetic Desk pilot on the loopback test DB only; never production | R4 Routing/Downstream |
@@ -1391,8 +1331,6 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | receiver_agent_source | ops/call-billing-review/replica.ts | 174 | test-harness | replica proof harness (synthetic rows on loopback replica) | R2 Call |
 | receiver_agent_source | ops/granot-estimates/verify-state.ts | 23 | reader-only | read-only signed inventory script reading Owner API browse rows | R3 Granot/Bookings |
 | receiver_agent_source | ops/granot-frequency/replica.ts | 63,102 | test-harness | ops/granot-frequency/replica.ts synthetic replica fixture insert | R3 Granot/Bookings |
-| receiver_agent_source | ops/local-integration/phase1-metrics-proof.ts | 45,52 | test-harness | loopback test DB proof script (asserts host 127.0.0.1 and test database); never production | R4 Routing/Downstream |
-| receiver_agent_source | ops/pool-prototype/inspect-anchors.ts | 15 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
 | receiver_agent_source | ops/sales-outreach/commands.replica.ts | 129,195,256 | test-harness | replica proof script (loopback csi01/rs0, synthetic Leads) | R4 Routing/Downstream |
 | receiver_agent_source | ops/sales-outreach/seed-synthetic-pilot.ts | 272 | test-harness | seeds a synthetic Desk pilot on the loopback test DB only; never production | R4 Routing/Downstream |
 | receiver_agent_source | ops/sales-outreach/write-command-dto-examples.ts | 67 | test-harness | regenerates Desk DTO example JSON from in-memory fixtures; no DB | R4 Routing/Downstream |
@@ -1422,7 +1360,6 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | sheet_sync | ops/capacity/repair-formula-phone-cells-2026-11-20.ts | 73-74 | writer-documented | added: indirect; enqueues source_lead sheet_phone_text_repair jobs (created_by script); the drainer then rewrites rows and $sets sheet_sync; Nov 20 formula-phone repair; see reporting-and-sheets.md#sheet-sync-metadata-sheet_sync | R4 Routing/Downstream |
 | sheet_sync | ops/granot-frequency/replica.ts | 53,111 | test-harness | ops/granot-frequency/replica.ts synthetic replica fixture insert | R3 Granot/Bookings |
 | sheet_sync | ops/pool-production/deployed-reads.ts | 171 | reader-only | read-only Pool production evidence (GET/find/count, no writes); projection or filter | R4 Routing/Downstream |
-| sheet_sync | ops/pool-prototype/inspect-anchors.ts | 15 | reader-only | Pool prototype read-only discovery (raw-driver find; only a lease row is written); projection | R4 Routing/Downstream |
 | sheet_sync | ops/sheet-sync-recovery/replica.ts | 100,275 | test-harness | Sheet Sync recovery replica proof (synthetic Leads, fixture workbook) | R4 Routing/Downstream |
 | sheet_sync | src/models/BookedLead.ts | 93,169 | schema-or-validation | BookedLead sheet_sync schema; server-only | R3 Granot/Bookings |
 | sheet_sync | src/models/CallLead.ts | 173,316 | schema-or-validation | schema array; written only by the Sheet Sync drainer (R4) | R2 Call |
