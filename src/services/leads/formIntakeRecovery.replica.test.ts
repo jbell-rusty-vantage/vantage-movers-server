@@ -7,6 +7,7 @@ import { getFormLeadModel } from "../../models/FormLead";
 import { getLeadSourceCompanyModel } from "../../models/LeadSourceCompany";
 import { getLeadSourceGranularityModel } from "../../models/LeadSourceGranularity";
 import { createFormLeadSchema } from "../../validation/v1.validation";
+import { runExistingCreateFormLead } from "../domainCommands/existingWrites";
 import { createVantageApiSecretActor } from "../domainCommands/existingWriteContext";
 import { ValidationError } from "../errors";
 import { granotDeliveryStatus, deliverFormLead, drainGranotDeliveries, listGranotDeliveryIssues } from "../crm/formLeadDelivery";
@@ -39,15 +40,24 @@ test("website forms, repeats included, reach Granot through failures and backfil
 
   let posts = 0;
   let granotUp = true;
+  let granotHolds: Promise<void> | undefined;
   const labels: (string | null)[] = [];
   t.mock.method(globalThis, "fetch", async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
     assert.equal(new URL(String(url)).host, "lead.hellomoving.com");
     assert.equal(new URLSearchParams(String(init?.body)).get("leadno"), "");
     posts++;
+    await granotHolds;
     if (!granotUp) throw new Error("timeout");
     labels.push(new URLSearchParams(String(init?.body)).get("label"));
     return new Response("1234,0,OK,1,1");
   });
+  /** Submits a form, then lets its background work finish. Returns what the visitor was told. */
+  const submit = async (intake: FormIntake) => {
+    const background: Promise<unknown>[] = [];
+    const outcome = await createWebsiteFormWithRecovery(intake, { keepAlive: (work) => { background.push(work); } });
+    await Promise.all(background);
+    return outcome;
+  };
   const form = (i: number): FormIntake => {
     const id = String(new mongoose.Types.ObjectId());
     const actor = createVantageApiSecretActor(id);
@@ -87,7 +97,7 @@ test("website forms, repeats included, reach Granot through failures and backfil
   const deliveryRows = db.collection("form_lead_granot_deliveries");
   const dueNow = () => deliveryRows.updateMany({ status: "pending" }, { $set: { due_at: new Date(0) } });
   granotUp = false;
-  const repeat = await createWebsiteFormWithRecovery(form(0));
+  const repeat = await submit(form(0));
   assert.ok(repeat.kind === "created");
   assert.equal(repeat.data.lead.duplicate, true);
   assert.equal(repeat.data.lead.post_to_granot, true);
@@ -102,7 +112,7 @@ test("website forms, repeats included, reach Granot through failures and backfil
     .filter(({ input }) => input.kind === "exception.crm_failed").map(({ input }) => input.entity_id);
   assert.deepEqual(crmFailures(), []);
   granotUp = false;
-  const lost = await createWebsiteFormWithRecovery(form(6));
+  const lost = await submit(form(6));
   assert.ok(lost.kind === "created");
   await deliveryRows.updateOne({ _id: lost.data.lead._id }, { $set: { attempts: 7, due_at: new Date(0) } });
   await drainGranotDeliveries();
@@ -115,6 +125,38 @@ test("website forms, repeats included, reach Granot through failures and backfil
   await deliveryRows.updateOne({ _id: repeat.data.lead._id }, { $set: { status: "sending", updatedAt: new Date(0) } });
   await drainGranotDeliveries();
   assert.equal((await granotDeliveryStatus(repeat.data.lead._id)).status, "synced");
+
+  // The visitor is answered while Granot is still thinking. A retry of that request, and the
+  // five-minute drain, both meet the same claim: one lead, one post.
+  let release = () => {};
+  granotHolds = new Promise((resolve) => { release = resolve; });
+  const background: Promise<unknown>[] = [];
+  const keepAlive = (work: Promise<unknown>) => { background.push(work); };
+  const slow = form(7);
+  const postsBefore = posts;
+  const answered = await createWebsiteFormWithRecovery(slow, { keepAlive });
+  assert.ok(answered.kind === "created");
+  assert.equal(answered.data.crm_sync_status, "pending");
+  assert.notEqual((await granotDeliveryStatus(answered.data.lead._id)).status, "synced");
+  while (posts === postsBefore) await new Promise((resolve) => setTimeout(resolve, 10));
+  const retried = await createWebsiteFormWithRecovery(slow, { keepAlive });
+  assert.ok(retried.kind === "created");
+  assert.equal(String(retried.data.lead._id), String(answered.data.lead._id));
+  await drainGranotDeliveries();
+  release();
+  await Promise.all(background);
+  granotHolds = undefined;
+  assert.equal(background.length, 1);
+  assert.equal(posts, postsBefore + 1);
+  assert.equal((await granotDeliveryStatus(answered.data.lead._id)).status, "synced");
+
+  // The instance dies before its background work starts: the drain delivers the saved lead.
+  const orphan = await createWebsiteFormWithRecovery(form(8), { create: (intake) =>
+    runExistingCreateFormLead({ ...intake, intakeLeadId: new mongoose.Types.ObjectId(intake.context.command_id), runInBackground: () => {} }) });
+  assert.ok(orphan.kind === "created");
+  assert.equal((await granotDeliveryStatus(orphan.data.lead._id)).status, "pending");
+  await drainGranotDeliveries();
+  assert.equal((await granotDeliveryStatus(orphan.data.lead._id)).status, "synced");
 
   // A create that can never succeed keeps retrying Granot from its receipt, then waits for a person.
   const refusedForm = form(5);

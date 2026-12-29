@@ -51,6 +51,39 @@ test("a validated website form survives independent intake, Mongo, queue and Gra
   }), DomainCommandIdempotencyConflictError);
 });
 
+test("the visitor is answered before Granot, and a background failure is handed off or contained", async () => {
+  for (const scenario of [
+    { name: "delivered", status: "synced", queued: [] },
+    { name: "Mongo lost right after the commit", status: "unconfirmed", queued: ["deliver"] },
+    { name: "follow-up crashed", status: null, queued: [] },
+  ]) {
+    const queued: string[] = [];
+    const background: Promise<unknown>[] = [];
+    let granotAnswers = () => {};
+    const granot = new Promise<void>((resolve) => { granotAnswers = resolve; });
+    const saved = (crm_sync_status: string) => ({ lead: { post_to_granot: true }, crm_sync_status }) as never;
+    const outcome = await createWebsiteFormWithRecovery(quote(), {
+      create: async (_intake, runInBackground) => {
+        runInBackground!(async () => {
+          await granot;
+          if (!scenario.status) throw new Error("follow-up crashed");
+          return saved(scenario.status);
+        });
+        return { command: {} as never, data: saved("pending") };
+      },
+      keepAlive: (work) => { background.push(work); },
+      enqueue: async (message) => { queued.push(message.kind); },
+      retain: async () => assert.fail("a saved lead needs no intake receipt"),
+      sendRetained: async () => assert.fail("a saved lead is delivered from its own row"),
+    });
+    assert.equal(outcome.kind, "created", scenario.name);
+    assert.equal(background.length, 1, "the platform must be told to keep the work alive");
+    granotAnswers();
+    await Promise.all(background);
+    assert.deepEqual(queued, scenario.queued, scenario.name);
+  }
+});
+
 test("Mongo backfill redelivery preserves the Granot receipt and never reposts", async () => {
   const intake = quote();
   const messages: FormRecoveryMessage[] = [];

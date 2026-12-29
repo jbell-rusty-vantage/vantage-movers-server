@@ -228,6 +228,21 @@ export async function beginFormLeadIngestion(
   return createdPending;
 }
 
+export type FormLeadIngestionResult = Awaited<ReturnType<typeof completeFormLeadIngestion>>;
+
+/** What is known once the lead has committed, for a caller that answers before `completeFormLeadIngestion` runs. */
+export function acceptedFormLeadIngestion(pending: FormLeadIngestionInProgress): FormLeadIngestionResult {
+  return {
+    lead: pending.lead,
+    sheet_sync_status: "pending",
+    crm_sync_status: pending.shouldPostToGranot ? "pending" : "skipped",
+    crm_company_label: pending.crmLabel,
+    crm_response: "",
+    messaging_status: pending.leadMessage?.status ?? "not_requested",
+    lead_message_id: pending.leadMessage?._id.toString() ?? null,
+  };
+}
+
 export async function completeFormLeadIngestion(
   pending: FormLeadIngestionInProgress,
   deliver = deliverFormLead,
