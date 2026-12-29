@@ -48,28 +48,23 @@ generated:
 
 Canonical idempotent write surface for ingest and existing v1 write adapters. Mongo is the System of Record. The executor owns one Mongo transaction, the durable `DomainCommandExecution` receipt, append-only `EntityChange` rows, aggregate revision stamps, queued Sheet Sync outbox intent, and the replay/conflict decision. Sheet Sync does **not** complete commands.
 
-Public v1 mutating routes derive trusted context via `existingWriteContextFromRequest` and enter `runExisting*` adapters. Those adapters call `executeCanonicalCommandWithPostCommit` once. Granot / RingCentral modules may call the executor directly without going through `canonicalDomainCommands`.
+Public v1 mutating routes derive trusted context via `existingWriteContextFromRequest` and enter `runExisting*` adapters. Those adapters call `executeCanonicalCommandWithPostCommit` once. Granot and RingCentral modules call the executor directly.
 
-**Gap (labeled):** Checked-in Granot Lead-write / Booking-command / Release-command / Referral-command effect flags default to false (`config/domain/granotLifecycle.ts`). Registry entries and Owner command modules exist; HTTP/processor gates keep them off unless enabled. Production has the Booking and Referral command flags on: the Owner files and closes To finish cases through them ([overview](../lead-lifecycle/booking-intake.md)).
+**Gap (labeled):** Checked-in Granot Lead-write / Booking-command / Release-command / Referral-command effect flags default to false (`config/domain/granotLifecycle.ts`). HTTP and processor gates keep them off unless enabled. Production has the Booking and Referral command flags on: the Owner files and closes To finish cases through them ([overview](../lead-lifecycle/booking-intake.md)).
 
-## Registry vs executor callers
+## Where each command lives
 
-`canonicalDomainCommands` (`index.ts`) exports:
-
-| Name | Module |
+| Command | Module |
 |------|--------|
-| `createFormLead` / `createCallLead` / `updateSourceOwnedLead` | `leads.ts` → `existingWrites` |
-| `createBookingFromLead` / `createLeadlessBooking` / `attachBookingToLead` | `bookings.ts` |
-| `createCancellation` | `cancellations.ts` → public/import adapter (not the gated Release command) |
+| Form and Call Lead create, correct, delete; booking create, update, delete; cancellations; `backfillOwnerBooking` (no route) | `existingWrites.ts` (`runExisting*`) |
 | `createLeadFromGranot` / `synchronizeLeadFromGranot` | `granotLifecycle/` |
-| `updateBooking` | exact aggregate primitive in `bookings.ts` |
-| `createReferralBooking` | Granot `referralBooking.ts` (`createReferralBookingCanonical`) |
+| `confirmGranotBooking`, `updateBooking`, `createReferralBooking`, Owner Booking No Action | `granotLifecycle/bookingConfirmation.ts`, `bookingOwnerCommands.ts`, `referralBooking.ts` |
+| Owner Release commands | `granotLifecycle/releaseOwnerCommands.ts` |
+| `connectBookingToLead` | `granotLifecycle/connectBookingToLead.ts` |
+| `reEvaluateGranotDiscrepancy` / `correctGranotRecordLink` / `resolveGranotDiscrepancyNoAction` | `granotLifecycle/discrepancyOwnerCommands.ts` |
 | `adoptRingCentralCall` / `markRingCentralConvergenceConflict` | `ringcentral/callLeadConvergence.service.ts` |
-| `reEvaluateGranotDiscrepancy` / `correctGranotRecordLink` / `resolveGranotDiscrepancyNoAction` | `discrepancyOwnerCommands.ts` |
-
-`backfillOwnerBooking` (`runOwnerBackfillBooking` in `existingWrites.ts`) calls the executor directly and has no route. `existingWriteCanonicalCommands` adds `updateBookedLead`, `updateCancelledLead`, `createExistingReferralBooking` and the four `delete*` adapters.
-
-**Not on the registry object** (they still call the executor): `confirmGranotBooking`, Connect Booking to Lead (`connectBookingToLead.ts`), Owner Booking No Action and Owner Release commands (`bookingConfirmation.ts` / `bookingOwnerCommands.ts` / `releaseOwnerCommands.ts`), `recordRingCentralFinalCallLogResult` (`ringcentralFinalResult.ts`) and `repairCallFormFillForReporting` (`callFormFillBackfill.ts`).
+| `recordRingCentralFinalCallLogResult` | `ringcentralFinalResult.ts` |
+| `repairCallFormFillForReporting` | `callFormFillBackfill.ts` |
 
 ## Executor sequence
 

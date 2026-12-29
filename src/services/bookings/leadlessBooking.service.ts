@@ -8,14 +8,11 @@ import { deriveBookedLeadAgentAllocations, resolveAgentAllocations } from "../ag
 import { resolveActiveMerchantName } from "../catalog";
 import { upsertCustomerFromBookingContact } from "../customers/customerFromLead.service";
 import {
-  finalizeSheetSync,
   persistSheetSyncIntent,
-  runSheetSyncWrite,
   type FullSheetSyncJob,
 } from "../sheetSync";
 import { V1ServiceError } from "../v1ServiceError";
 import { buildBookedLeadWarnings } from "./bookingWarnings";
-import { populateBookedLead } from "./bookedLead.service";
 import { resolveLeadSourceAssignment } from "../leads/leadSourceCompany";
 import { requireBestRelocationImportSource } from "./bestRelocationImportGuard";
 import {
@@ -104,64 +101,6 @@ async function resolveLeadlessBookingSource(
       assignment.source_granularity_label_snapshot ??
       assignment.source_company_label_snapshot ??
       assignment.source_company,
-  };
-}
-
-export async function createLeadlessBooking(input: CreateLeadlessBookingInput) {
-  const jobNo = input.job_no.trim();
-  const resolvedSource = await resolveLeadlessBookingSource(input, { now: new Date() });
-  const isBestRelocationImport = requireBestRelocationImportSource(
-    input.ingestion_source,
-    resolvedSource.companySlug,
-  );
-  const existingBooking = await BookedLead.findOne({ job_no: jobNo }).select("_id").lean().exec();
-  if (existingBooking) {
-    throw new V1ServiceError("A booking already exists with this job number", 409);
-  }
-
-  const allocationInputs = deriveBookedLeadAgentAllocations({
-    agent: input.agent,
-    split_agent: input.split_agent,
-    binder_amount: input.total_binder_amount,
-  });
-  const agent_allocations = await resolveAgentAllocations(allocationInputs, {
-    includeInactive: isBestRelocationImport,
-  });
-  const merchant = await resolveActiveMerchantName(input.merchant);
-  const warnings = buildBookedLeadWarnings(agent_allocations);
-  const depositAmount = input.deposit_amount;
-  const customerName = input.customer_name?.trim() ?? "";
-  const source = statedBookingSource(input.source) ?? resolvedSource.label;
-
-  const outcome = await runSheetSyncWrite((session) =>
-    persistLeadlessBookingCreateInTransaction(
-      input,
-      {
-        jobNo,
-        resolvedSource,
-        isBestRelocationImport,
-        agent_allocations,
-        merchant,
-        warnings,
-        depositAmount,
-        customerName,
-        source,
-      },
-      { session, now: new Date() },
-    ),
-  );
-
-  const { booking, reconciliation_case_id, sheetJob } = outcome;
-  await finalizeSheetSync(sheetJob);
-
-  return {
-    booking: await populateBookedLead(booking._id),
-    message: "Leadless booking created.",
-    warnings,
-    total_binder_amount: booking.total_binder_amount,
-    ...(reconciliation_case_id
-      ? { reconciliation_case_id }
-      : {}),
   };
 }
 

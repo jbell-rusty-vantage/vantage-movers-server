@@ -111,7 +111,6 @@ The queue message is only a wake-up (`kind: "sheet_sync_wakeup"`). Payload is ig
 | `finalizeSheetSync(job)` | After commit: publish wake-up (queued) or `scheduleFullSheetSyncProcess` (legacy) |
 | `finalizeSheetSyncDelete()` | After delete txn commits in **queued** only; legacy/disabled delete sheets inline |
 | `scheduleFullSheetSyncProcess(job)` | Unmigrated callers: queued → `waitUntil(enqueueAndPublish)` (outbox + wake-up, not inside the domain txn); legacy → `waitUntil(runFullSheetSyncProcess)` |
-| `scheduleCallLeadSheetSync` / `scheduleBookingChainSheetSync` / `scheduleBookedLeadSheetSync` | Thin wrappers around `scheduleFullSheetSyncProcess` |
 | `runFullSheetSyncProcess(job)` | Synchronous legacy execution (tests, scripts) |
 
 **Canonical commands:** The executor owns the Mongo transaction and `DomainCommandExecution`. Adapters persist Sheet Sync intent (or a tombstone) inside `*InTransaction` helpers / `persistSheetSyncIntent`, then call `finalizeSheetSync` / `finalizeSheetSyncDelete` only after a successful non-replay commit. A no-op or replay writes no outbox row and does not finalize. See [`domain-commands.md`](./domain-commands.md).

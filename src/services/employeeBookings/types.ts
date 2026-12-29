@@ -128,8 +128,6 @@ export type EmployeeBookingMatchOutcome =
       candidates: EvaluatedLeadCandidate[];
     };
 
-export type MatchAttemptTrigger = "initial" | "delayed_retry" | "owner_refresh";
-
 export type EmployeeBookingActorContext = {
   actor: string;
   ownerId?: string;

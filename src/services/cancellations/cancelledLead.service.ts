@@ -17,7 +17,6 @@ import {
   buildTombstonePreviousTargets,
   enqueueSheetSyncJob,
   enqueueSheetSyncTombstone,
-  finalizeSheetSync,
   finalizeSheetSyncDelete,
   persistSheetSyncIntent,
   runSheetSyncWrite,
@@ -30,7 +29,6 @@ import {
   collectDocumentFieldChanges,
 } from "../domainCommands/entityChange";
 import { V1ServiceError } from "../v1ServiceError";
-import { logger } from "../../logger";
 import { getLinkedLead } from "../leads";
 import { requireBestRelocationImportSource } from "../bookings/bestRelocationImportGuard";
 import {
@@ -39,48 +37,6 @@ import {
 } from "./cancellationMirror.service";
 import { snapshotsForCancelledLeadCreate } from "./cancellationCorrelationSnapshots";
 import { resolveBookedLeadForCancellation } from "./cancellationResolver";
-
-/**
- * Creates a cancellation against a resolved booked lead.
- *
- * Behavior preserved from `v1.service.ts`:
- *   - Resolves the booking via `resolveBookedLeadForCancellation` (which
- *     enforces the lead/booking match invariants).
- *   - Snapshots customer/job/agent/book-date/source fields off the
- *     populated booking so the cancellation record stays usable after the
- *     booking is mutated or deleted.
- *   - Sets `booking.cancelled = cancellation._id` and saves.
- *   - Mirrors `cancelled` onto the linked source lead.
- *   - Schedules a `cancellation_chain` sheet sync with the original
- *     operation tag `cancelled_lead.create`.
- */
-export async function createCancelledLead(
-  input: CreateCancelledLeadInput,
-  options: { requiredSourceConnectionKey?: string } = {},
-) {
-  const timestamp = input.timestamp ?? new Date();
-
-  const { cancellation, job, booking } = await runSheetSyncWrite((session) =>
-    persistCancelledLeadCreateInTransaction(input, options, {
-      session,
-      now: timestamp,
-    }),
-    { forceTransaction: true },
-  );
-
-  await finalizeSheetSync(job);
-
-  logger.info({
-    msg: "cancellation.created",
-    workflow: "cancellation_create",
-    cancelled_lead_id: cancellation._id.toString(),
-    booking_id: booking._id.toString(),
-    source_company: (booking.source as string | undefined) ?? undefined,
-    job_no: cancellation.job_no ?? null,
-  });
-
-  return cancellation;
-}
 
 export async function createCancelledLeadInTransaction(
   input: CreateCancelledLeadInput,
@@ -380,28 +336,6 @@ export async function updateCancelledLeadInTransaction(
     ],
     job: cancellationJob,
   };
-}
-
-export async function updateCancelledLead(id: string, input: UpdateCancelledLeadInput) {
-  const { cancellation, job } = await runSheetSyncWrite(async (session) => {
-    const updated = await CancelledLead.findByIdAndUpdate(id, input, {
-      returnDocument: "after",
-      session,
-    });
-    if (!updated) {
-      throw new V1ServiceError("Cancelled lead not found", 404);
-    }
-    const cancellationJob: FullSheetSyncJob = {
-      resource: "cancellation_chain",
-      operation: "cancelled_lead.update",
-      cancellationId: updated._id.toString(),
-    };
-    await persistSheetSyncIntent(cancellationJob, session);
-    return { cancellation: updated, job: cancellationJob };
-  });
-
-  await finalizeSheetSync(job);
-  return cancellation;
 }
 
 export async function findAllCancelledLeads() {

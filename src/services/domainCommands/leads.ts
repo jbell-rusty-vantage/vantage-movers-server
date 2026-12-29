@@ -1,8 +1,6 @@
 import {
   runExistingCreateCallLead,
   runExistingCreateFormLead,
-  runExistingDeleteCallLead,
-  runExistingDeleteFormLead,
   runExistingUpdateSourceOwnedLead,
 } from "./existingWrites";
 import type {
@@ -31,20 +29,4 @@ export async function updateSourceOwnedLead(input: {
   context: CanonicalCommandContext;
 }): Promise<CompatibilityCanonicalCommandResult> {
   return (await runExistingUpdateSourceOwnedLead(input)).command;
-}
-
-export async function deleteFormLead(input: {
-  lead_id: string;
-  cascade: boolean;
-  context: CanonicalCommandContext;
-}): Promise<CompatibilityCanonicalCommandResult> {
-  return runExistingDeleteFormLead(input);
-}
-
-export async function deleteCallLead(input: {
-  lead_id: string;
-  cascade: boolean;
-  context: CanonicalCommandContext;
-}): Promise<CompatibilityCanonicalCommandResult> {
-  return runExistingDeleteCallLead(input);
 }

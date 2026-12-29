@@ -8,7 +8,6 @@
 
 export {
   previewBookedCallLeadReconciliation,
-  syncBookedCallLeadReconciliation,
   type BookedCallLeadMatchMethod,
   type BookedCallLeadReconciliationResult,
   type BookedCallLeadReconciliationStatus,
