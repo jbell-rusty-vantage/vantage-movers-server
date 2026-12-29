@@ -10,6 +10,7 @@ import { createFormLeadSchema } from "../../validation/v1.validation";
 import { createVantageApiSecretActor } from "../domainCommands/existingWriteContext";
 import { ValidationError } from "../errors";
 import { granotDeliveryStatus, deliverFormLead, drainGranotDeliveries, listGranotDeliveryIssues } from "../crm/formLeadDelivery";
+import { getCapturedDailyOperationsFacts } from "../dailyOperations/testDailyOperationsSink";
 import { consumeFormRecovery, createWebsiteFormWithRecovery, drainFormIntakes, type FormIntake } from "./formIntakeRecovery";
 
 test("website forms, repeats included, reach Granot through failures and backfill one lead each", async (t) => {
@@ -95,6 +96,20 @@ test("website forms, repeats included, reach Granot through failures and backfil
   await dueNow();
   await drainGranotDeliveries();
   assert.equal((await granotDeliveryStatus(repeat.data.lead._id)).status, "synced");
+
+  // Daily Operations hears about a lead only once retries run out, never about one that got through.
+  const crmFailures = () => getCapturedDailyOperationsFacts()
+    .filter(({ input }) => input.kind === "exception.crm_failed").map(({ input }) => input.entity_id);
+  assert.deepEqual(crmFailures(), []);
+  granotUp = false;
+  const lost = await createWebsiteFormWithRecovery(form(6));
+  assert.ok(lost.kind === "created");
+  await deliveryRows.updateOne({ _id: lost.data.lead._id }, { $set: { attempts: 7, due_at: new Date(0) } });
+  await drainGranotDeliveries();
+  assert.equal((await granotDeliveryStatus(lost.data.lead._id)).status, "review");
+  assert.deepEqual(crmFailures(), [String(lost.data.lead._id)]);
+  await deliveryRows.deleteOne({ _id: lost.data.lead._id });
+  granotUp = true;
 
   // A send interrupted after its claim is sent again.
   await deliveryRows.updateOne({ _id: repeat.data.lead._id }, { $set: { status: "sending", updatedAt: new Date(0) } });

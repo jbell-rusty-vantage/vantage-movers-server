@@ -1,6 +1,5 @@
 import type { FormLeadDocument } from "../../models/FormLead";
 import { logger } from "../../logger";
-import { recordCrmFailedDailyOperationsFact } from "../dailyOperations/recordDomainFacts";
 import {
   CRM_FORM_LEAD_ENDPOINT,
   crmEndpointForLog,
@@ -31,7 +30,7 @@ import type { CrmFormLeadPayload, CrmSubmitResult } from "./types";
  */
 export async function submitFormLeadToCrm(
   lead: FormLeadDocument,
-  options: { companyLabel?: string; offline?: boolean } = {},
+  options: { companyLabel?: string } = {},
 ): Promise<CrmSubmitResult> {
   const payload: CrmFormLeadPayload = buildCrmFormLeadPayload(
     lead,
@@ -90,17 +89,6 @@ export async function submitFormLeadToCrm(
       responseText,
     });
 
-    if (!ok && !options.offline) {
-      await recordCrmFailedDailyOperationsFact({
-        leadId,
-        leadModel: "FormLead",
-        customer_name: lead.name,
-        phone: lead.phone_number,
-        source_company: sourceCompany,
-        detail: `crm_http_${response.status}`,
-      });
-    }
-
     return {
       ok,
       status: response.status,
@@ -123,15 +111,6 @@ export async function submitFormLeadToCrm(
       },
       "CRM form lead submission failed",
     );
-
-    if (!options.offline) await recordCrmFailedDailyOperationsFact({
-      leadId,
-      leadModel: "FormLead",
-      customer_name: lead.name,
-      phone: lead.phone_number,
-      source_company: sourceCompany,
-      detail: message,
-    });
 
     return {
       ok: false,

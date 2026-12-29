@@ -39,7 +39,7 @@ export async function postWhileMongoOffline(intake: FormIntake) {
   if (!isWebsiteIntake(intake) || !intake.data.post_to_granot || isTestMode() ||
       process.env.VERCEL_ENV !== "production") return undefined;
   const result = await submitFormLeadToCrm(recoveryLead(intake), {
-    companyLabel: getFormLeadSourceCompanyLabel(intake.data.source_company), offline: true,
+    companyLabel: getFormLeadSourceCompanyLabel(intake.data.source_company),
   });
   return deliveryEvidence(result, 1);
 }

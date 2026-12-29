@@ -2,6 +2,7 @@ import mongoose, { type ClientSession } from "mongoose";
 import { getMongoDatabaseName } from "../../config/domain";
 import { getFormLeadModel, type FormLeadDocument } from "../../models/FormLead";
 import { logger } from "../../logger";
+import { recordCrmFailedDailyOperationsFact } from "../dailyOperations/recordDomainFacts";
 import { submitFormLeadToCrm } from "./crm.service";
 import type { CrmSubmitResult } from "./types";
 
@@ -122,6 +123,13 @@ export async function deliverFormLead(lead: FormLeadDocument, label: string, { i
   } catch (error) {
     // The claim stays `sending`; the drain sends it again after 15 minutes.
     logger.error({ err: error, msg: "crm.form_lead.result_write_failed", leadId: String(lead._id), status });
+  }
+  // Daily Operations counts a lead that needs a person, not an attempt that is about to be repeated.
+  if (status === "failed" || status === "review") {
+    await recordCrmFailedDailyOperationsFact({
+      leadId: String(lead._id), leadModel: "FormLead", customer_name: lead.name, phone: lead.phone_number,
+      source_company: lead.source_company, detail: result.error ?? `crm_http_${result.status}`,
+    });
   }
   return { status, response };
 }
