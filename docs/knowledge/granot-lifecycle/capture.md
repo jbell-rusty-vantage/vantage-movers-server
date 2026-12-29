@@ -38,6 +38,8 @@ generated:
 
 **Stack:** thin webhook route → secret middleware → `capture.ts` → optional Vercel Queue publisher; Owner extension routes call `captureChannelOperationReceipt` then `claimAndProcessOrPoll`. Mongo is the **System of Record**. The queue is only a wake-up.
 
+> **No webhooks arrive today.** Granot turned them off on December 21, 2026 because of security issues it encountered. The routes below stay deployed. Extension capture still works. [Status and what to use instead](../../operations/granot-ingress-code-map.md#webhooks-are-off-since-december-21-2026).
+
 ## Public routes
 
 | Path | Route event class |

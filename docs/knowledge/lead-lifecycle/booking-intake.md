@@ -60,7 +60,7 @@ Reps report sales on the Owner's own Google Form, not in Vantage. That sheet is 
 
 ## To finish cases
 
-**What opens one.** A Granot Booked or Release event with a job number: a webhook, or the browser extension. Priority 5 alone never does. Webhooks don't use the server's Granot login, so a login outage doesn't stop new cases. The scheduled Estimates sweep (08:00, 11:00, 14:00, 17:00 and 20:00 New York) does use it. The sweep updates leads and never opens a booking case, but a late sweep can mean a lead has no job number yet and the case shows no match. [Collector](../services/granot-http-collector.md)
+**What opens one.** A Granot Booked or Release event with a job number: a webhook, or the browser extension. Priority 5 alone never does. **Granot turned its webhooks off on December 21, 2026 because of security issues it encountered**, so today only the extension opens cases, and a quiet To finish list does not mean there were no bookings. New sales come from the Owner's sheet: [status and what to use instead](../../operations/granot-ingress-code-map.md#webhooks-are-off-since-december-21-2026). The scheduled Estimates sweep (08:00, 11:00, 14:00, 17:00 and 20:00 New York) does use it. The sweep updates leads and never opens a booking case, but a late sweep can mean a lead has no job number yet and the case shows no match. [Collector](../services/granot-http-collector.md)
 
 **Which kind.** No booking on the job gives a new-booking case. An active booking gives a review. A cancelled booking gives nothing on a Release and a discrepancy on a Booked. [Full table](../granot-lifecycle/booking-reconciliation.md#trigger-and-routing)
 

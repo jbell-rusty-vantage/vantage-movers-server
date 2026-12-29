@@ -10,15 +10,30 @@ tags: [granot, lead-lifecycle, webhooks, queues]
 
 Use [the collector contract](../knowledge/services/granot-http-collector.md) for coverage and workflow rules, [Granot effects on Leads](../knowledge/lead-lifecycle/granot-effects.md) for field ownership, and [the Granot runbook](granot.md) to trace an individual scheduled action on a verified local replica. This map describes the checked-out implementation and Vercel configuration.
 
+## Webhooks are off (since December 21, 2026)
+
+**Granot turned off all three webhooks because of security issues it encountered** (jbell, December 29, 2026). The last delivery was December 21, 2026 at 15:25 UTC. This is Granot's decision, not a fault in our routes, secret or queue. No date for turning them back on is known. The routes stay deployed, so keep them.
+
+| What the webhooks gave us | What happens now |
+| --- | --- |
+| Booked and Release events, which open To finish cases | Only the browser extension opens cases. **A quiet To finish list does not mean there were no bookings.** |
+| Priority changes within minutes | The scheduled Estimates sweep updates matched Leads five times a day. It uses the server's Granot login and still runs. |
+| Granot's booked status on a job | Saved facts are stale from December 21. "Not booked" in our copy does not mean not booked in Granot: the sweep reads only follow-up Estimates. |
+| New Leads from `lead_created` | None arrive this way. Website forms and qualified RingCentral calls don't depend on it. |
+
+- **New sales come from the Owner's sheet.** Use the [sales to finalize list and Booking Compare](../knowledge/services/booking-compare.md), or file them in the Precise Booking Form. See the [booking intake overview](../knowledge/lead-lifecycle/booking-intake.md).
+- **Nothing alerts on the silence.** Admin's "Moving software: Synced" and the lifecycle health checks can look fine while no webhook arrives.
+- **If Granot turns them on again:** check for new `webhooks/granot` requests, then use Booking Compare to find what was missed since December 21. Update this section and the pages that link to it.
+
 ## Routes, schedules and workers
 
 | Entry point | Configured cadence | Handler and work |
 | --- | --- | --- |
 | `/api/cron/granot-estimates-in-process` | `0 * * * *` | [`granot-automation-cron.routes.ts`](../../src/routes/granot-automation-cron.routes.ts) freezes and dispatches Estimates and eligible Pool slots. Runs one local worker pass when dispatch produces no queue wake-up. |
 | `/api/cron/granot-automation-heartbeat` | `*/5 * * * *` | Same router calls `recoverGranotRuns` to resume saved schedule dispatch and wake due durable runs. |
-| `POST /api/webhooks/granot/lead-created` | Provider push | [`granot-webhook.routes.ts`](../../src/routes/granot-webhook.routes.ts) captures route class `lead_created`. |
-| `POST /api/webhooks/granot/priority-updated` | Provider push | Same router captures `priority_updated`. |
-| `POST /api/webhooks/granot/booking-status-changed` | Provider push | Same router captures `booking_status_changed`. |
+| `POST /api/webhooks/granot/lead-created` | Provider push ([off](#webhooks-are-off-since-december-21-2026)) | [`granot-webhook.routes.ts`](../../src/routes/granot-webhook.routes.ts) captures route class `lead_created`. |
+| `POST /api/webhooks/granot/priority-updated` | Provider push (off) | Same router captures `priority_updated`. |
+| `POST /api/webhooks/granot/booking-status-changed` | Provider push (off) | Same router captures `booking_status_changed`. |
 | `/api/cron/granot-lifecycle-drain` | `*/5 * * * *` | [`granot-lifecycle-cron.routes.ts`](../../src/routes/granot-lifecycle-cron.routes.ts) calls `drainDueReceipts("cron")` for captured receipts. |
 | `/api/cron/granot-storage-retention` | `*/2 * * * *` | [`granot-retention-cron.routes.ts`](../../src/routes/granot-retention-cron.routes.ts) handles storage retention. See [retention operations](../knowledge/granot-lifecycle/storage-retention-operations.md). |
 
@@ -35,7 +50,7 @@ Use [the collector contract](../knowledge/services/granot-http-collector.md) for
 
 [`requireGranotWebhookSecret`](../../src/middleware/requireGranotWebhookSecret.ts) checks `GRANOT_WEBHOOK_SECRET` against `x-api-secret` in the header or JSON body. When both are supplied, both must match. It strips both before capture. Authenticated capture calls [`captureGranotLifecycleWebhookReceipt`](../../src/services/granotLifecycle/capture.ts), persists a Mongo `granot_webhook_receipts` record, attempts a wake-up, then returns HTTP 202 with the receipt ID. The [queue configuration](../../src/config/domain/granotWebhook.ts) defaults to `granot-lifecycle-events` on Vercel Production and `granot-lifecycle-events-dev` elsewhere, with a topic override. Capture failure returns 503. If queue publication fails after the write, the receipt remains for cron. The 202 proves capture. Check the receipt's Decision for the eventual Lead outcome. [Capture contract](../knowledge/granot-lifecycle/capture.md)
 
-[`drainer.ts`](../../src/services/granotLifecycle/drainer.ts) claims due `pending` and `retry_scheduled` receipts or expired `claimed` receipts, fences each attempt by lease, and calls [`granotObservationProcessor.process`](../../src/services/granotLifecycle/processor.ts). The processor normalizes evidence, evaluates source and identity, plans the desired state and persists a Decision. Depending on the gates it can execute `synchronizeLeadFromGranot`, create a Form Lead from eligible `lead_created` evidence, or open or refresh a Booking intake case from actual Booked or Release evidence ([overview](../knowledge/lead-lifecycle/booking-intake.md)). Webhooks need no Granot login, so new cases keep arriving when the scheduled sweep can't log in. A `pending_match` follows the immutable capture-time schedule until the 24-hour match window closes. Technical failures back off and reach `dead_letter` at attempt 10. [Drainer and retries](../knowledge/granot-lifecycle/drainer.md) · [Processor](../knowledge/granot-lifecycle/processor.md)
+[`drainer.ts`](../../src/services/granotLifecycle/drainer.ts) claims due `pending` and `retry_scheduled` receipts or expired `claimed` receipts, fences each attempt by lease, and calls [`granotObservationProcessor.process`](../../src/services/granotLifecycle/processor.ts). The processor normalizes evidence, evaluates source and identity, plans the desired state and persists a Decision. Depending on the gates it can execute `synchronizeLeadFromGranot`, create a Form Lead from eligible `lead_created` evidence, or open or refresh a Booking intake case from actual Booked or Release evidence ([overview](../knowledge/lead-lifecycle/booking-intake.md)). Webhooks need no Granot login, but [Granot has turned them off](#webhooks-are-off-since-december-21-2026), so only the extension brings new cases now. A `pending_match` follows the immutable capture-time schedule until the 24-hour match window closes. Technical failures back off and reach `dead_letter` at attempt 10. [Drainer and retries](../knowledge/granot-lifecycle/drainer.md) · [Processor](../knowledge/granot-lifecycle/processor.md)
 
 ## Lead field gates
 

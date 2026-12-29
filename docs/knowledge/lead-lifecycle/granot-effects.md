@@ -52,6 +52,8 @@ All line ranges are at `9955430d`. Words follow the [glossary](../../../../CONTE
 
 ## 1. Entry points
 
+**The webhook entry point is silent:** Granot turned its webhooks off on December 21, 2026 because of security issues it encountered. The scheduled Estimates sweep and the extension still run. [Status](../../operations/granot-ingress-code-map.md#webhooks-are-off-since-december-21-2026).
+
 | Entry point | Kind | Path into the Lead | Lead types |
 |---|---|---|---|
 | `POST /api/webhooks/granot/{lead-created,priority-updated,booking-status-changed}` (`routes/granot-webhook.routes.ts` L35–L52) | route | Captures a receipt, publishes a queue wake-up (L99). No Lead write in the request. | both |
