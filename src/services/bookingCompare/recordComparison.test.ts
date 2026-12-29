@@ -61,7 +61,7 @@ test("a sale agrees only when the Owner's sheet, Mongo and both Master sheets al
 
   // One job by any spelling; a job nobody holds is an empty answer, and nothing is asked of the Master sheets.
   verified.length = 0;
-  assert.deepEqual((await read({ job_no: "P5550001" })).sales.map((s) => s.vantage?.booking_id), ["b1"]);
+  for (const job_no of ["P5550001", "P 5550001"]) assert.deepEqual((await read({ job_no })).sales.map((s) => s.vantage?.booking_id), ["b1"]);
   assert.deepEqual((await read({ job_no: "5559999" })).totals.sales, 0);
-  assert.deepEqual(verified, [["b1"]]);
+  assert.deepEqual(verified, [["b1"], ["b1"]]);
 });

@@ -65,8 +65,8 @@ type Lookup = { leadId?: string; jobNo: string | null };
 const words = (v: string) => v.trim().toLowerCase().replace(/\s+/g, " ");
 const distinct = (values: Array<string | undefined>) => [...new Set(values.map((v) => v?.trim() ?? "").filter(Boolean))];
 const listed = (values: string[]) => values.map((v) => `"${v}"`).join(" and ");
-/** The LID cell also holds words like "n/a"; those must not stop the job number from finding the lead. */
-const readableLeadId = (v: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(v) || /^[0-9a-f]{24}$/i.test(v);
+/** Any one token with a digit, as the booking form accepts. The cell also holds words like "n/a", which must not stop the job number from finding the lead. */
+const readableLeadId = (v: string) => /^(?=.*\d)\S{6,}$/.test(v);
 
 /** The rule the booking itself applies: one active entry by name or alias. */
 function catalogName(typed: string, catalog: CatalogName[]): { name: string } | { problem: "unknown" | "inactive" } {
@@ -101,8 +101,12 @@ function blockers(r: CompareResult, rows: OwnerBookedRow[]): SaleNote[] {
 
 function openSale(r: CompareResult, rows: OwnerBookedRow[], ctx: {
   agents: CatalogName[]; merchants: CatalogName[]; sourceLabel: (label: string) => string | null;
+  /** The parser reads a bad amount as 0, which another row's amount can hide. */
+  unreadable: (row: number, column: "Deposit Amount" | "Binder Amount") => boolean;
 }): { sale: OpenSale; lookup: Lookup | null } {
   const owner = r.owner!;
+  // A correction replaces the rows above it: their merchant, agent, amounts and LID no longer count.
+  const used = owner.shape === "same_day_correction" ? rows.slice(-1) : rows;
   const reasons = blockers(r, rows);
   const status = reasons.length ? "do_not_file" as const : null;
   const ask = (code: string, message: string) => { if (!status) reasons.push({ code, message }); };
@@ -118,11 +122,11 @@ function openSale(r: CompareResult, rows: OwnerBookedRow[], ctx: {
   if (owner.shape === "extra_payment_rows") ask("several_payments", `The sheet has several payments for this job. The first is $${owner.first_deposit}. Is that the deposit to file?`);
   if (owner.shape === "mixed_multi_row") ask("mixed_rows", "The sheet's rows for this job don't agree. Which agents and amounts are right?");
   if (!owner.customer) ask("no_customer", "The customer name is blank. Who is it?");
-  if (!(owner.deposit > 0)) ask("no_deposit", "The deposit is blank or can't be read. What is it?");
-  if (!(owner.binder > 0)) ask("no_binder", "The binder is blank or can't be read. What is it?");
+  if (!(owner.deposit > 0) || used.some((row) => ctx.unreadable(row.row, "Deposit Amount"))) ask("no_deposit", "The deposit is blank or can't be read. What is it?");
+  if (!(owner.binder > 0) || used.some((row) => ctx.unreadable(row.row, "Binder Amount"))) ask("no_binder", "The binder is blank or can't be read. What is it?");
 
   const typedAgents = distinct(owner.agents);
-  if (!typedAgents.length) ask("no_agent", "The agent is blank. Who sold it?");
+  if (used.some((row) => !row.agent.trim())) ask("no_agent", typedAgents.length ? "One of the sheet's rows has no agent. Who shares the credit?" : "The agent is blank. Who sold it?");
   const agents = typedAgents.map((typed) => {
     const found = catalogName(typed, ctx.agents);
     if ("name" in found) return found.name;
@@ -131,8 +135,7 @@ function openSale(r: CompareResult, rows: OwnerBookedRow[], ctx: {
   });
   if (new Set(agents).size < agents.length) ask("same_agent_twice", `${listed(typedAgents)} are the same agent in Vantage. Is this one sale by one agent?`);
 
-  // A correction replaces the rows above it, its merchant included.
-  const typedMerchants = distinct((owner.shape === "same_day_correction" ? rows.slice(-1) : rows).map((row) => row.merchant));
+  const typedMerchants = distinct(used.map((row) => row.merchant));
   let merchant: string | null = null;
   if (typedMerchants.length !== 1) {
     ask(typedMerchants.length ? "several_merchants" : "no_merchant", typedMerchants.length ? `The sheet has ${listed(typedMerchants)} as the merchant. Which one?` : "The merchant is blank. Which one was it?");
@@ -157,7 +160,7 @@ function openSale(r: CompareResult, rows: OwnerBookedRow[], ctx: {
   }
 
   const job = r.job && !reasons.some((x) => x.code in DATA_ISSUES) ? cleanJob(r.job) : null;
-  const leadId = distinct(rows.map((row) => row.lid)).filter(readableLeadId);
+  const leadId = distinct(used.map((row) => row.lid)).filter(readableLeadId);
   const sale: OpenSale = {
     sale_id: r.key, status: status ?? (reasons.length ? "needs_answer" : "ready"), kind,
     job_no: job, customer_name: owner.customer, book_date: owner.book_date, agents,
@@ -176,7 +179,9 @@ export function planSalesToFinalize(input: SaleInputs, range: { from: string; to
   const inRange = (date: string | undefined) => Boolean(date && date >= range.from && date <= range.to);
   const rowAt = new Map(input.workbook.rows.booked.map((row) => [row.row, row]));
   const withLead = new Set(input.records.bookings.filter((b) => b.lead_ref).map((b) => String(b._id)));
+  const unreadable = new Set(input.workbook.issues.filter((i) => i.tab === "Booked Deals" && i.reason === "unreadable_amount").map((i) => `${i.row}:${i.column}`));
   const ctx = {
+    unreadable: (row: number, column: string) => unreadable.has(`${row}:${column}`),
     agents: input.agents, merchants: input.merchants,
     sourceLabel: (label: string) => {
       const key = sourceKey(label);
