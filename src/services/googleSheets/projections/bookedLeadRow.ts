@@ -56,6 +56,7 @@ export function bookedLeadSourceCell(booking: BookedLeadSheetSource): string {
 
   const sourceCompany = resolveSourceCompany(booking.source);
   if (!sourceCompany) return booking.source;
+  if (sourceCompany === "not_provided") return getSourceCompanyLabel(sourceCompany);
   if (booking.lead_model === "FormLead") {
     return getFormLeadSourceCompanyLabel(sourceCompany, booking.local as LocalType | undefined);
   }

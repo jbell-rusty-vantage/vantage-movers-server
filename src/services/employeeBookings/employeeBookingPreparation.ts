@@ -9,6 +9,7 @@ import {
   normalizeJobNo,
   normalizeSubmissionLid,
 } from "../bookings/bookingIdentity";
+import { BOOKING_SOURCE_NOT_PROVIDED, notProvidedSourceAssignment } from "../bookings/bookingSource";
 import { ValidationError } from "../errors";
 import {
   getSourceCompany,
@@ -18,37 +19,23 @@ import {
 import type { PreparedEmployeeBookingSubmission } from "./types";
 import { toObjectId } from "../../utils/objectId";
 
+type SubmittedSource = Pick<CreateEmployeeBookingSubmissionInput, "lead_source_company_id" | "source_granularity_key">;
+
+/** The public form always names a source. Only the edit of a pending Owner booking filed without one leaves it out. */
 export async function prepareEmployeeBookingSubmission(
-  input: CreateEmployeeBookingSubmissionInput,
+  input: Omit<CreateEmployeeBookingSubmissionInput, keyof SubmittedSource> & Partial<SubmittedSource>,
 ): Promise<PreparedEmployeeBookingSubmission> {
-  let company: Awaited<ReturnType<typeof getSourceCompany>> | undefined;
-  try {
-    company = await getSourceCompany(input.lead_source_company_id);
-  } catch (error) {
-    if (!isRegistryError(error)) throw error;
-  }
-  if (!company || company.active !== true) {
-    throw new ValidationError("Unknown or inactive employee booking source company");
-  }
-
-  const granularities = await listSourceGranularities({
-    sourceCompanyId: company.id,
-  });
-  const granularity = granularities.find(
-    (candidate) =>
-      candidate.active === true &&
-      candidate.granularity_key ===
-        input.source_granularity_key.trim().toLowerCase(),
-  );
-  if (!granularity) {
-    throw new ValidationError(
-      "Unknown or inactive employee booking source granularity",
-    );
-  }
-
-  if (!["form", "call"].includes(granularity.channel)) {
-    throw new ValidationError("Employee booking source granularity has invalid channel");
-  }
+  const { lead_source_company_id, source_granularity_key } = input;
+  const source = lead_source_company_id === undefined && source_granularity_key === undefined
+    ? {
+        sourceDisplayLabel: BOOKING_SOURCE_NOT_PROVIDED,
+        sourceAssignment: notProvidedSourceAssignment("form"),
+        local: undefined,
+      }
+    : await resolveSubmittedSource({
+        lead_source_company_id: lead_source_company_id ?? "",
+        source_granularity_key: source_granularity_key ?? "",
+      });
 
   const normalizedPhoneNumber = normalizePhoneNumberForMatch(input.phone_number);
   if (!normalizedPhoneNumber) {
@@ -89,6 +76,42 @@ export async function prepareEmployeeBookingSubmission(
     agent: input.agent.trim(),
     splitAgent: input.split_agent?.trim() || undefined,
     bookDate: floridaCalendarToday(),
+    ...source,
+    agentAllocations,
+  };
+}
+
+async function resolveSubmittedSource(input: SubmittedSource) {
+  let company: Awaited<ReturnType<typeof getSourceCompany>> | undefined;
+  try {
+    company = await getSourceCompany(input.lead_source_company_id);
+  } catch (error) {
+    if (!isRegistryError(error)) throw error;
+  }
+  if (!company || company.active !== true) {
+    throw new ValidationError("Unknown or inactive employee booking source company");
+  }
+
+  const granularities = await listSourceGranularities({
+    sourceCompanyId: company.id,
+  });
+  const granularity = granularities.find(
+    (candidate) =>
+      candidate.active === true &&
+      candidate.granularity_key ===
+        input.source_granularity_key.trim().toLowerCase(),
+  );
+  if (!granularity) {
+    throw new ValidationError(
+      "Unknown or inactive employee booking source granularity",
+    );
+  }
+
+  if (!["form", "call"].includes(granularity.channel)) {
+    throw new ValidationError("Employee booking source granularity has invalid channel");
+  }
+
+  return {
     sourceDisplayLabel:
       granularity.crm_label ||
       granularity.owner_label ||
@@ -105,6 +128,5 @@ export async function prepareEmployeeBookingSubmission(
       channel: granularity.channel,
     },
     local: granularity.local ?? undefined,
-    agentAllocations,
   };
 }

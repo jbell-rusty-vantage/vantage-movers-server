@@ -159,7 +159,7 @@ export async function suggestLeadsForBooking(booking: {
   _id: unknown;
   job_no?: string | null;
   customer?: unknown;
-}): Promise<LeadSummary[]> {
+}, canLink: (lead: LeadDocument) => boolean = () => true): Promise<LeadSummary[]> {
   try {
     const pendingCase = await BookingLeadReconciliationCase.findOne({ booking: booking._id as mongoose.Types.ObjectId })
       .select({ "submission.phone_number": 1 }).lean().exec();
@@ -168,7 +168,8 @@ export async function suggestLeadsForBooking(booking: {
       ? await Customer.findById(customerId).select({ phone_number: 1 }).lean().exec()
       : null;
     const casePhone = normalizePhoneNumberForMatch(pendingCase?.submission?.phone_number ?? undefined);
-    const found = await findBookingLeads({ jobNo: booking.job_no, phone: casePhone ?? customer?.phone_number });
+    const found = (await findBookingLeads({ jobNo: booking.job_no, phone: casePhone ?? customer?.phone_number }))
+      .filter((entry) => canLink(entry.lead));
     const choice = chooseBookingLead(found, false);
     return (choice.lead ? [choice.lead] : choice.suggestions).map(summarizeLead);
   } catch (error) {

@@ -121,7 +121,7 @@ Book lead and the employee form don't write `source_granularity`. The cell then 
 ## Changing a booking later
 
 - **Edit:** `PATCH /api/v1/booked-leads/:id` works for lead, no-lead and Referral bookings since December 21 (#292). A Referral keeps its source. [Update rules](../services/bookings.md#update-updatebookedlead)
-- **Customer name:** the same PATCH takes `customer_name`, and updates the linked customer record too.
+- **Customer name:** the same PATCH takes `customer_name`, and corrects the linked customer record too. The customer is found by phone, never by name alone.
 - **Owner-only fields (#307):** `allow_former_agents` and `source_granularity_label`.
 - **Cancel:** `POST /api/v1/cancelled-leads` works for all three kinds. `CancelledLead.kind` is `refund` or `cancellation`, and unset on older records. Any cancellation marks the whole booking cancelled, so a partial refund has no proper place yet (B9). [Cancellations](../services/cancelled-lead.md)
 - **Connect a lead later:** the server accepts any active, non-referral booking without a lead, whichever form filed it (`isConnectableLeadlessBooking`). Connecting resolves the booking's pending lead case in the same transaction. For a booking from Vantage's own forms a source difference needs no typed reason. Without a search, the candidates read returns up to three `suggestions` (same job number or phone); they are optional and never link by themselves. Admin still hides the button for `owner_booking` and `employee_booking` until its own gate (`canConnectBookingToLead`) is widened.

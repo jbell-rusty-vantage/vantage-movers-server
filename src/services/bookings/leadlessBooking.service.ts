@@ -249,7 +249,7 @@ export async function persistLeadlessBookingCreateInTransaction(
   } = prepared;
     const customer = customerName
       ? await upsertCustomerFromBookingContact(
-          { customer_name: customerName, customer_phone: input.customer_phone },
+          { customer_name: customerName, customer_phone: input.customer_phone, never_match_by_name_alone: true },
           session,
         )
       : undefined;
@@ -354,6 +354,7 @@ export async function persistLeadlessBookingCreateInTransaction(
           },
           reason: extras?.reason ?? "no_match",
           candidates: extras?.candidates,
+          shown: extras?.shown,
         }),
       );
       await ownerCase.save({ session });
