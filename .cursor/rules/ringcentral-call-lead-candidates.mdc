@@ -17,4 +17,4 @@ Software-only notes that are not in those files may stay below (env, ngrok, coll
 - Local setup uses `localhost:3000` exposed through ngrok. `RINGCENTRAL_NGROK_WEBHOOK_URL` may be a bare base URL; `scripts/dev_ops/ringcentral/ringcentral-webhook-create.ts` resolves it to `/api/webhooks/ringcentral`.
 - RingCentral collections are resolved by `ringcentral-config.ts`; default mode is test collections with `_test` suffix unless `RINGCENTRAL_COLLECTION_MODE=[REDACTED]`.
 - `src/services/ringcentral/call-lead-sources.ts` is migration/test seed data only. Runtime must not import it.
-- Inspect with `/api/dev/ringcentral/*` and the `tsx` runners under `scripts/dev_ops/ringcentral/` (no `pnpm ringcentral:*` scripts are wired).
+- To inspect a call, read the `ringcentral_*` collections in Mongo.
