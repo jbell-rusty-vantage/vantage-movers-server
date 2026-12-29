@@ -287,6 +287,8 @@ test("bookedLeadSourceCell prints one label spelling, never a company slug", () 
   const cases: Array<[string, Partial<BookedLeadSheetSource>, string]> = [
     ["resolved granularity wins", { source: "top10_leads", lead_model: "CallLead", source_granularity: { label: "10best Inbounds" } }, "10best Inbounds"],
     ["Granot leadless slug without a stamp", { source: "paid_overflow" }, "Paid Overflow"],
+    ["no source given is never Main Site", { source: "not_provided" }, "not provided"],
+    ["nor once a lead without a source is linked", { source: "not_provided", lead_model: "CallLead" }, "not provided"],
     ["referral flag", { source: "referral", is_referral_booking: true }, "Referral"],
     ["employee snapshot label", { source: "TBM Leads", employee_source_snapshot: { crm_source_label_snapshot: "TBM Forms" } }, "TBM Forms"],
     ["exact label already stored", { source: "Top10 Forms" }, "Top10 Forms"],

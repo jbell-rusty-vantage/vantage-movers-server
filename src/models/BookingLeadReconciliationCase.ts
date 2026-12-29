@@ -17,7 +17,7 @@ const candidateSnapshotSchema = new Schema(
     },
     source_compatibility: {
       type: String,
-      enum: ["exact_granularity", "same_company", "unassigned", "conflict"],
+      enum: ["exact_granularity", "same_company", "unassigned", "not_stated", "conflict"],
       required: true,
     },
     warnings: { type: [String], default: [] },
@@ -143,22 +143,15 @@ const BookingLeadReconciliationCaseSchema = new Schema(
       agent: { type: String, required: true, trim: true },
       split_agent: { type: String, trim: true },
       book_date: { type: Date, required: true },
+      // A booking filed without a source keeps `source_company: "not_provided"` and none of the registry fields.
       source_assignment: {
-        lead_source_company: {
-          type: Schema.Types.ObjectId,
-          ref: "LeadSourceCompany",
-          required: true,
-        },
-        source_granularity_id: { type: Schema.Types.ObjectId, required: true },
-        source_granularity_key: { type: String, required: true, trim: true },
+        lead_source_company: { type: Schema.Types.ObjectId, ref: "LeadSourceCompany" },
+        source_granularity_id: { type: Schema.Types.ObjectId },
+        source_granularity_key: { type: String, trim: true },
         source_company: { type: String, required: true, trim: true },
-        source_company_label_snapshot: { type: String, required: true, trim: true },
-        source_granularity_label_snapshot: {
-          type: String,
-          required: true,
-          trim: true,
-        },
-        crm_source_label_snapshot: { type: String, required: true, trim: true },
+        source_company_label_snapshot: { type: String, trim: true },
+        source_granularity_label_snapshot: { type: String, trim: true },
+        crm_source_label_snapshot: { type: String, trim: true },
         channel: { type: String, enum: ["form", "call"], required: true },
       },
     },

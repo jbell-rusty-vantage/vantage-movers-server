@@ -19,6 +19,13 @@ import { populateBookedLead } from "./bookedLead.service";
 import { resolveLeadSourceAssignment } from "../leads/leadSourceCompany";
 import { requireBestRelocationImportSource } from "./bestRelocationImportGuard";
 import {
+  bookingSourceGranularity,
+  notProvidedSourceAssignment,
+  resolveBookingSourceLabel,
+  statedBookingSource,
+} from "./bookingSource";
+import type { SourceAssignmentSnapshot } from "../employeeBookings/types";
+import {
   normalizeComparisonName,
   normalizeJobNo,
 } from "./bookingIdentity";
@@ -39,19 +46,53 @@ function importLeadlessBookingJob(bookingId: string): FullSheetSyncJob {
   };
 }
 
+type LeadlessBookingSource = {
+  companySlug: string;
+  assignment: Omit<SourceAssignmentSnapshot, "channel">;
+  channel: "call" | "form";
+  /** `BookedLead.source`. */
+  label: string;
+  granularity?: ReturnType<typeof bookingSourceGranularity>;
+};
+
 function leadlessSheetJob(bookingId: string, ownerPending: boolean): FullSheetSyncJob {
   return ownerPending ? ownerPendingSheetJob(bookingId) : importLeadlessBookingJob(bookingId);
 }
 
 async function resolveLeadlessBookingSource(
-  sourceCompany: string,
-  sourceLabel?: string,
-) {
+  input: Pick<CreateLeadlessBookingInput, "source_company" | "source" | "source_granularity_label">,
+  tx: { session?: ClientSession; now: Date },
+): Promise<LeadlessBookingSource> {
+  if (input.source_granularity_label) {
+    const { company, granularity } = await resolveBookingSourceLabel(input.source_granularity_label, tx.session);
+    const assignment = {
+      source_company: String(company.company_slug),
+      lead_source_company: company._id,
+      source_granularity_id: granularity._id,
+      source_granularity_key: granularity.granularity_key,
+      source_company_label_snapshot: company.owner_label,
+      source_granularity_label_snapshot: granularity.owner_label,
+      crm_source_label_snapshot: granularity.crm_label,
+    };
+    return {
+      companySlug: assignment.source_company,
+      assignment,
+      channel: granularity.channel === "call" ? "call" : "form",
+      label: assignment.source_company,
+      granularity: bookingSourceGranularity({ company, granularity }, "booking_input", tx.now),
+    };
+  }
+  const sourceLabel = statedBookingSource(input.source);
+  const stated = sourceLabel ?? statedBookingSource(input.source_company);
   const channel: "call" | "form" = /inbound|call/i.test(sourceLabel ?? "")
     ? "call"
     : "form";
+  if (!stated) {
+    const assignment = notProvidedSourceAssignment(channel);
+    return { companySlug: assignment.source_company, assignment, channel, label: assignment.source_company };
+  }
   const { assignment } = await resolveLeadSourceAssignment({
-    value: sourceLabel ?? sourceCompany,
+    value: stated,
     channel,
   });
   return {
@@ -68,10 +109,7 @@ async function resolveLeadlessBookingSource(
 
 export async function createLeadlessBooking(input: CreateLeadlessBookingInput) {
   const jobNo = input.job_no.trim();
-  const resolvedSource = await resolveLeadlessBookingSource(
-    input.source_company,
-    input.source,
-  );
+  const resolvedSource = await resolveLeadlessBookingSource(input, { now: new Date() });
   const isBestRelocationImport = requireBestRelocationImportSource(
     input.ingestion_source,
     resolvedSource.companySlug,
@@ -93,8 +131,7 @@ export async function createLeadlessBooking(input: CreateLeadlessBookingInput) {
   const warnings = buildBookedLeadWarnings(agent_allocations);
   const depositAmount = input.deposit_amount;
   const customerName = input.customer_name?.trim() ?? "";
-  const source =
-    input.source?.trim() || resolvedSource.label;
+  const source = statedBookingSource(input.source) ?? resolvedSource.label;
 
   const outcome = await runSheetSyncWrite((session) =>
     persistLeadlessBookingCreateInTransaction(
@@ -134,10 +171,7 @@ export async function createLeadlessBookingInTransaction(
   extras?: OwnerPendingMatchExtras,
 ) {
   const jobNo = input.job_no.trim();
-  const resolvedSource = await resolveLeadlessBookingSource(
-    input.source_company,
-    input.source,
-  );
+  const resolvedSource = await resolveLeadlessBookingSource(input, tx);
   const isBestRelocationImport = requireBestRelocationImportSource(
     input.ingestion_source,
     resolvedSource.companySlug,
@@ -162,7 +196,7 @@ export async function createLeadlessBookingInTransaction(
   const warnings = buildBookedLeadWarnings(agent_allocations);
   const depositAmount = input.deposit_amount;
   const customerName = input.customer_name?.trim() ?? "";
-  const source = input.source?.trim() || resolvedSource.label;
+  const source = statedBookingSource(input.source) ?? resolvedSource.label;
   return persistLeadlessBookingCreateInTransaction(
     input,
     {
@@ -185,7 +219,7 @@ export async function persistLeadlessBookingCreateInTransaction(
   input: CreateLeadlessBookingInput,
   prepared: {
     jobNo: string;
-    resolvedSource: Awaited<ReturnType<typeof resolveLeadlessBookingSource>>;
+    resolvedSource: LeadlessBookingSource;
     isBestRelocationImport: boolean;
     agent_allocations: Awaited<ReturnType<typeof resolveAgentAllocations>>;
     merchant: string;
@@ -231,6 +265,7 @@ export async function persistLeadlessBookingCreateInTransaction(
       deposit_amount: depositAmount,
       merchant,
       source,
+      ...(resolvedSource.granularity ? { source_granularity: resolvedSource.granularity } : {}),
       is_leadless_booking: true,
       ...(isOwnerPending ? { booking_origin: "owner_booking" as const } : {}),
       local: input.local,

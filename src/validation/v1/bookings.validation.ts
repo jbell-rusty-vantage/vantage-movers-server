@@ -140,8 +140,11 @@ export const createLeadlessBookingSchema = z
   .object({
     book_date: bookedLeadFields.book_date,
     job_no: bookedLeadFields.job_no,
-    source_company: sourceCompanySchema,
+    /** Company slug or label. Without any source field the booking stores `not_provided`, never Main Site. */
+    source_company: sourceCompanySchema.optional(),
     source: optionalString,
+    /** One of our source labels (`crm_label`), so a no-lead booking can name its feed ("10best Inbounds"). */
+    source_granularity_label: nonEmptyString.optional(),
     customer_name: optionalString,
     customer_phone: optionalString,
     agent: nonEmptyString,
@@ -152,7 +155,11 @@ export const createLeadlessBookingSchema = z
     local: bookedLeadFields.local,
     ingestion_source: z.literal("best_relocation_sheet").optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (value) => !value.source_granularity_label || (value.source === undefined && value.source_company === undefined),
+    "Send source_granularity_label alone, or source_company and source",
+  );
 
 export const updateBookedLeadSchema = z
   .object({

@@ -9,6 +9,7 @@ import { getFormLeadModel } from "../../models/FormLead";
 import { getGranotRecordLinkModel, type GranotRecordLinkDocument } from "../../models/GranotRecordLink";
 import { newObjectIdHex, toObjectId } from "../../utils/objectId";
 import { canonicalJson } from "../durableWork/checksum";
+import { leadSourceLabel, statedBookingSource } from "../bookings/bookingSource";
 import type { DurableActor } from "../durableWork/types";
 import {
   BOOKED_LEAD_CHANGE_PATHS,
@@ -191,6 +192,8 @@ async function applyConnect(input: {
     throw lifecycle("Booking or Lead disappeared during Connect", "IDENTITY_CONFLICT", 409, input.input.request_id);
   }
 
+  // A booking filed without a source takes its lead's. A stated source stays as typed.
+  const adoptedSource = statedBookingSource(bookingBefore.source) ? undefined : leadSourceLabel(leadBefore);
   const bookingWrite = await BookedLead.collection.updateOne(
     {
       _id: bookingBefore._id,
@@ -212,6 +215,7 @@ async function applyConnect(input: {
         lead_ref: toObjectId(selected.lead_id),
         lead_model: selected.lead_model,
         is_leadless_booking: false,
+        ...(adoptedSource ? { source: adoptedSource } : {}),
       },
     },
     { session: input.session },

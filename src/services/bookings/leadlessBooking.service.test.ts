@@ -3,6 +3,7 @@ import { afterEach, test } from "node:test";
 import { Types } from "mongoose";
 import { BookedLead } from "../../models/BookedLead";
 import { BookingLeadReconciliationCase } from "../../models/BookingLeadReconciliationCase";
+import { notProvidedSourceAssignment } from "./bookingSource";
 import { persistLeadlessBookingCreateInTransaction } from "./leadlessBooking.service";
 
 const originalSave = BookedLead.prototype.save;
@@ -96,6 +97,37 @@ test("Owner leadless create opens owner_booking case and sets booking_origin", a
   assert.equal(createdCase!.submission?.lid, undefined);
   assert.equal(result.reconciliation_case_id, String(createdCase!._id));
   assert.equal(result.sheetJob.operation, "owner_booking.create_pending");
+});
+
+test("a no-lead booking filed without a source stores not_provided and a valid pending case", async () => {
+  let savedBooking: { source?: string } | undefined;
+  let caseError: unknown = "not saved";
+  BookedLead.prototype.save = async function save() {
+    savedBooking = this as any;
+    return this;
+  };
+  BookingLeadReconciliationCase.prototype.save = async function save() {
+    caseError = this.validateSync();
+    return this;
+  };
+  await persistLeadlessBookingCreateInTransaction(
+    { ...input, source_company: undefined },
+    {
+      ...prepared,
+      source: "not_provided",
+      resolvedSource: {
+        companySlug: "not_provided",
+        assignment: notProvidedSourceAssignment("form"),
+        channel: "form",
+        label: "not_provided",
+      },
+    },
+    { now: new Date("2026-05-21T12:00:00.000Z") },
+    undefined,
+    { persistSheetSyncIntent: async () => null },
+  );
+  assert.equal(savedBooking!.source, "not_provided");
+  assert.equal(caseError, undefined);
 });
 
 test("Best Relocation import leadless keeps external_sheet_ingestion and no booking_origin", async () => {

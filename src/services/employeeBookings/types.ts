@@ -4,14 +4,15 @@ import type {
   EmployeeBookingAutoMatchRule,
 } from "../../config/domain";
 
+/** Without a stated source only `source_company: "not_provided"` and `channel` are set. */
 export type SourceAssignmentSnapshot = {
-  lead_source_company: mongoose.Types.ObjectId;
-  source_granularity_id: mongoose.Types.ObjectId;
-  source_granularity_key: string;
+  lead_source_company?: mongoose.Types.ObjectId;
+  source_granularity_id?: mongoose.Types.ObjectId;
+  source_granularity_key?: string;
   source_company: string;
-  source_company_label_snapshot: string;
-  source_granularity_label_snapshot: string;
-  crm_source_label_snapshot: string;
+  source_company_label_snapshot?: string;
+  source_granularity_label_snapshot?: string;
+  crm_source_label_snapshot?: string;
   channel: "form" | "call";
 };
 
@@ -66,6 +67,7 @@ export type EvaluatedLeadCandidate = {
     | "exact_granularity"
     | "same_company"
     | "unassigned"
+    | "not_stated"
     | "conflict";
   warnings: string[];
   snapshot: {
