@@ -22,6 +22,7 @@ export type CrmFormLeadPayload = {
   movedte: string;
   notes: string;
   leadno: string;
+  servtypeid: string;
 };
 
 /**

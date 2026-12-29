@@ -79,7 +79,7 @@ test("only Granot's own refusal is final; every other failure is sent again unti
 });
 
 test("submitFormLeadToCrm POSTs to the Granot lead gateway with the urlencoded payload", async () => {
-  const lead = hydrateFormLead();
+  const lead = hydrateFormLead({ local: "local" });
   const calls = stubFetch(() => new Response("OK", { status: 200 }));
 
   await submitFormLeadToCrm(lead);
@@ -97,6 +97,7 @@ test("submitFormLeadToCrm POSTs to the Granot lead gateway with the urlencoded p
   assert.match(body, /lastname=Customer/);
   assert.match(body, /leadno=DT_czj2atkThs/);
   assert.match(body, /notes=LID6a6255e58ad8d/);
+  assert.match(body, /servtypeid=102(&|$)/);
 });
 
 test("submitFormLeadToCrm catches network errors and returns ok=false with status 0 and an error message", async () => {
