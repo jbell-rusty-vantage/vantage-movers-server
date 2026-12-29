@@ -195,31 +195,6 @@ export type InsightsAnalyticsReport = {
   definitions: Record<string, string>;
 };
 
-export type InsightsReviewCard = {
-  id: string;
-  reviewer_name: string;
-  rating: number;
-  review_date: string;
-  excerpt: string;
-  responded: boolean;
-  source: string;
-};
-
-export type InsightsReviewsReport = {
-  generated_at: string;
-  period: InsightsPeriod;
-  comparison: InsightsComparison | null;
-  average_rating: InsightsMetric;
-  new_reviews: InsightsMetric;
-  response_rate: InsightsMetric;
-  all_time: { count: number; average_rating: number | null; response_rate: number | null };
-  stars: Array<{ stars: number; all_time: number; period: number; comparison: number }>;
-  newest: InsightsReviewCard[];
-  monthly: Array<{ month: string; count: number; average_rating: number | null }>;
-  last_ingested_at: string | null;
-  stale: boolean;
-};
-
 export type InsightsAllocationFeedCell = {
   source_company: string;
   source_company_label: string;
