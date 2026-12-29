@@ -10,16 +10,18 @@ const sheetsWith = (tabs: Tab[]) => ({
   spreadsheets: { get: async () => ({ data: { sheets: tabs.map((properties) => ({ properties })) } }) },
 }) as unknown as sheets_v4.Sheets;
 
-test("both the old and new title is a conflict; a writer never silently chooses a tab", async () => {
-  const sheets = sheetsWith([{ sheetId: 2, title: "Duplicates" }, { sheetId: 99, title: "Duplicate Forms" }]);
-  await assert.rejects(resolveCompatibleSheetTitle(sheets, "fixture", "Duplicate Forms"), /sheet_title_conflict/);
-});
+for (const [old, current] of [["Duplicates", "Duplicate Forms"], ["Bad Leads", "Bad Form Leads"]]) {
+  test(`${old} and ${current} together is a conflict; a writer never silently chooses a tab`, async () => {
+    const sheets = sheetsWith([{ sheetId: 2, title: old }, { sheetId: 99, title: current }]);
+    await assert.rejects(resolveCompatibleSheetTitle(sheets, "fixture", current), /sheet_title_conflict/);
+  });
 
-test("a warm writer observes the legacy tab rename without a local cache reset", async () => {
-  const tabs = [{ sheetId: 2, title: "Duplicates" }];
-  const sheets = sheetsWith(tabs);
-  assert.equal(await resolveCompatibleSheetTitle(sheets, "warm-fixture", "Duplicate Forms"), "Duplicates");
-  tabs[0].title = "Duplicate Forms";
-  assert.equal(await resolveCompatibleSheetTitle(sheets, "warm-fixture", "Duplicate Forms"), "Duplicate Forms");
-  assert.equal(await resolveCompatibleSheetTitle(sheets, "warm-fixture", "Duplicates"), "Duplicate Forms");
-});
+  test(`a warm writer observes the rename of ${old} without a local cache reset`, async () => {
+    const tabs = [{ sheetId: 2, title: old }];
+    const sheets = sheetsWith(tabs);
+    assert.equal(await resolveCompatibleSheetTitle(sheets, "warm-fixture", current), old);
+    tabs[0].title = current;
+    assert.equal(await resolveCompatibleSheetTitle(sheets, "warm-fixture", current), current);
+    assert.equal(await resolveCompatibleSheetTitle(sheets, "warm-fixture", old), current);
+  });
+}

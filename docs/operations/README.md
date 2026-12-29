@@ -41,6 +41,6 @@ Follow the [canonical roadmap](SERVICE-OPTIMIZATION-ROADMAP.md) and [current han
 
 ## Retired commands
 
-`scripts/` left the repo on September 24, 2026 (`ce5f856c`). The 52 package commands that still pointed there, mostly finished migrations and prototypes, were removed on December 29, 2026. Service docs mark them "retired command".
+The operator tooling in `scripts/` left the repo on September 24, 2026 (`ce5f856c`). The 52 package commands that still pointed there, mostly finished migrations and prototypes, were removed on December 29, 2026. Service docs mark them "retired command".
 
-To read an old script, use the commit before the removal: `git show ce5f856c~1:scripts/migrations/granot-lifecycle-indexes.ts`. A few left earlier; `git log --all --oneline -- <path>` finds them. The Twilio, moving-carrier ingest and database ping helpers were never committed.
+To read an old script, use the commit before the removal: `git show ce5f856c~1:scripts/migrations/granot-lifecycle-indexes.ts`. Some moved or left earlier, so search by file name: `git log --all --oneline -- '**/twilio-send-sms.ts'`. A few, such as the moving-carrier ingest, were never committed.
