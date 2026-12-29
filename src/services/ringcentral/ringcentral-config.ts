@@ -51,28 +51,6 @@ const BASE_COLLECTION_NAMES: Record<RingCentralCollectionKey, string> = {
   analyticsSnapshots: "ringcentral_analytics_snapshots",
 };
 
-export type RingCentralWebhookFilterMode = "per-number" | "account";
-
-export type RingCentralHybridMode = "A_webhook_only" | "B_cron_only" | "C_hybrid" | "Z_disabled";
-
-export type RingCentralRuntimeConfig = {
-  webhookEnabled: boolean;
-  callLogSyncEnabled: boolean;
-  analyticsReconcileEnabled: boolean;
-  createCallLeads: boolean;
-  shadowCallLeads: boolean;
-  granotAdoptionEnabled: boolean;
-  webhookCallLogValidate: boolean;
-  collectionMode: RingCentralCollectionMode;
-  webhookFilterMode: RingCentralWebhookFilterMode;
-  duplicateWindowHours: number;
-  callLogSyncLookbackMinutes: number;
-  callLogSyncOverlapMinutes: number;
-  callLogSyncRollingLookbackMinutes: number;
-  analyticsEndBufferMinutes: number;
-  hybridMode: RingCentralHybridMode;
-};
-
 function envFlag(name: string, defaultValue: boolean): boolean {
   const raw = process.env[name]?.trim().toLowerCase();
   if (raw === undefined || raw === "") {
@@ -139,24 +117,6 @@ export function isRingCentralGranotAdoptionEnabled(): boolean {
   return envFlag("RINGCENTRAL_GRANOT_ADOPTION_ENABLED", false);
 }
 
-/**
- * Legacy diagnostic flag. Finished Call Log confirmation is mandatory on the
- * webhook path regardless of this value (Owner policy, 2026-10-20).
- */
-export function shouldWebhookCallLogValidate(): boolean {
-  return envFlag("RINGCENTRAL_WEBHOOK_CALL_LOG_VALIDATE", false);
-}
-
-export function getRingCentralWebhookFilterMode(): RingCentralWebhookFilterMode {
-  return process.env.RINGCENTRAL_WEBHOOK_FILTER_MODE?.trim().toLowerCase() === "per-number"
-    ? "per-number"
-    : "account";
-}
-
-export function getRingCentralDuplicateWindowHours(): number {
-  return envInt("RINGCENTRAL_DUPLICATE_WINDOW_HOURS", 24);
-}
-
 export function getRingCentralCallLogSyncLookbackMinutes(): number {
   return envInt("RINGCENTRAL_CALL_LOG_SYNC_LOOKBACK_MINUTES", 30);
 }
@@ -186,42 +146,6 @@ export function getRingCentralCallLogSyncRollingLookbackMinutes(): number {
  */
 export function getRingCentralAnalyticsEndBufferMinutes(): number {
   return envInt("RINGCENTRAL_ANALYTICS_END_BUFFER_MINUTES", 2);
-}
-
-export function resolveRingCentralHybridMode(): RingCentralHybridMode {
-  const webhook = isRingCentralWebhookEnabled();
-  const cron = isRingCentralCallLogSyncEnabled();
-  if (webhook && cron) {
-    return "C_hybrid";
-  }
-  if (webhook) {
-    return "A_webhook_only";
-  }
-  if (cron) {
-    return "B_cron_only";
-  }
-  return "Z_disabled";
-}
-
-export function getRingCentralRuntimeConfig(): RingCentralRuntimeConfig {
-  return {
-    webhookEnabled: isRingCentralWebhookEnabled(),
-    callLogSyncEnabled: isRingCentralCallLogSyncEnabled(),
-    analyticsReconcileEnabled: isRingCentralAnalyticsReconcileEnabled(),
-    createCallLeads: shouldCreateRingCentralCallLeads(),
-    shadowCallLeads: shouldShadowRingCentralCallLeads(),
-    granotAdoptionEnabled: isRingCentralGranotAdoptionEnabled(),
-    webhookCallLogValidate: shouldWebhookCallLogValidate(),
-    collectionMode: getRingCentralCollectionMode(),
-    webhookFilterMode: getRingCentralWebhookFilterMode(),
-    duplicateWindowHours: getRingCentralDuplicateWindowHours(),
-    callLogSyncLookbackMinutes: getRingCentralCallLogSyncLookbackMinutes(),
-    callLogSyncOverlapMinutes: getRingCentralCallLogSyncOverlapMinutes(),
-    callLogSyncRollingLookbackMinutes:
-      getRingCentralCallLogSyncRollingLookbackMinutes(),
-    analyticsEndBufferMinutes: getRingCentralAnalyticsEndBufferMinutes(),
-    hybridMode: resolveRingCentralHybridMode(),
-  };
 }
 
 /**

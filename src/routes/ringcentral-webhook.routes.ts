@@ -1,22 +1,15 @@
-import { Router, type NextFunction, type Request, type Response } from "express";
+import { Router, type Request, type Response } from "express";
 import type { Logger } from "pino";
 import { logger as rootLogger } from "../logger";
 import {
-  findRingCentralCallCandidatesByTelephonySessionId,
-  listRingCentralCallCandidateDecisions,
-  listRingCentralCallCandidates,
   storeRingCentralCallCandidateDecision,
   upsertRingCentralCallCandidateFromEvent,
 } from "../services/ringcentral/call-candidate-store";
 import {
-  findRingCentralCallSession,
-  listRingCentralCallSessionDecisions,
-  listRingCentralCallSessions,
   processRingCentralCallSession,
 } from "../services/ringcentral/call-session-store";
 import type { RingCentralCallSessionDocument } from "../services/ringcentral/call-session-types";
 import {
-  getRingCentralRuntimeConfig,
   isRingCentralWebhookEnabled,
 } from "../services/ringcentral/ringcentral-config";
 import { qualifyWebhookCallFromCallLog } from "../services/ringcentral/webhook-call-log-qualification";
@@ -27,11 +20,9 @@ import {
   recordRingCentralRouteObservation,
   resolveRingCentralInboundRoute,
 } from "../services/operationsRegistry";
-import { listProcessedCalls } from "../services/ringcentral/processed-calls-store";
 import { normalizeRingCentralWebhookPayload } from "../services/ringcentral/webhook-event-normalizer";
 import {
   captureRingCentralWebhookEvent,
-  listRingCentralWebhookEvents,
   previewRingCentralWebhookPayload,
   sanitizeHeaders,
 } from "../services/ringcentral/webhook-capture";
@@ -212,101 +203,6 @@ router.post("/api/webhooks/ringcentral", async (req: Request, res: Response) => 
     });
   }
 });
-
-router.get(
-  "/api/dev/ringcentral/webhook-events",
-  requireRingCentralDebugAccess,
-  async (req: Request, res: Response) => {
-    const limit = parseLimit(req.query.limit);
-    const events = await listRingCentralWebhookEvents(limit);
-    return res.json({ ok: true, provider: "ringcentral", limit, events });
-  },
-);
-
-router.get(
-  "/api/dev/ringcentral/call-candidates",
-  requireRingCentralDebugAccess,
-  async (req: Request, res: Response) => {
-    const limit = parseLimit(req.query.limit);
-    const candidates = await listRingCentralCallCandidates(limit);
-    return res.json({ ok: true, provider: "ringcentral", limit, candidates });
-  },
-);
-
-router.get(
-  "/api/dev/ringcentral/call-candidate-decisions",
-  requireRingCentralDebugAccess,
-  async (req: Request, res: Response) => {
-    const limit = parseLimit(req.query.limit);
-    const decisions = await listRingCentralCallCandidateDecisions(limit);
-    return res.json({ ok: true, provider: "ringcentral", limit, decisions });
-  },
-);
-
-router.get(
-  "/api/dev/ringcentral/call-sessions",
-  requireRingCentralDebugAccess,
-  async (req: Request, res: Response) => {
-    const limit = parseLimit(req.query.limit);
-    const sessions = await listRingCentralCallSessions(limit);
-    return res.json({ ok: true, provider: "ringcentral", limit, sessions });
-  },
-);
-
-router.get(
-  "/api/dev/ringcentral/call-session-decisions",
-  requireRingCentralDebugAccess,
-  async (req: Request, res: Response) => {
-    const limit = parseLimit(req.query.limit);
-    const decisions = await listRingCentralCallSessionDecisions(limit);
-    return res.json({ ok: true, provider: "ringcentral", limit, decisions });
-  },
-);
-
-router.get(
-  "/api/dev/ringcentral/processed-calls",
-  requireRingCentralDebugAccess,
-  async (req: Request, res: Response) => {
-    const limit = parseLimit(req.query.limit);
-    const processedCalls = await listProcessedCalls(limit);
-    return res.json({ ok: true, provider: "ringcentral", limit, processedCalls });
-  },
-);
-
-router.get(
-  "/api/dev/ringcentral/config",
-  requireRingCentralDebugAccess,
-  (_req: Request, res: Response) => {
-    return res.json({
-      ok: true,
-      provider: "ringcentral",
-      config: getRingCentralRuntimeConfig(),
-    });
-  },
-);
-
-router.get(
-  "/api/dev/ringcentral/call-candidates/:telephonySessionId",
-  requireRingCentralDebugAccess,
-  async (req: Request, res: Response) => {
-    const telephonySessionId = getSingleRouteParam(req.params.telephonySessionId);
-    if (!telephonySessionId) {
-      return res.status(400).json({ ok: false, error: "telephonySessionId is required" });
-    }
-
-    const candidates = await findRingCentralCallCandidatesByTelephonySessionId(
-      telephonySessionId,
-    );
-    const session = await findRingCentralCallSession(telephonySessionId);
-    return res.json({
-      ok: true,
-      provider: "ringcentral",
-      telephonySessionId,
-      session,
-      candidates,
-    });
-  },
-);
 
 function getValidationToken(req: Request): string | null {
   const token = req.get("validation-token") ?? req.get("Validation-Token");
@@ -490,42 +386,6 @@ async function ingestSessionLead(
     });
     return "ingest_failed";
   }
-}
-
-function requireRingCentralDebugAccess(
-  req: Request,
-  res: Response,
-  next: NextFunction,
-): void {
-  if (process.env.NODE_ENV !== "production") {
-    next();
-    return;
-  }
-
-  const debugToken = process.env.RINGCENTRAL_DEV_DEBUG_TOKEN?.trim();
-  const providedToken = req.get("x-debug-token")?.trim();
-  if (debugToken && providedToken === debugToken) {
-    next();
-    return;
-  }
-
-  res.status(404).json({ ok: false, error: "Not found" });
-}
-
-function parseLimit(value: unknown): number {
-  const raw = Array.isArray(value) ? value[0] : value;
-  const parsed = typeof raw === "string" ? Number(raw) : NaN;
-  if (!Number.isFinite(parsed)) {
-    return 20;
-  }
-  return Math.max(1, Math.min(100, Math.floor(parsed)));
-}
-
-function getSingleRouteParam(value: unknown): string | null {
-  if (typeof value === "string" && value.trim()) {
-    return value;
-  }
-  return null;
 }
 
 export default router;
