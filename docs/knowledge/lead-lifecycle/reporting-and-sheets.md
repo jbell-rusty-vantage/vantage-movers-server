@@ -62,7 +62,7 @@ Sheet Sync writes only the two Master Sheets. Source Company Sheets import from 
 
 **Source:** `src/config/domain/sheets.ts` `SHEET_TAB_NAMES` L11–L20, headers L52–L75, L101–L117, L119–L135, L137–L147; `src/services/googleSheets/leadReportingTargets.ts:CALL_REPORTING_TARGETS` L6–L10 @ `9955430d`.
 
-The old titles `Duplicates`, `Bad Leads` and `Bad Calls` were renamed on November 3 (`6febe214`) by numeric sheet ID, so their rows survived the rename (`src/services/googleSheets/tabMigration.ts:planLeadTabMigration`). Code still accepts the old Form titles for reads and deletes (`src/services/googleSheets/tabs.ts:RENAMED_FORM_TABS` L30–L33, `resolveCompatibleSheetTitle` L37–L51; `leadReportingTargets.ts:allFormLeadTargets` L54–L62).
+The old titles `Duplicates`, `Bad Leads` and `Bad Calls` were renamed on November 3 (`6febe214`) by numeric sheet ID, so their rows survived the rename. Code still accepts the old Form titles for reads and deletes (`src/services/googleSheets/tabs.ts:RENAMED_FORM_TABS` L30–L33, `resolveCompatibleSheetTitle` L37–L51; `leadReportingTargets.ts:allFormLeadTargets` L54–L62).
 
 ## Routing table
 

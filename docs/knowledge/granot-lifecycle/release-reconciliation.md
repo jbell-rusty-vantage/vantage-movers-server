@@ -63,7 +63,7 @@ Operator script (not applied to production by this change set):
 
 `scripts/migrations/granot-lifecycle-release-cases-into-booking-intake.ts`
 
-Package script: `migration:granot-lifecycle:release-cases-into-booking-intake`.
+Package script (retired): `migration:granot-lifecycle:release-cases-into-booking-intake`.
 
 For each open Release case the planner finds or opens the `{normalized_job_no, action_kind:"booked"}` booking case, appends missing Release evidence (`action: "release"`), keeps/sets `review_existing_booking` when a live official Booking exists, and resolves the Release case with `outcome: "no_action"`, `reason_code: "already_handled_elsewhere"`, `reason_text: "migrated_to_booking_intake"`. It does not invent official Booking or Cancellation writes. Open `release_without_vantage_booking` discrepancies are left historical (`discrepancy.action: "leave_historical"`). Apply requires `--confirm-production` matching the connected name; historical DB is refused.
 

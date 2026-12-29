@@ -67,14 +67,6 @@ const result = await vantageApi({
 });
 ```
 
-```bash
-pnpm api:hit
-pnpm api:hit -- GET /api/v1/form-leads
-pnpm api:hit -- POST /api/v1/form-leads/search --body '{"phone_number":"5551234567"}'
-pnpm api:hit -- GET /api/v1/admin/granot-lifecycle/cases --sign-admin
-pnpm api:hit -- POST /api/v1/form-leads --body '{...}' --i-mean-it
-```
-
 ### Custom script
 
 1. Add `scripts/api/<task>.ts` (not `scripts/migrations/`).

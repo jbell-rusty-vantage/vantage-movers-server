@@ -65,9 +65,9 @@ Access tokens are `{ sub, email, roles, token_version }` (`src/auth/extension/`)
 
 ## Migration
 
-`pnpm migration:extension-user-roles-array` converts leftover singular `role` to `roles[]` (leftover Employee → Sales plus Customer Service). Report is default. Apply is gated (`--apply --confirm-production=<db>`) and increments `token_version` only on converted rows. This desk applied once against the configured database; apply is not a standing production runbook. It does not print passwords or hashes.
+`migration:extension-user-roles-array` (retired command) converts leftover singular `role` to `roles[]` (leftover Employee → Sales plus Customer Service). Report is default. Apply is gated (`--apply --confirm-production=<db>`) and increments `token_version` only on converted rows. This desk applied once against the configured database; apply is not a standing production runbook. It does not print passwords or hashes.
 
-`pnpm migration:extension-user-roles-sales-backfill` remains the earlier email-list remap of selected leftover Employee logins to Sales. It does not create users.
+`migration:extension-user-roles-sales-backfill` (retired command) remains the earlier email-list remap of selected leftover Employee logins to Sales. It does not create users.
 
 `scripts/dev_ops/upsert-extension-user.ts` can still change password, roles, and active outside this HTTP service.
 
