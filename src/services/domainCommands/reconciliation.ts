@@ -1,1 +1,0 @@
-export { attachBookingToLead } from "./bookings";

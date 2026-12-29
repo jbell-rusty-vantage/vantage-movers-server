@@ -68,8 +68,7 @@ before(async () => {
   collection = db.collection<RingCentralCallLogSyncStateDocument>(
     getRingCentralCollectionName("callLogSyncState"),
   );
-  // Disposable test database only. Production index deployment is owned by
-  // `pnpm migration:granot-lifecycle:indexes`.
+  // Disposable test database only. Production index changes need Owner approval.
   await collection.createIndex(RINGCENTRAL_CALL_LOG_SYNC_STATE_KEY_INDEX.key, {
     name: RINGCENTRAL_CALL_LOG_SYNC_STATE_KEY_INDEX.name,
     unique: true,

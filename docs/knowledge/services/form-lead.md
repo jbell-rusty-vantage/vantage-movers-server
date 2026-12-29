@@ -105,7 +105,7 @@ Write only when **all** of these hold:
 
 Fail closed: capture failure aborts Lead create. Attach after Lead persist is also fail-closed: attach failure throws and does not leave a retry that can create a second Form Lead. Same key + existing unattached receipt (`lead_ref` null): refuse another Lead create. Same key + existing `lead_ref` whose Lead still exists: reuse that Lead. No second receipt, Lead, Sheet Sync job, CRM Post, or EntityChange. Authorized capture with a submission key forces the Form Lead write onto the same Mongo transaction so insert + Lead + attach abort together. Unauthorized / missing key / production DB: no receipt write; Lead create continues; the detailed Job Number timeline stays on `WORDPRESS_RECEIPT_UNAVAILABLE` ([`job-number-timeline.md`](./job-number-timeline.md)).
 
-Indexes are report-first: `pnpm migration:wordpress-form-submission-receipts`. Applied on `testvantagemovers` only. Production apply is refused in the CLI.
+Indexes are report-first: `migration:wordpress-form-submission-receipts` (retired command). Applied on `testvantagemovers` only. Production apply is refused in the CLI.
 
 CRM Posting and Sheet Sync tables below are unchanged.
 

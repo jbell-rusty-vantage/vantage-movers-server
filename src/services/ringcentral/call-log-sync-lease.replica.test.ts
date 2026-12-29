@@ -147,8 +147,7 @@ before(async () => {
     change_reason: "Unit 21 synthetic verification",
   });
 
-  // Disposable test database only. Production index deployment stays with
-  // `pnpm migration:granot-lifecycle:indexes`.
+  // Disposable test database only. Production index changes need Owner approval.
   const state = await stateCollection();
   await state.createIndex(RINGCENTRAL_CALL_LOG_SYNC_STATE_KEY_INDEX.key, {
     name: RINGCENTRAL_CALL_LOG_SYNC_STATE_KEY_INDEX.name,

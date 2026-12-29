@@ -17,7 +17,6 @@ applies_to:
   - src/services/googleSheets/projections/formLeadRow.ts
   - src/services/googleSheets/projections/callLeadRow.ts
   - src/services/googleSheets/leadReportingTargets.ts
-  - src/services/googleSheets/tabMigration.ts
   - src/services/sheetSync/writerFence.ts
   - src/services/googleSheets/expectedSheetTabs.ts
   - src/services/googleSheets/sheetContains.ts
@@ -99,7 +98,7 @@ Canonical `SHEET_TAB_NAMES` are Forms, Calls, Duplicate Forms, Duplicate Calls, 
 
 `resolveCompatibleSheetTitle` temporarily uses the existing old Form tab before cutover and resolves historical old-title requests to the new title afterwards. Both titles existing is an explicit topology conflict; writers do not silently pick one. Legacy aliases are never cached, so warm remote isolates observe cutover without an operator-local reset. Canonical resolution/header caches are cleared with `resetEnsuredTabsCache` after migration.
 
-`tabMigration.ts` provides a pure checksummed numeric-ID plan, read-only inspection, and explicit fenced apply. Existing tabs are renamed in place, preserving formatting, filters, protections and history; only the new Bad Call Leads tab is added when needed. The apply helper rejects topology drift/conflicts, repairs headers, verifies topology, and a repeated successful apply does no writes. Legacy source Bad Calls can be renamed in place. Derivative IMPORTRANGE/QUERY strings require a separate inventory/repair and representative readback; the helper does not claim that qualification.
+The November 3 rename ran once by numeric sheet ID, so formatting, filters, protections and history survived. Its helper was removed after the migration. Derivative IMPORTRANGE/QUERY strings need a separate inventory and readback before any future rename.
 
 ## Temporary writer fence
 

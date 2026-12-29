@@ -144,7 +144,7 @@ Retired incident revisions (validated retirement, 2026-11-23, off until enabled)
 
 ## CLI
 
-`package.json` still defines `prototype:job-number-timeline` and `test:prototype:job-number-timeline` under `scripts/prototypes/job-number-timeline/`. `scripts/` has been local-only since ce5f856c (2026-09-24), so the CLI is not in a clean checkout. It is not a supported path.
+The prototype CLI under `scripts/prototypes/job-number-timeline/` left the repo on September 24, 2026, and its commands followed on December 29. It is not a supported path.
 
 ## Related
 
