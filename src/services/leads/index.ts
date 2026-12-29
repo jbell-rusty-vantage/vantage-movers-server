@@ -11,29 +11,14 @@ export {
   beginFormLeadRemoval,
   completeFormLeadIngestion,
   correctFormLead,
-  createFormLead,
-  deleteFormLead,
-  findAllFormLeads,
-  findFormLead,
   findFormLeadForEnrichment,
-  ingestFormLead,
-  listRecentFormLeads,
-  removeFormLead,
-  updateFormLead,
 } from "./formLead.service";
 
 export {
-  beginCallLeadIngestion,
   beginCallLeadRemoval,
   completeCallLeadIngestion,
   correctCallLead,
-  createCallLead,
-  deleteCallLead,
-  findAllCallLeads,
   ingestCallLead,
-  listRecentCallLeads,
-  removeCallLead,
-  updateCallLead,
 } from "./callLead.service";
 
 export {

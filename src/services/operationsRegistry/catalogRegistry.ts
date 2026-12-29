@@ -156,20 +156,6 @@ export async function resolveRegistryMerchantByName(
   return row ? toCatalogItem(documentToCatalogLean(row)) : undefined;
 }
 
-export async function resolveAgentByGranotUsername(
-  value: string | null | undefined,
-  options: { includeInactive?: boolean } = {},
-): Promise<RegistryCatalogItem | undefined> {
-  const username = normalizeGranotCrmUsername(value);
-  if (!username) return undefined;
-  const row = await Agent.findOne({
-    "granot_identity.username": username,
-    ...(options.includeInactive ? {} : { active: true }),
-  })
-    .exec();
-  return row ? toCatalogItem(documentToCatalogLean(row)) : undefined;
-}
-
 export async function createOrUpdateAgent(
   command: AgentRegistryCommand,
   actor: RegistryActorContext,

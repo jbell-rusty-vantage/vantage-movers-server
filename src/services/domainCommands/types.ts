@@ -1,22 +1,6 @@
-import type {
-  CreateBookedLeadInput,
-  CreateCallLeadInput,
-  CreateCancelledLeadInput,
-  CreateFormLeadInput,
-  CreateLeadlessBookingInput,
-} from "../../validation/v1.validation";
-import type { GranotAuthorizedLeadDesiredState } from "../granotLifecycle/authorizedDesiredState";
-import type { GranotLifecycleOfficialBookingDetails } from "../../validation/v1/granotLifecycle.validation";
-import type { CreateLeadFromGranotInput } from "../granotLifecycle/createLeadFromGranot";
-import type { SynchronizeLeadExecution } from "../granotLifecycle/synchronizeLeadTypes";
 import type { ObservationChannel } from "../granotLifecycle/types";
 import { recordSaveSheetSyncReplay } from "../sheetSync/saveSheetSyncCollector";
 import type { DurableActor } from "../durableWork";
-import type { CorrectRecordLinkInput, DiscrepancyNoActionInput, DiscrepancyOwnerCommandResult, ReEvaluateDiscrepancyInput } from "../granotLifecycle/discrepancyOwnerCommands";
-import type {
-  AdoptRingCentralCallInput,
-  MarkRingCentralConvergenceConflictInput,
-} from "../ringcentral/callLeadConvergence.service";
 
 export type CommandOrigin =
   | "external_sheet_ingestion"
@@ -83,73 +67,6 @@ export type CanonicalCommandOperationEvidence = {
   entity_refs: Array<{ model: string; id: string }>;
   warnings?: string[];
 };
-
-export interface CanonicalDomainCommands {
-  reEvaluateGranotDiscrepancy?(input: ReEvaluateDiscrepancyInput): Promise<DiscrepancyOwnerCommandResult>;
-  correctGranotRecordLink?(input: CorrectRecordLinkInput): Promise<DiscrepancyOwnerCommandResult>;
-  resolveGranotDiscrepancyNoAction?(input: DiscrepancyNoActionInput): Promise<DiscrepancyOwnerCommandResult>;
-  createFormLead(input: {
-    data: CreateFormLeadInput;
-    context: CanonicalCommandContext;
-  }): Promise<CompatibilityCanonicalCommandResult>;
-  createCallLead(input: {
-    data: CreateCallLeadInput;
-    context: CanonicalCommandContext;
-  }): Promise<CompatibilityCanonicalCommandResult>;
-  updateSourceOwnedLead(input: {
-    lead_model: "FormLead" | "CallLead";
-    lead_id: string;
-    patch: Record<string, unknown>;
-    context: CanonicalCommandContext;
-  }): Promise<CompatibilityCanonicalCommandResult>;
-  createBookingFromLead(input: {
-    data: CreateBookedLeadInput;
-    context: CanonicalCommandContext;
-  }): Promise<CompatibilityCanonicalCommandResult>;
-  createLeadlessBooking(input: {
-    data: CreateLeadlessBookingInput;
-    context: CanonicalCommandContext;
-  }): Promise<CompatibilityCanonicalCommandResult>;
-  attachBookingToLead(input: {
-    booking_id: string;
-    lead_model: "FormLead" | "CallLead";
-    lead_id: string;
-    expected_revision: number;
-    context: CanonicalCommandContext;
-  }): Promise<CompatibilityCanonicalCommandResult>;
-  createCancellation(input: {
-    data: CreateCancelledLeadInput;
-    context: CanonicalCommandContext;
-  }): Promise<CompatibilityCanonicalCommandResult>;
-  createLeadFromGranot(
-    input: CreateLeadFromGranotInput,
-  ): Promise<CanonicalCommandResult>;
-  synchronizeLeadFromGranot(input: {
-    lead_ref: { model: "FormLead" | "CallLead"; id: string };
-    expected_domain_revision: number;
-    desired_state: GranotAuthorizedLeadDesiredState;
-    context: CanonicalCommandContext;
-    execution: SynchronizeLeadExecution;
-  }): Promise<CanonicalCommandResult>;
-  updateBooking(input: {
-    booking_id: string;
-    expected_domain_revision: number;
-    official_booking_details: GranotLifecycleOfficialBookingDetails;
-    context: CanonicalCommandContext;
-  }): Promise<CanonicalCommandResult>;
-  createReferralBooking(input: {
-    normalized_job_no: string;
-    accepted_observation_id: string;
-    official_booking_details: GranotLifecycleOfficialBookingDetails;
-    context: CanonicalCommandContext;
-  }): Promise<CanonicalCommandResult>;
-  adoptRingCentralCall(
-    input: AdoptRingCentralCallInput,
-  ): Promise<CanonicalCommandResult>;
-  markRingCentralConvergenceConflict(
-    input: MarkRingCentralConvergenceConflictInput,
-  ): Promise<CanonicalCommandResult>;
-}
 
 export class DomainCommandIdempotencyConflictError extends Error {
   readonly code = "DOMAIN_COMMAND_IDEMPOTENCY_CONFLICT";

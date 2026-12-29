@@ -79,11 +79,6 @@ function ringCentralReceiverContext(fill: "answered" | "rep-call", leadId: strin
   };
 }
 
-/** The RingCentral-origin context of a `ringcentral_answered` fill. */
-export function ringCentralAnsweredContext(input: { lead_id: string; telephony_session_id: string; interaction_id: string }): CanonicalCommandContext {
-  return ringCentralReceiverContext("answered", input.lead_id, input.interaction_id, input.telephony_session_id);
-}
-
 /** The RingCentral-origin context of a `ringcentral_rep_call` fill: the call that named the rep. */
 export function ringCentralRepCallContext(input: { lead_id: string; interaction_id: string }): CanonicalCommandContext {
   return ringCentralReceiverContext("rep-call", input.lead_id, input.interaction_id, `call:${input.interaction_id}`);

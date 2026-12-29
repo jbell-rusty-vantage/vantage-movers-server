@@ -7,7 +7,6 @@
 
 export {
   previewCallLeadEnrichment,
-  syncCallLeadEnrichment,
   type CallLeadEnrichmentResult,
   type CallLeadEnrichmentStatus,
   type CallLeadMatchMethod,

@@ -108,24 +108,14 @@ test("[AC-21] transaction-bound internals do not open nested transactions or fin
         "beginFormLeadIngestion",
         "persistTheCorrectionAndRefreshTheBookingChain",
         "beginFormLeadRemoval",
-        "createFormLeadInTransaction",
-        "persistFormLeadUpdateInTransaction",
-        "updateFormLeadInTransaction",
-        "deleteFormLeadInTransaction",
       ],
     },
     {
       file: path.join(__dirname, "../leads/callLead.service.ts"),
       names: [
-        "beginCallLeadIngestion",
         "beginRingCentralCallLeadIngestion",
         "persistTheCorrectionAndRefreshTheBookingChain",
         "beginCallLeadRemoval",
-        "createCallLeadInTransaction",
-        "createRingCentralCallLeadInTransaction",
-        "persistCallLeadUpdateInTransaction",
-        "updateCallLeadInTransaction",
-        "deleteCallLeadInTransaction",
       ],
     },
     {
@@ -167,7 +157,6 @@ test("[AC-21] transaction-bound internals do not open nested transactions or fin
         "../employeeBookings/bookingLeadReconciliation.service.ts",
       ),
       names: [
-        "resolveBookingLeadReconciliationInTransaction",
         "persistBookingLeadReconciliationResolveInTransaction",
       ],
     },

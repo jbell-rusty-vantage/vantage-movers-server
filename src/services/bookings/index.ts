@@ -8,18 +8,13 @@
  */
 
 export {
-  createBookedLead,
   deleteBookedLead,
   findAllBookedLeads,
   populateBookedLead,
-  updateBookedLead,
 } from "./bookedLead.service";
 
-export { createBookedLeadFromSource } from "./bookedLeadFromSource.service";
 
-export { createReferralBooking } from "./referralBooking.service";
 
-export { createLeadlessBooking } from "./leadlessBooking.service";
 
 export {
   claimAvailableLeadForBooking,

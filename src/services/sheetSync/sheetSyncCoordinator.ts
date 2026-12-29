@@ -152,44 +152,6 @@ export async function finalizeSheetSyncDelete(): Promise<void> {
 }
 
 /**
- * Schedules a source-lead sync for a call lead. Exposed so call lead
- * enrichment and reconciliation services can request a row refresh without
- * reaching into the coordinator's job-shape internals.
- */
-export function scheduleCallLeadSheetSync(leadId: string, operation: string): void {
-  scheduleFullSheetSyncProcess({
-    resource: "source_lead",
-    operation,
-    leadModel: "CallLead",
-    leadId,
-  });
-}
-
-/**
- * Schedules a booking-chain sync. Used by booked-call-lead reconciliation
- * after it mutates a booking and its source lead.
- */
-export function scheduleBookingChainSheetSync(bookingId: string, operation: string): void {
-  scheduleFullSheetSyncProcess({
-    resource: "booking_chain",
-    operation,
-    bookingId,
-  });
-}
-
-/**
- * Schedules a booked-row-only sync. Referral bookings use this so they update
- * the Master Booked sheet without trying to refresh a non-existent lead row.
- */
-export function scheduleBookedLeadSheetSync(bookingId: string, operation: string): void {
-  scheduleFullSheetSyncProcess({
-    resource: "booked_lead",
-    operation,
-    bookingId,
-  });
-}
-
-/**
  * Runs the full sheet sync process synchronously. Normally invoked through
  * `scheduleFullSheetSyncProcess`, but exposed for callers that need to await
  * a sync (e.g. tests, scripts, or future synchronous workflows).

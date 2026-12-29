@@ -79,10 +79,6 @@ export function createVantageScopedApiKeyActor(input: {
   };
 }
 
-export function fingerprintScopedApiKey(secret: string): string {
-  return createHash("sha256").update(secret).digest("hex").slice(0, 32);
-}
-
 function compatibilityActorFromAuth(
   auth: VantageAuthContext | undefined,
   req: Request,

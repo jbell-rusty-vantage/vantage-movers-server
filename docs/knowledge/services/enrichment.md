@@ -11,7 +11,6 @@ applies_to:
   - src/services/enrichment/callLeadEnrichmentRows.ts
   - src/routes/v1.routes.ts
   - src/routes/extension-granot-apply.routes.ts
-  - src/services/granotCrmCsv/sync.service.ts
 owners: [team:main-server]
 sources:
   - id: primary
@@ -32,7 +31,7 @@ generated:
 
 # Call Lead Enrichment
 
-**Role:** Preview/sync Granot **Follow Up** row batches onto existing Call Leads. Does not create Call Leads or Bookings. Distinct from booked-jobs reconciliation ([`booked-call-lead-reconciliation.md`](./booked-call-lead-reconciliation.md)).
+**Role:** Preview how Granot **Follow Up** rows match existing Call Leads. It writes nothing. Does not create Call Leads or Bookings. Distinct from booked-jobs reconciliation ([`booked-call-lead-reconciliation.md`](./booked-call-lead-reconciliation.md)).
 
 **System of Record:** MongoDB `call_leads`. Granot rows are an input, not linkage authority.
 
@@ -41,13 +40,13 @@ generated:
 | Route | Function | Persists Call Lead? |
 |-------|----------|---------------------|
 | `POST /api/v1/call-leads/enrichment/preview` (`v1.routes.ts`) | `previewCallLeadEnrichment` | No |
-| `POST /api/v1/call-leads/enrichment/sync` (`extension-granot-apply.routes.ts`) | `applyExtensionGranotItem` — Owner only; body is `lead_snapshot_apply` items | Receipt capture + shared processor. Does **not** call `syncCallLeadEnrichment`. Checked-in Lead-write flags stay false. |
+| `POST /api/v1/call-leads/enrichment/sync` (`extension-granot-apply.routes.ts`) | `applyExtensionGranotItem` — Owner only; body is `lead_snapshot_apply` items | Receipt capture + shared processor. Checked-in Lead-write flags stay false. |
 
-`syncCallLeadEnrichment` remains the write helper for Granot CSV Follow Up ingest (`granotCrmCsv/sync.service.ts`). HTTP automation final-apply also does not call it.
+This service only previews. The write half was deleted in December 2026 because nothing called it.
 
 ## Preview / match (`resolveEnrichmentRow`)
 
-Statuses: `invalid` | `no_match` | `conflict` | `updateable` | `unchanged` (preview). Sync may then emit `updated` or `failed`.
+Statuses: `invalid` | `no_match` | `conflict` | `updateable` | `unchanged`.
 
 1. Parse the CRM row (`parseEnrichmentRow`). `invalid` when neither a normalized phone nor `job_no` remains.
 2. Job first when the row has `job_no` (up to 5). Same source pool rules as below. A Job hit returns here (`job_no_only`) and does not fall through to phone — a Granot mobile that equals another Call Lead’s ANI does not steal the Job Lead.
@@ -58,21 +57,8 @@ Statuses: `invalid` | `no_match` | `conflict` | `updateable` | `unchanged` (prev
 
 Happy path: source-compatible Job or operational/ingested phone match, new `job_no` / location fields → `updateable`. Contact-only Granot card diffs also stay preview `updateable` so HTTP `syncable` still offers them. Skip/fail: no phone and no job → `invalid`; phone exists only on a different assigned Source Company → `conflict` (no write); unknown identifiers → `no_match`.
 
-## Sync (`syncCallLeadEnrichment` — CSV / tests)
-
-Per row, inside a Mongo transaction after re-reading the Call Lead:
-
-- Optional identity guards: `expectedCallLeadId`, `expectedUpdatedAt`, `expectedReceiverAgent` / `targetReceiverAgent`. Drift throws and becomes `failed`.
-- Writes only when preview status is `updateable` or `unchanged` **and** there is a field update or a receiver-agent change. `conflict` / `no_match` / `invalid` do not write (tests cover the assigned-source conflict).
-- Receiver agent uses `applyGranotCrmUsernameReceiverMatch`. `already_linked` warns and does not overwrite. `not_found` warns. `matched` copies the approved snapshots onto the re-read lead.
-- `resolveLeadCplSnapshot` runs only when the update includes `local` or `source_company`.
-- Persist `resource: source_lead`, `operation: call_lead.enrichment.sync`, then `finalizeSheetSync`.
-- `buildUpdate` does not write live phone, name, or email. Leftover CSV has no Observation, so it cannot stamp a valid `granot_contact_snapshot`; incoming contact that is not semantically equal to the stored card is skip+warn (observation-only until lifecycle apply). Persistable `update` never includes the snapshot.
-- Does not write `move_date`. Unknown CRM source labels are skipped with a warning during parse (unless `VANTAGE_TEST_RUNNER=true`, which skips catalog resolve).
-
 ## Related
 
 - [`call-lead.md`](./call-lead.md), [`sheet-sync.md`](./sheet-sync.md)
 - [`extension-apply.md`](../granot-lifecycle/extension-apply.md) — `/enrichment/sync` URL
 - [`granot-http-collector.md`](./granot-http-collector.md)
-- [`granot-crm-csv-s3-sync.mdc`](../../../.cursor/rules/granot-crm-csv-s3-sync.mdc)
