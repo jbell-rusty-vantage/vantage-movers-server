@@ -558,6 +558,9 @@ async function maybeReconcileBooking(input: {
 }): Promise<ReturnType<typeof toProcessorResult> | undefined> {
   const action = input.observation.booking_action?.normalized;
   const actualBookingAction = action === "booked" || action === "release";
+  // A booked row synced from the browser extension only updates its lead (jbell, December 30, 2026). Bookings are filed
+  // in Admin, so it opens no case and no discrepancy.
+  if (input.receipt.observation_channel === "browser_extension") return undefined;
   if (
     !actualBookingAction ||
     !input.observation.identity?.normalized_job_no ||

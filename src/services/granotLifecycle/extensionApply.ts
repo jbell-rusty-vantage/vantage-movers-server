@@ -9,6 +9,10 @@ import {
   type CaptureChannelOperationResult,
 } from "./capture";
 import { claimAndProcessOrPoll, type SyncClaimResult } from "./drainer";
+import { logger } from "../../logger";
+import { normalizeJobNo } from "../bookings/bookingIdentity";
+import { jobHasBooking } from "./formCallPairBooking";
+import { safeLifecycleFailureLog } from "./safeLogging";
 import type { EntityRef, SynchronizationOutcome } from "./types";
 
 export type ExtensionGranotApplyItem = GranotApplyItem;
@@ -41,7 +45,11 @@ export type ExtensionApplyDeps = {
     receiptId: string,
     initiator: DurableActor,
   ) => Promise<SyncClaimResult>;
+  jobHasBooking?: (normalizedJobNo: string) => Promise<boolean>;
 };
+
+export const LEAD_NOT_BOOKED_MESSAGE = "Lead not booked in our system";
+const LEAD_FOUND = new Set<SynchronizationOutcome>(["applied", "linked", "already_current", "stale"]);
 
 const SAFE_MESSAGES: Record<SynchronizationOutcome | "accepted_for_processing", string> = {
   created: "Lead created from Granot evidence",
@@ -90,7 +98,33 @@ export async function applyExtensionGranotItem(
   });
 
   const claimed = await claimAndProcess(captured.receipt_id, input.initiator);
-  return translateClaimResult(input.item, captured.receipt_id, claimed);
+  const result = translateClaimResult(input.item, captured.receipt_id, claimed);
+  return (await isBookedOnlyInGranot(input.item, result, deps.jobHasBooking ?? jobHasBooking))
+    ? { ...result, message: LEAD_NOT_BOOKED_MESSAGE }
+    : result;
+}
+
+/** A Granot booked row whose lead was found, but whose job has no booking in Vantage. */
+async function isBookedOnlyInGranot(
+  item: ExtensionGranotApplyItem,
+  result: ExtensionGranotApplyResult,
+  hasBooking: (normalizedJobNo: string) => Promise<boolean>,
+): Promise<boolean> {
+  if (item.operation_kind !== "booking_action_apply" || !result.outcome || !LEAD_FOUND.has(result.outcome)) return false;
+  const job = normalizeJobNo(String(item.granot_statement.job_no ?? ""));
+  if (!job) return false;
+  try {
+    return !(await hasBooking(job));
+  } catch (error) {
+    // The lead is already saved. Losing the note must not turn the sync into a failure.
+    logger.warn(safeLifecycleFailureLog({
+      error,
+      msg: "granot_lifecycle.extension.booking_lookup_failed",
+      receipt_id: result.receipt_id,
+      observation_channel: "browser_extension",
+    }));
+    return false;
+  }
 }
 
 function translateClaimResult(

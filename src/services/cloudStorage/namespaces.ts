@@ -19,7 +19,8 @@ export const CLOUD_STORAGE_CONTROL_COLLECTION = "cloud_storage_control";
 
 export type CloudStorageNamespace =
   | "granot-history" | "sales-intelligence-packs" | "sales-intelligence-retirement" | "ringcentral-webhook-receipts"
-  | "daily-operations-events" | "domain-records-retirement" | "booking-compare" | "granot-booking-webhooks";
+  | "daily-operations-events" | "domain-records-retirement" | "booking-compare" | "granot-booking-webhooks"
+  | "granot-lead-created-webhooks";
 
 type NamespaceDefinition = {
   bucket: string;
@@ -139,6 +140,15 @@ export const CLOUD_STORAGE_NAMESPACES: Record<CloudStorageNamespace, NamespaceDe
     reuse: { mode: "refuse_released" },
     timeouts: { readMs: 5_000, writeMs: 8_000 },
   },
+  /** Granot lead-created deliveries, kept the same way and also never expiring. Meant for the voice agent's calls later. */
+  "granot-lead-created-webhooks": {
+    bucket: PRIVATE_BACKUP_BUCKET,
+    prefix: "history/granot-lead-created-webhooks/v1/",
+    recoveryDays: 90,
+    holdKeys: {},
+    reuse: { mode: "refuse_released" },
+    timeouts: { readMs: 5_000, writeMs: 8_000 },
+  },
 };
 
 /** Content types of today's objects. */
@@ -252,9 +262,9 @@ export function bookingCompareObjectName(prefix: string, database: string, day: 
   return retirementPackObjectName(prefix, database, day, hash).replace(/\.bson\.gz$/, ".json.gz");
 }
 
-/** One Granot booking webhook delivery: `<prefix><database>/<YYYY-MM-DD>/<HHMMSSmmm>-<sha256>.json`, by UTC capture time. */
-export function granotBookingWebhookObjectName(prefix: string, database: string, capturedAt: Date, hash: string) {
-  if (!GRANOT_DATABASE.test(database) || !HASH.test(hash)) throw new CloudStorageError("invalid_name", "Invalid Granot booking webhook address");
+/** One stored-only Granot webhook delivery: `<prefix><database>/<YYYY-MM-DD>/<HHMMSSmmm>-<sha256>.json`, by UTC capture time. */
+export function granotWebhookObjectName(prefix: string, database: string, capturedAt: Date, hash: string) {
+  if (!GRANOT_DATABASE.test(database) || !HASH.test(hash)) throw new CloudStorageError("invalid_name", "Invalid Granot webhook address");
   const [day, time] = capturedAt.toISOString().split("T");
   return `${prefix}${database}/${day}/${time.replace(/\D/g, "")}-${hash}.json`;
 }
