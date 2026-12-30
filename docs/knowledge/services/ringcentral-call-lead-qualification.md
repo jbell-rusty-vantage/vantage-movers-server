@@ -53,7 +53,7 @@ Use precise parent milliseconds whenever supplied, even when rounded seconds dis
 
 **Completion limitation:** Call Log can expose a running queue call and rewrite it later. `Accepted`, a recording, a party disconnect, or repeated unchanged reads do not prove caller completion. The optional provider `finished` marker is used conservatively: absence is unknown, never true. Such records leave no processed-call entry and are re-vetted in the existing rolling scan. Persistent missing completion evidence is omitted from billing rather than guessed. No environment flag bypasses final Call Log confirmation.
 
-**Inbound mapping:** `ringcentral_inbound_routes` plus effective-dated `ringcentral_inbound_route_assignments`. Each cron run loads one immutable snapshot. `call-lead-sources.ts` remains migration/test seed data only.
+**Inbound mapping:** `ringcentral_inbound_routes` plus effective-dated `ringcentral_inbound_route_assignments`. Each cron run loads one immutable snapshot.
 
 ## 1. Webhook previews (diagnostic only)
 

@@ -177,13 +177,6 @@ export async function resolveLeadSource(
   return { company, granularity };
 }
 
-export async function getCplForLeadSource(
-  input: LeadSourceResolveInput,
-): Promise<number> {
-  const resolution = await resolveLeadSource(input);
-  return resolution.granularity.cpl;
-}
-
 async function seedKnownLeadSourceCompanies(): Promise<void> {
   const Model = getLeadSourceCompanyModel();
   const existing = await Model.find({}, { company_slug: 1 }).lean().exec();

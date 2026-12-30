@@ -119,7 +119,7 @@ CRM Posting and Sheet Sync tables below are unchanged.
 
 ### CPL snapshot
 
-Create/update store `cpl`, `cpl_rate_period`, `cpl_resolution_status` (`resolved` / `missing_rate` / `not_applicable`; Form paths never pass `duplicate`, so a Duplicate Form stores the full `resolved` rate and `duplicate_zero` is Call-only), `cpl_resolved_at`, and `cpl_resolution_version` via `leads/leadCplResolution.ts`. Authority is Operations Registry periods, not `cpl.ts` / `getCplForSource`. Missing coverage emits `lead.cpl.missing_rate`.
+Create/update store `cpl`, `cpl_rate_period`, `cpl_resolution_status` (`resolved` / `missing_rate` / `not_applicable`; Form paths never pass `duplicate`, so a Duplicate Form stores the full `resolved` rate and `duplicate_zero` is Call-only), `cpl_resolved_at`, and `cpl_resolution_version` via `leads/leadCplResolution.ts`. The rates are the dated periods in the Operations Registry. Missing coverage emits `lead.cpl.missing_rate`.
 
 ### Granot lifecycle boundary
 

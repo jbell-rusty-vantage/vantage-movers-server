@@ -10,8 +10,8 @@ import {
  *
  * This module deliberately holds no `process.env` reads so it can be
  * imported from tests, scripts, and validation without requiring runtime
- * env configuration. CPL values (the only previously env-derived per-source
- * fields) live in `./cpl.ts` and are looked up via `getCplForSource`.
+ * env configuration. Lead costs come from the dated CPL periods, resolved by
+ * `services/leads/leadCplResolution.ts`.
  */
 
 export const SOURCE_COMPANIES = [
