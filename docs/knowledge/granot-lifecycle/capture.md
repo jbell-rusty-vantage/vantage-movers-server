@@ -44,9 +44,20 @@ generated:
 |------|-------------------|
 | `POST /api/webhooks/granot/lead-created` | `lead_created` |
 | `POST /api/webhooks/granot/priority-updated` | `priority_updated` |
-| `POST /api/webhooks/granot/booking-status-changed` | `booking_status_changed` |
+| `POST /api/webhooks/granot/booking-status-changed` | `booking_status_changed`: [stored in Cloud Storage only](#booking-events-are-stored-only) |
 
 `event_type` in the `202` body is the invoked route class, never payload authority.
+
+### Booking events are stored only
+
+Since December 29, 2026 (jbell), a booking-status-changed delivery never reaches MongoDB. `storeBookingWebhook.ts` writes one JSON object per delivery to the private archive bucket and returns `202`. There is no receipt row, no queue wake-up, no Lead effect, no To finish case and no Daily Operations count. If the bucket write fails, the route returns `503` and Granot can send it again.
+
+- **Where:** `gs://vantage-mongodb-backups-496816/history/granot-booking-webhooks/v1/vantagemovers/<YYYY-MM-DD>/<HHMMSSmmm>-<sha256>.json`, by UTC arrival time.
+- **What:** the same evidence a Mongo receipt holds: event class, arrival time, authentication method, allowlisted headers and the payload with the credential removed. Payloads contain customer details.
+- **How long:** nothing expires them. No bucket rule covers the folder.
+- **Read one day:** `gcloud storage cat "gs://vantage-mongodb-backups-496816/history/granot-booking-webhooks/v1/vantagemovers/2027-01-15/*.json"`
+
+`lead_created` and `priority_updated` are unchanged and will work as before if Granot turns its webhooks on again. The browser extension still opens booking cases.
 
 ## Authentication
 

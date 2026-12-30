@@ -8,6 +8,8 @@ import {
   type GranotObservationReceiptInsert,
 } from "./capture";
 import type { DurableActor } from "../durableWork/types";
+import { CLOUD_STORAGE_NAMESPACES, createFakeBucket, storeForNamespace } from "../cloudStorage";
+import { storeGranotBookingWebhook } from "./storeBookingWebhook";
 import {
   getGranotLifecycleReceiptsTotal,
   resetGranotLifecycleMetrics,
@@ -119,6 +121,28 @@ test("[AC-02] identical webhook deliveries stay distinct receipts and may share 
   assert.equal(persisted.length, 2);
   assert.equal(persisted[0]?.payload_sha256, persisted[1]?.payload_sha256);
   assert.deepEqual(persisted[0]?.payload, persisted[1]?.payload);
+});
+
+test("a booking webhook becomes one readable object by day, without its credential or a recovery clock", async () => {
+  const namespace = "granot-booking-webhooks";
+  const bucket = createFakeBucket();
+  const store = storeForNamespace({ ...CLOUD_STORAGE_NAMESPACES[namespace], namespace, source: "default" }, bucket);
+  const { receipt_id } = await storeGranotBookingWebhook({
+    ...webhookInput(),
+    route_event_class: "booking_status_changed",
+    payload: { event_type: "booked", job_no: "567632", "x-api-secret": "synthetic-secret" },
+  }, store);
+
+  const { items } = await store.list({ prefix: store.prefix });
+  assert.equal(items.length, 1);
+  assert.match(items[0]!.name, /^history\/granot-booking-webhooks\/v1\/\w+\/2026-08-17\/160000000-[a-f0-9]{64}\.json$/);
+  assert.ok(items[0]!.name.endsWith(`/${receipt_id}.json`));
+  assert.equal(items[0]!.recoveryClockStartedAt, undefined);
+  const text = bucket.peek(items[0]!.name)!.bytes.toString();
+  assert.equal(text.includes("synthetic-secret"), false);
+  const saved = JSON.parse(text);
+  assert.deepEqual([saved.route_event_class, saved.captured_at, saved.payload.event_type, saved.payload.job_no],
+    ["booking_status_changed", capturedAt.toISOString(), "booked", "567632"]);
 });
 
 test("[AC-01] capture refuses an unproven authentication method before persist", async () => {
