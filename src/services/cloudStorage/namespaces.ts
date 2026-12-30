@@ -19,7 +19,7 @@ export const CLOUD_STORAGE_CONTROL_COLLECTION = "cloud_storage_control";
 
 export type CloudStorageNamespace =
   | "granot-history" | "sales-intelligence-packs" | "sales-intelligence-retirement" | "ringcentral-webhook-receipts"
-  | "daily-operations-events" | "domain-records-retirement" | "booking-compare";
+  | "daily-operations-events" | "domain-records-retirement" | "booking-compare" | "granot-booking-webhooks";
 
 type NamespaceDefinition = {
   bucket: string;
@@ -127,10 +127,22 @@ export const CLOUD_STORAGE_NAMESPACES: Record<CloudStorageNamespace, NamespaceDe
     sealedNames: /\/\d{4}-\d{2}-\d{2}\/[a-f0-9]{64}\.json\.gz$/,
     timeouts: { readMs: 15_000, writeMs: 30_000 },
   },
+  /**
+   * Granot booking-status-changed deliveries, one JSON object each (docs/knowledge/granot-lifecycle/capture.md). The only
+   * copy: nothing starts their recovery clock and no bucket rule covers the prefix, so they never expire.
+   */
+  "granot-booking-webhooks": {
+    bucket: PRIVATE_BACKUP_BUCKET,
+    prefix: "history/granot-booking-webhooks/v1/",
+    recoveryDays: 90,
+    holdKeys: {},
+    reuse: { mode: "refuse_released" },
+    timeouts: { readMs: 5_000, writeMs: 8_000 },
+  },
 };
 
 /** Content types of today's objects. */
-export const CONTENT_TYPES = { granotHistory: "application/octet-stream", pack: "application/gzip", catalog: "application/json" } as const;
+export const CONTENT_TYPES = { granotHistory: "application/octet-stream", pack: "application/gzip", catalog: "application/json", json: "application/json" } as const;
 
 export type ResolvedNamespace = NamespaceDefinition & { namespace: CloudStorageNamespace; source: "default" | "mongo" };
 
@@ -238,6 +250,13 @@ export function retirementPackObjectName(prefix: string, database: string, day: 
 /** Booking Compare result address: `compare/booking/v1/<database>/<YYYY-MM-DD>/<sha256>.json.gz`, content-addressed. */
 export function bookingCompareObjectName(prefix: string, database: string, day: string, hash: string) {
   return retirementPackObjectName(prefix, database, day, hash).replace(/\.bson\.gz$/, ".json.gz");
+}
+
+/** One Granot booking webhook delivery: `<prefix><database>/<YYYY-MM-DD>/<HHMMSSmmm>-<sha256>.json`, by UTC capture time. */
+export function granotBookingWebhookObjectName(prefix: string, database: string, capturedAt: Date, hash: string) {
+  if (!GRANOT_DATABASE.test(database) || !HASH.test(hash)) throw new CloudStorageError("invalid_name", "Invalid Granot booking webhook address");
+  const [day, time] = capturedAt.toISOString().split("T");
+  return `${prefix}${database}/${day}/${time.replace(/\D/g, "")}-${hash}.json`;
 }
 
 /**

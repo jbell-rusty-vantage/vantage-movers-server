@@ -57,6 +57,8 @@ generated:
 - Still to migrate: `ops/granot-release-archive-generation.ts` (its reference check is now `archiveObjectReferenced` in `src/`), the Sales Intelligence packs and the operator readers under `ops/` that build their own client.
 - The real-bucket proof has not been run. **The Nov 23 attempt (Owner-approved) was blocked before any write.** Creating the disposable bucket in the test project `just-cosmos-437222-b7` returned 403 *"The billing account for the owning project is disabled"*. No bucket or object was created, and `vantage-sheets-496816` was not touched. See [running the proof](#running-the-real-bucket-proof-owner-or-operator).
 
+**`granot-booking-webhooks` namespace (2026-12-29).** Prefix `history/granot-booking-webhooks/v1/`, one plain JSON object per Granot booking webhook delivery. It is the only copy, so nothing starts a recovery clock and no bucket rule covers the prefix. [Capture](../granot-lifecycle/capture.md#booking-events-are-stored-only).
+
 **`booking-compare` namespace (2026-12-21).** Prefix `compare/booking/v1/`, **30** recovery days, sealed at birth (`<db>/<YYYY-MM-DD>/<sha256>.json.gz`), no holds. Recomputable results of [Booking Compare](booking-compare.md); only the newest has a locator (`booking_compare_state`). The bucket rule is added by `pnpm compare:booking install`.
 
 **`daily-operations-events` namespace (2026-11-23).** Prefix `history/daily-operations-events/v1/`, 90 recovery days, the same sealed pack shape. Used by validated retirement of closed-day Daily Operations Events ([Daily Operations](daily-operations.md#closed-day-retirement-and-the-dedupe-fence)); its catalog is `daily_operations_event_archive_packs`. The bucket rule is added by `pnpm dailyops:event-retirement install`.
