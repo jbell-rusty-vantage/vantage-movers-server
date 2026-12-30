@@ -293,7 +293,7 @@ Server reporting excludes all of these from billing, Insights and the sibling ga
 | Call Log sync window, lease, oldest-first | `ringcentral/call-log-sync.service.test.ts` (replica: `call-log-sync-lease.replica.test.ts`) |
 | Mint guard, closed create paths | `leads/callLead.service.test.ts`, `granotLifecycle/createLeadFromGranot.test.ts`, `validation/v1.validation.test.ts`; the "Only RingCentral can create Call Leads" Granot check is only in `granotLifecycle/createLeadFromGranot.replica.test.ts` (not run) |
 | Admission branches | `leads/callLeadAdmission.test.ts` |
-| Final result watermark | `domainCommands/ringcentralFinalResult.test.ts`, `ops/best-relocation-retirement/callBackfill.test.ts` |
+| Final result watermark | `domainCommands/ringcentralFinalResult.test.ts` |
 | Move date recovery | `granotLifecycle/callLeadMoveDateRepair.test.ts` (replica: `ops/sales-outreach/call-lead-move-dates.replica.ts`) |
 | Excluded Call plans no Sheet write | `sheetSync/drainer/jobPlanner.test.ts` L433–L441 covers the `created_on_unmatched` branch only; the missing-admission branch (`jobPlanner.ts` L171) has no test (gap) |
 

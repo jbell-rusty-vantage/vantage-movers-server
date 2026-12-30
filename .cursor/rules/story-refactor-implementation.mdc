@@ -1,6 +1,6 @@
 ---
 description: Before a major feature or story-refactor implementation, decide naming and module shape, then follow the story-refactor skill
-globs: src/services/**/*.ts,src/routes/**/*.ts,.cursor/story-refactor-workspace/recommendations/**/*.md,.cursor/story-implementation-workspace/**/*.md
+globs: src/services/**/*.ts,src/routes/**/*.ts,.cursor/story-implementation-workspace/**/*.md
 alwaysApply: false
 ---
 
@@ -26,7 +26,6 @@ Then follow the workspace skill
 - Do not silently fix a flagged ADR in the same pass.
 - Tests name the operation and stay on the public interface.
 - Optional explore subagent first; **required** review subagent after.
-- Stamp `.cursor/story-implementation-workspace/` only. Never write
-  recommendations or `TRAVERSAL.md` in `story-refactor-workspace/`.
+- Stamp `.cursor/story-implementation-workspace/` only.
 - Update the matching knowledge Service and the glob-scoped rule that
   already owns the file.
