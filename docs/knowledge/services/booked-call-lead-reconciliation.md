@@ -24,10 +24,9 @@ generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T02:54:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/reconciliation/bookedCallLeadReconciliation.service.ts`  
-**Domain terms used:** [Call Lead Enrichment](../../../../CONTEXT.md), [Booking Chain](../../../../CONTEXT.md), [Sheet Sync](../../../../CONTEXT.md), [Job Number](../../../../CONTEXT.md), [Granot CRM](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md)
+**Domain terms used:** [Call Lead Enrichment](../../operations/shared-glossary.md), [Booking Chain](../../operations/shared-glossary.md), [Sheet Sync](../../operations/shared-glossary.md), [Job Number](../../operations/shared-glossary.md), [Granot CRM](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md)
 
 # Booked Call Lead Reconciliation
 
@@ -158,4 +157,4 @@ Lead change keys use `lead.*`. Booking keys use `booking.*`.
 | `bookings/` | Booking creation, mirror, `booking_chain` sync |
 | [`call-lead.md`](./call-lead.md) | Call lead create/update semantics |
 | [`google-sheets.md`](./google-sheets.md) | Projections behind sheet sync jobs |
-| [`granot-crm-csv-s3-sync.mdc`](../../../.cursor/rules/granot-crm-csv-s3-sync.mdc) | CSV ingest + sync orchestration |
+| `granot-crm-csv-s3-sync.mdc` | CSV ingest + sync orchestration |

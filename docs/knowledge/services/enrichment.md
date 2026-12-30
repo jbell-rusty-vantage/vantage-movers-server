@@ -24,10 +24,9 @@ generated:
   by: process:docs-keeper
   at: 2026-09-04T20:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)
 **Primary code:** `src/services/enrichment/callLeadEnrichment.service.ts`, `src/services/enrichment/callLeadEnrichmentRows.ts`
-**Domain terms used:** [Call Lead Enrichment](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [Job Number](../../../../CONTEXT.md), [Sheet Sync](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md)
+**Domain terms used:** [Call Lead Enrichment](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [Job Number](../../operations/shared-glossary.md), [Sheet Sync](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md)
 
 # Call Lead Enrichment
 
