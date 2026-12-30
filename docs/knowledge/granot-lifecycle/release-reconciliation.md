@@ -31,7 +31,7 @@ generated:
 
 | Question | Now |
 | --- | --- |
-| Where does a Granot Release go? | A browser-extension Release opens or refreshes the ordinary booking case: [booking reconciliation](./booking-reconciliation.md). A Release webhook is [stored as evidence only](./capture.md). |
+| Where does a Granot Release go? | A browser-extension Release would only update its Lead and opens no case ([extension apply](./extension-apply.md)). A Release webhook is [stored as evidence only](./capture.md). |
 | How is a cancellation recorded? | From the booking case, `POST /api/v1/admin/granot-lifecycle/booking-cases/:id/confirm-cancellation`, or Record cancellation in Admin. |
 | What about identity conflicts on a Release? | Still a Granot Release Discrepancy (`discrepancies.ts`). Correcting one opens the ordinary booking case. |
 | Can old Release cases be read? | Yes. `kind=release` in the case list and detail, and the job timeline. They are read-only. The collection was not dropped. |

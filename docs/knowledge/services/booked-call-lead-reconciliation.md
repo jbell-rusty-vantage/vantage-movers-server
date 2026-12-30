@@ -39,7 +39,7 @@ Import from `src/services/reconciliation/`.
 | Route | Function | Persists? |
 |-------|----------|-----------|
 | `POST /api/v1/call-leads/booked-reconciliation/preview` | `previewBookedCallLeadReconciliation` | No — dry-run per row |
-| `POST /api/v1/call-leads/booked-reconciliation/sync` | Owner extension receipt apply (`extensionApply.ts`) | Captures a receipt. A Booked or Release opens or refreshes the [booking intake](../granot-lifecycle/booking-reconciliation.md); it writes no Booking |
+| `POST /api/v1/call-leads/booked-reconciliation/sync` | Owner extension receipt apply (`extensionApply.ts`) | Captures a receipt and updates the Lead only (jbell, December 30, 2026). It opens no booking intake and writes no Booking. File the sale in Admin: [how a booking gets in](../lead-lifecycle/booking-intake.md) |
 
 This service only previews. Extension `/sync` accepts only `operation_kind: booking_action_apply` (`extension-granot-apply.routes.ts`).
 
