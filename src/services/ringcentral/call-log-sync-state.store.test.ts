@@ -38,8 +38,6 @@ const LEASE_MS = RINGCENTRAL_CALL_LOG_LEASE_DURATION_MS;
 
 const emptyTelemetry = {
   runtimeMs: 1200,
-  adoptedCount: 0,
-  adoptionConflictCount: 0,
   throttledCount: 0,
 };
 
@@ -210,7 +208,7 @@ test("[AC-17] Mongo state lease elects exactly one winner", async (t) => {
       processedCount: 4,
       qualifiedCount: 2,
       leadActionCount: 1,
-      telemetry: { ...emptyTelemetry, adoptedCount: 2, throttledCount: 1 },
+      telemetry: { ...emptyTelemetry, throttledCount: 1 },
       now: at(1_000),
     });
 
@@ -224,7 +222,6 @@ test("[AC-17] Mongo state lease elects exactly one winner", async (t) => {
     // A cleanly released lease is not a recovery.
     assert.equal(claim.recovered, false);
     assert.deepEqual(claim.state?.lastSyncTo, at(1_000));
-    assert.equal(claim.state?.last_adopted_count, 2);
     assert.equal(claim.state?.last_throttled_count, 1);
   });
 
@@ -263,7 +260,7 @@ test("[AC-17] Mongo state lease elects exactly one winner", async (t) => {
       processedCount: 99,
       qualifiedCount: 99,
       leadActionCount: 99,
-      telemetry: { ...emptyTelemetry, adoptedCount: 99 },
+      telemetry: { ...emptyTelemetry, throttledCount: 99 },
       now: at(3_000),
     });
     assert.equal(finalized, false);
@@ -287,7 +284,7 @@ test("[AC-17] Mongo state lease elects exactly one winner", async (t) => {
     assert.equal(stored?.lease_owner, successor);
     assert.deepEqual(stored?.lastSyncTo, at(1_000));
     assert.equal(stored?.lastRunStatus, "success");
-    assert.equal(stored?.last_adopted_count, 0);
+    assert.equal(stored?.last_throttled_count, 0);
   });
 
   await t.test("full success advances the cursor, records telemetry, clears the lease", async () => {
@@ -303,8 +300,6 @@ test("[AC-17] Mongo state lease elects exactly one winner", async (t) => {
       leadActionCount: 2,
       telemetry: {
         runtimeMs: 4321.9,
-        adoptedCount: 1,
-        adoptionConflictCount: 1,
         throttledCount: 0,
       },
       now: at(5_000),
@@ -316,8 +311,6 @@ test("[AC-17] Mongo state lease elects exactly one winner", async (t) => {
     assert.equal(stored?.lastRunStatus, "success");
     assert.equal(stored?.lastError, null);
     assert.equal(stored?.last_runtime_ms, 4321);
-    assert.equal(stored?.last_adopted_count, 1);
-    assert.equal(stored?.last_adoption_conflict_count, 1);
     assert.equal(stored?.last_throttled_count, 0);
     assert.equal("lease_owner" in (stored ?? {}), false);
     assert.equal("leased_until" in (stored ?? {}), false);

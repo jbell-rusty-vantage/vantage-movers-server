@@ -48,7 +48,6 @@ const REQUIRED_EXTRA_FILES = [
   "src/services/leads/leadProvenance.replica.test.ts",
   "src/services/ringcentral/call-log-sync-state.store.test.ts",
   "src/services/ringcentral/call-log-sync-lease.replica.test.ts",
-  "src/services/ringcentral/callLeadConvergence.replica.test.ts",
 ] as const;
 /** Proofs that assert Sheet Sync outbox rows: they need `SHEET_SYNC_MODE=queued`, so they run in the second pass only. */
 const QUEUED_EFFECT_FILES = [
@@ -131,7 +130,6 @@ function runFiles(files: readonly string[], sheetSyncMode: "disabled" | "queued"
         GRANOT_LIFECYCLE_EMAIL_ENABLED: "false",
         MONGO_DB_NAME: database,
         RINGCENTRAL_COLLECTION_MODE: "test",
-        RINGCENTRAL_GRANOT_ADOPTION_ENABLED: "true",
         SHEET_SYNC_MODE: sheetSyncMode,
       },
     },

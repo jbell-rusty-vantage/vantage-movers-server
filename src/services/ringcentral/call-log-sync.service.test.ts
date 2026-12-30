@@ -8,7 +8,6 @@ import type { RingCentralCallLogSyncStateDocument } from "./call-log-sync-state.
 import type { RingCentralCallLogVetResult } from "./call-log-vetting";
 import type { RingCentralRouteResolution } from "../operationsRegistry";
 import {
-  getRingCentralAdoptionsTotal,
   getRingCentralCallLogRuntimeMsSamples,
   resetRingCentralMetrics,
 } from "./ringcentral-metrics";
@@ -82,7 +81,6 @@ function ingestResult(
     callLeadId: null,
     telephonySessionId: null,
     callLogId: null,
-    convergenceOutcome: "not_found",
     ...overrides,
   };
 }
@@ -334,12 +332,11 @@ test("[AC-17] a complete successful run advances the cursor exactly once", async
   const { calls, deps } = harness({
     pages: [[qualifiedVet(1), qualifiedVet(2)]],
     ingestResults: [
-      ingestResult({ action: "lead_adopted", convergenceOutcome: "adopted" }),
+      ingestResult({ action: "lead_created" }),
       ingestResult({
         action: "lead_created_duplicate",
         duplicate: true,
         duplicateReason: "same_caller_within_window",
-        convergenceOutcome: "conflict",
       }),
     ],
   });
@@ -353,21 +350,15 @@ test("[AC-17] a complete successful run advances the cursor exactly once", async
   assert.deepEqual(success.syncTo, calls.claims[0]?.now);
   assert.equal(success.processedCount, 2);
   assert.equal(success.qualifiedCount, 2);
-  assert.equal(success.leadActionCount, 1);
-  assert.equal(success.telemetry.adoptedCount, 1);
-  assert.equal(success.telemetry.adoptionConflictCount, 1);
+  assert.equal(success.leadActionCount, 2);
   assert.equal(success.telemetry.throttledCount, 0);
   assert.ok(Number.isInteger(success.telemetry.runtimeMs));
   assert.ok(success.telemetry.runtimeMs >= 0);
 
-  assert.equal(summary.adoptedRecords, 1);
-  assert.equal(summary.adoptionConflicts, 1);
-  assert.equal(summary.leadsCreated, 1);
+  assert.equal(summary.leadsCreated, 2);
   assert.equal(summary.duplicatesFlagged, 1);
-  assert.equal(summary.ingestActions.lead_adopted, 1);
+  assert.equal(summary.ingestActions.lead_created, 1);
   assert.equal(summary.ingestActions.lead_created_duplicate, 1);
-  assert.equal(getRingCentralAdoptionsTotal("adopted"), 1);
-  assert.equal(getRingCentralAdoptionsTotal("conflict"), 1);
   assert.equal(getRingCentralCallLogRuntimeMsSamples().length, 1);
   assert.ok(eventKeys().includes("ringcentral.call_log_sync.completed"));
 });

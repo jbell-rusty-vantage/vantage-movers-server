@@ -17,9 +17,7 @@ export async function verifyTrustedRingCentralTelephonyProvenance(
     connection ===
     `ringcentral:call_log_sync:${telephonySessionId}`
   ) {
-    // Call Log qualification is performed inside the server's shared ingest
-    // seam. The adoption command independently revalidates the active route,
-    // call start, scope, and bounded identity inside its transaction.
+    // Call Log qualification is performed inside the server's shared ingest seam.
     return true;
   }
   const session = await findRingCentralCallSession(telephonySessionId);
