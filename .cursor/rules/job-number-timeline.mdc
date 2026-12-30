@@ -1,6 +1,6 @@
 ---
 description: Job Number timeline enhancement — production module, read-only projection, no prototype imports from src/
-globs: src/services/jobNumberTimeline/**/*,src/routes/job-number-timeline-admin.routes.ts,scripts/prototypes/job-number-timeline/**/*,docs/job-number-timeline/**/*.md,docs/knowledge/services/job-number-timeline.md
+globs: src/services/jobNumberTimeline/**/*,src/routes/job-number-timeline-admin.routes.ts,docs/knowledge/services/job-number-timeline.md
 alwaysApply: false
 ---
 

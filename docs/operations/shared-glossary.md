@@ -1,6 +1,6 @@
 # Vantage Movers Platform
 
-Vantage Movers captures moving sales opportunities from partner source companies, tracks them through quoting and booking, and reports outcomes to the owner. This glossary is shared across all Vantage codebases.
+Vantage Movers captures moving sales opportunities from partner source companies, tracks them through quoting and booking, and reports outcomes to the owner. This glossary is shared across all Vantage codebases. **This file is the original:** change a term here. Words for retired features are left out; git history has them.
 
 ## Language
 
@@ -63,7 +63,7 @@ The exact legacy text recorded in the Booked Deals `Lead Source` field. It is so
 _Avoid_: Source Company or Source Granularity (until an explicit reviewed mapping exists)
 
 **Main Site**:
-The Source Company for Vantage's own traffic — organic search and in-house digital marketing, not a paid partner campaign. CPL is zero. A dedicated domain and Next.js site for Main Site are planned but not yet live; until then Main Site leads use the same ingestion path with `main_site` attribution.
+The Source Company for Vantage's own traffic — organic search and in-house digital marketing, not a paid partner campaign. CPL is zero. Its website is www.vantagehomemovers.com (`apps/main-site` in the websites repository). Its leads carry `main_site` attribution.
 _Avoid_: Partner landing page, main website (unqualified)
 
 **Paid Overflow**:
@@ -188,16 +188,6 @@ _Avoid_: CRM Lead Reference, Lead ID, ref no (unqualified)
 Source company + phone number. The practical identifier for finding or creating a Call Lead during Ring Central call-log ingestion, before job number or other CRM enrichment is available. Nearly as important as Lead ID for call-lead workflows.
 _Avoid_: Call lead ID (when meaning Lead ID alone)
 
-### Conversations
-
-**Lead Conversation**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. The durable record of one telephone conversation matched to a Form Lead or a Call Lead, with its recording pointer, redacted transcript, and sectioned summary. It is evidence attached to the Lead, not a field on the Lead or the Booking.
-_Avoid_: Call (when meaning this record), call summary, transcript record, conversation on the booking
-
-**Conversation Match**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. How a Lead Conversation was attached to a Lead — telephony session, call log id, form-lead phone-and-time window, or owner attach.
-_Avoid_: Call matching (ambiguous with Caller Match Key)
-
 ### Bookings
 
 **Booking**:
@@ -209,7 +199,7 @@ A simplified employee intake command that creates a Booking before asking the ba
 _Avoid_: Employee booking (ambiguous with the resulting Booking), booked-lead form
 
 **Precise Booking Form**:
-The Owner `/bookings/new` command that creates a Booking from a selected Form Lead, a Call Lead Job Number, a Referral, or as a Leadless Booking.
+The Admin form at `/bookings/precise` that creates a Booking from a selected Form Lead, a Call Lead Job Number, a Referral, or as a Leadless Booking. The everyday form is Book lead, at `/bookings/new`.
 _Avoid_: Booked-lead form (when the Owner desk is meant), Employee Booking Submission
 
 **Exact Job Booking Attach**:
@@ -247,10 +237,6 @@ _Avoid_: Accept webhook, approve lead, reconcile booking
 **Connect Booking to Lead**:
 The owner-authorized command that attaches one eligible stored Lead — a Lead that is not already part of a Booking — to an already-created Leadless Booking. It does not create a Lead or a Booking.
 _Avoid_: Booking Lead Reconciliation, Confirm Granot Booking, attach existing (employee case action)
-
-**Granot Reconciliation Notification**:
-An optional delivery that points the owner to a newly opened Granot reconciliation case. The dashboard case is the work item; an email is only a deduplicated projection and is disabled by default.
-_Avoid_: Granot Booking Reconciliation Case, Operational Incident, booking alert (unqualified)
 
 **Leadless Booking**:
 A Booking with no Form Lead or Call Lead attached. Used when a sale is recorded without an originating lead, including Confirm Granot Booking when the Owner does not select a Lead and no High-Confidence Booking Lead exists.
@@ -299,32 +285,20 @@ _Avoid_: Available merchant, enabled merchant
 ### Applications
 
 **Landing Page**:
-A partner-attributed Vantage quote-form page for a Source Company (Top10, TBM, etc.) — carries Tracking Reference (`?ref_no=`) and triggers Form Lead Ingestion on submit. Partner-facing URLs run on WordPress today. A Next.js client is deployed but not yet supplied to source companies as the official URL, so it is not integrated into full partner operations. Distinct from **Main Site** (Vantage's own traffic).
+A partner-attributed Vantage quote-form page for a Source Company (Top10, TBM, etc.) — carries Tracking Reference (`?ref_no=`) and triggers Form Lead Ingestion on submit. vantagemoves.com serves `/`, `/top10`, `/tbm` and `/tbm-primes` (`apps/clients` in the websites repository). Older WordPress pages still send forms too. Distinct from **Main Site** (Vantage's own traffic).
 _Avoid_: Website (too broad), quote form (the form is on the page, not the page itself), Main Site
 
 **Admin Dashboard**:
 The internal web application (vantage-admin) where the owner and operators search leads, record bookings and cancellations, mark bad form leads, manage active agents and merchants, and view analytics. (Workflow Observational was retired from it in the 2026-10 slimming.) Distinct from the Granot browser extension and from source-company landing pages.
 _Avoid_: Admin (unqualified — may mean extension Owner role), back office
 
-**Workflow Observational**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. The Admin Dashboard area for server workflow and integration health — operational events, incidents, operational reports, notification delivery, and sheet sync status. Monitoring of how the server and its integrations behave; not business analytics and not the lead/booking operational tables. Admin nav label is "Observational" (shorthand).
-_Avoid_: Observational (unqualified — may include non-workflow UI later), Observability (implementation term)
-
 **Daily Operations**:
-The Owner-only Admin Dashboard workspace for the current New York business day's Lead, Granot webhook, Lead Message, intake, Booking, and Cancellation activity, plus running counts and pace versus yesterday and the day before at this hour. Shown as category panels on `/daily`, plus a complementary Arrivals rail of newest facts. Not tabs and not a mixed firehose as the only view.
+The Admin board for the current New York business day's Lead, Granot, Lead Message, intake, Booking and Cancellation activity, with running counts and pace versus yesterday and the day before at this hour. It is the Operations tab of Today (`/?tab=operations`); `/daily` redirects there.
 _Avoid_: Daily View, Owner Daily, Live Events, Analytics, Workflow Observational, Overview
 
 **Daily Operations Event**:
 An Owner-facing fact that a counted business action occurred, shown on Daily Operations. Distinct from an Operational Event and from a Granot Observation Receipt.
 _Avoid_: Operational Event, live receipt, server event, log entry
-
-**Daily Operations Panel**:
-A category stack on Daily Operations (Leads, Texts, Granot, Intakes, Bookings, Cancellations, Exceptions). One page, one live socket. Not a separate route and not a Live Events space.
-_Avoid_: tab, live space, feed (when meaning the whole board), Arrivals (Arrivals is the complementary strip, not a panel)
-
-**Arrivals**:
-The complementary newest-first rail on Daily Operations of Daily Operations Events from every lane. Motion and presence on `/daily`. Not the default reading of the day and not Live Events.
-_Avoid_: Live facts, event pipe, mixed feed (when meaning the whole board), live space, tab
 
 ### Services
 
@@ -340,41 +314,9 @@ _Avoid_: Booking sync (ambiguous with the Booking record itself)
 A Sheet Sync operation that refreshes booking, source lead, and Cancelled Deals rows when a Cancellation is recorded.
 _Avoid_: Cancellation sync (ambiguous with the Cancellation record)
 
-**Operational Event**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. A durable record that something significant happened in a server workflow — lead ingestion, CRM posting, sheet sync, Ring Central sync, Granot integration, or interaction with another external service. Browsable in Workflow Observational. Distinct from domain records (leads, bookings) and from infrastructure logs.
-_Avoid_: Server event, log entry (when meaning this persisted audit stream)
-
-**Operational Incident**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. A stateful issue record built from one or more Operational Events that needs attention — repeated CRM post failures, sheet sync backlog, Ring Central sync errors, etc. Deduped so the same failure pattern updates one open incident rather than creating many. Distinct from the underlying lead or booking.
-_Avoid_: Alert (too generic), error (incidents can be warn-level groupings too)
-
 **Analytics**:
 Read-only business reporting computed from MongoDB over leads, bookings, and cancellations — lead cost, source performance, agent performance, revenue trends, etc. Served in the Admin Dashboard. MongoDB is the source; Reporting Sheets are not queried.
 _Avoid_: Reports (too generic — the retired Workflow Observational had operational reports too)
-
-**Custom Sheet Report**:
-An owner-requested Analytics view delivered as a new Google spreadsheet. The owner selects its time window, business slices, measures, detail columns, and ordering from supported choices. MongoDB is authoritative; the spreadsheet is an output, not a data source.
-_Avoid_: Reporting Sheets (the continuously synchronized operational projection), CSV export (one possible file format, not the report)
-
-**Report Definition**:
-A reusable description of a Custom Sheet Report: what business facts to report, how to slice and measure them, which filters apply, and where the result should be delivered. It contains no report results.
-_Avoid_: Report template (unless referring only to visual formatting), Mongo query
-
-**Report Run**:
-One resolved execution of a Report Definition for a specific time window, including its outcome and delivered spreadsheet. Later changes to the Report Definition do not change the meaning of an earlier Report Run.
-_Avoid_: Sheet Sync Run (continuous Reporting Sheets projection), Operational Report Run
-
-**Operational Report**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. A deterministic, server-defined summary of workflow and integration health — failures by workflow, sheet sync backlog, Ring Central status, notification delivery, etc. Generated and browsed in Workflow Observational. Distinct from Analytics (business metrics over leads and bookings).
-_Avoid_: Report (unqualified), analytics report
-
-**Owner Notification**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. An email to the owner (or configured recipients) about server workflow health — incident alerts, critical event notices, digests, etc. Triggered by Operational Incidents and reportable Operational Events.
-_Avoid_: Alert email, notification (unqualified)
-
-**Notification Delivery**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. The persisted record of an Owner Notification send attempt — status, recipient, purpose, provider outcome, and retries. Browsed in Workflow Observational.
-_Avoid_: Email log, notification record
 
 ### Extension
 
@@ -422,44 +364,11 @@ _Avoid_: Agent (salesperson), Granot Agent (ambiguous with sales Agent), acronym
 
 ### Sales Intelligence
 
-Since the 2026-10 server/admin slimming the Owner surface is Numbers and RingCentral Accounts only — renamed **All Numbers** and **Accounts** later in October 2026 (`all-numbers/CONTRACT.md`); Outreach, Attention, Findings, Move assessment, Case File and conversations were retired, and the terms below that name them are marked. The full Sales Intelligence vocabulary (Contact Number, Outreach, Attention band, Finding, Move assessment) lives in `vantage-main-server/docs/call-sales-intelligence/01-specification.md` and the Service docs. These four words name how the Owner's desk is served (data spec `sales-intelligence-ui-ux-workspace/SALES-INTELLIGENCE-DATA-MODEL-AND-RETRIEVAL-SPECIFICATION.md`).
+The Owner's phone surfaces are **All Numbers** and **Accounts**. For the Outreach Desk's own words, see [its vocabulary](../knowledge/sales-outreach-lifecycle.md#4-vocabulary-that-confuses).
 
 **Reference time**:
-The one instant every state and every "how long since / until" phrase in a response is measured against: the response's `as_of`. For the Attention list it is the snapshot's publish time; for every other Owner read it is the request time. States (overdue, move date passed, newer call since assessment, recorded late) are decided on the server at that instant; the Admin only formats the distance between a server time and `as_of`, never the browser clock.
+The one instant every state and every "how long since / until" phrase in a response is measured against: the response's `as_of`. It is the request time, except where a list is read from a published snapshot, when it is the publish time. States (overdue, move date passed, newer call since assessment, recorded late) are decided on the server at that instant; the Admin only formats the distance between a server time and `as_of`, never the browser clock.
 _Avoid_: now (on the client), served at, last refreshed
-
-**Facts**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. The server-computed card facts of one Outreach record (`facts`): route and move date, last call, call / conversation / recording counts, and the state booleans and enums the card prints. Computed by one pure function at the reference time, frozen onto the Attention snapshot row and recomputed live on the Outreach detail read. Counts are null, not zero, when the record has no Contact Number.
-_Avoid_: derived (that is the Attention band decision), stats, card data
-
-**Partition**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. Which part of one Attention snapshot a row belongs to: `active` (open work, reachable through the Attention and All Outreach views) or `closed` (Outreach closed in the last 90 days with its outcome, reachable only through the Closed view). One publish writes both.
-_Avoid_: tab, bucket, archive
-
-**Work result**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. What a Finding actually did to the work, as the server states it: `applied`, `blocked`, `needs_review`, `not_applicable`, `superseded` or `retracted`, with a one-line detail. Decided from the Finding's review state, supersession and effects, ignoring the bookkeeping effects that record how it relates to an earlier Finding. The Admin never derives it from effects.
-_Avoid_: effect status (one effect, not the Finding), outcome, applied state
-
-**Case File**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. The single deterministic text the analysis model reads about one Contact Number, labelled as data: who and what, how the Lead started (as submitted), Granot now (last known value per field from accepted observations), one oldest-first timeline where every line names its source system, open work with the Commitments ledger, prior analysis, and what this run analyzes. Behind `SALES_INTELLIGENCE_CASE_FILE`; the findings step and the Move assessment both read it, and output schemas don't change. Built by `casefile/` from the Subject Story sources; never shown as a Booking or a band. (Attention-and-Case-File spec, 2026-09-23.)
-Also the first tab of the full Outreach record page: a human view of the same move facts, with source comparisons, Lead and Granot provenance, and a labelled latest-analysis summary. This UI meaning does not change the model-input contract or make model output a source fact. See [Outreach Intelligence specification](outreach-intelligence-workspace/SPECIFICATION.md) §1.3 and §4.3 (2026-09-29).
-_Avoid_: story (the Owner-timeline reader it reuses), prompt context, dossier
-
-**Promised callback**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. An open `call` follow-up with exact-time precision whose origin is a rep promise, a customer request or the Owner (or a system retry successor of one). It is the only thing that puts a record in Attention band 1, and the one predicate (`isPromisedCallback`) the "callbacks kept on time" measure shares. Day-precision promises and non-call next steps are follow-ups due, band 4.
-_Avoid_: callback (without the origin), promise (any commitment)
-
-**Last activity**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. The newest of: the last meaningful contact, the last attributable outbound attempt, accepted Lead progress, and the last Owner command on the Outreach record (`last_activity_at`). Going cold measures from it; `unreached` flags a record that keeps being attempted without contact.
-_Avoid_: last contact (that is `last_meaningful_contact_at`), last touched
-
-**Default next step**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. The one system follow-up Vantage creates when accepted Lead progress reaches Quoted and the record has no open action: "Follow up on the quote", day precision, one staffed day later. It isn't a promise, never calls a model, and any rep, assessment or Owner action on the record supersedes it.
-_Avoid_: auto task, reminder, promise
-
-**Assigned rep**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. The Agent responsible for an Outreach record (`responsible_agent_id`, with `assignment.origin`). The Owner's assignment wins; otherwise it follows the Lead's Receiver agent (`crm_receiver`); otherwise the phone evidence (first conversation, a rep's promise, first attempts). An Owner assignment is written only to the Outreach record, never to the Lead. (Assignment addendum E4, E26.)
-_Avoid_: receiver agent (that is the Lead's field), owner, handler
 
 **Receiver agent**:
 The Agent a Lead is attributed to (`receiver_agent`, with `receiver_agent_source` and its set time). Granot's latest rep replaces an automatic value; a manual value is protected; a Call Lead with no Granot rep can take the one reviewed rep who answered its creating call (`ringcentral_answered`, the weakest source). Analytics and receiver-agent reports read it. (Assignment addendum E3, E5, E6, E26.)
@@ -468,10 +377,6 @@ _Avoid_: assigned rep (that is the Outreach field), sales rep, booker
 **In-progress call**:
 A Call Interaction that telephony hasn't reported as ended (`terminal: false`); usually a webhook-only row whose Call Log record hasn't settled. Owner surfaces show it with an `In progress` chip and no result or duration; the model's Subject Story and Case File leave it out until it's final. `call_log_state: null` means final unless `terminal` is false. (Reconciliation addendum G2.)
 _Avoid_: live call (that is the record-level signal), pending call, open call
-
-**Live call**:
-**Retired 2026-10** by the server/admin slimming ([specification](vantage-main-server/docs/server-admin-slimming/SPECIFICATION.md)); kept for reading history. The server-derived "On the call" signal of one Outreach record (`live_call`): an in-progress call on the record's primary Contact Number, not a monitoring leg or an Internal call, that started in the last 4 hours, with the Vantage-side rep. It's separate from the Owner's manual `call_progress` ("Owner calling"); the row reads as live when either is set. (G3.)
-_Avoid_: in-progress call (one call), call progress (the Owner's manual flag)
 
 **Recovered call**:
 A call a capture repair added or completed after the fact (`capture_recovery`: run, time, `added` / `completed`). Its timeline event reads `observed_reason: recovered`; a call first seen more than an hour after it started without a repair is `late_capture`. Band transitions caused by it are `capture_repair`, never rep activity. (G4.)
@@ -492,88 +397,6 @@ _Avoid_: missed call (one call, not the number's state), unanswered, callback qu
 **Accounts**:
 The Owner's list of RingCentral Users and the Agent each one is connected to (the current reviewed Rep Identity Link). The Owner connects, changes or disconnects an Agent directly; the change takes effect immediately, with no separate review step. Replaced "RingCentral Accounts" and its review flow (2026-10).
 _Avoid_: reps page, review, mapping
-
-The sales rep tracker words below come from the [sales rep tracker specification](docs/sales-rep-tracker/SPECIFICATION.md) and its [implementation design](docs/sales-rep-tracker/IMPLEMENTATION-DESIGN.md). Each area is behind its own `SALES_INTELLIGENCE_*` flag, default off.
-
-**My Tracker**:
-A work mode of My Outreach that shows only the Outreach records the assigned rep is tracking. It is a filter over the same records and the same full-page route, not a second list, tab or copy; the Owner's All Outreach still includes every tracked record.
-_Avoid_: tracker list, tracker tab, my jobs
-
-**Tracking membership**:
-Whether an Outreach record is in its assigned rep's My Tracker (`tracking.mode` `tracked` or `outreach`). It is effective only while the tracking Agent is still the record's Assigned rep and the record is open, so a reassignment drops it without a write; an absent value means `outreach`. Only the assigned rep (or the Owner) can Track or Return a record.
-_Avoid_: claim, pin, watchlist
-
-**Sales attempt**:
-A rep's own report that it is reaching out on one Outreach record, with a start, an end and an outcome (`answered`, `rejected`, `no_answer`, `busy`, `failed`, `abandoned`). It never places, fabricates or overwrites a call; it reads "Rep reports reaching out" until a Provider-verified call is linked to it. One active attempt per rep.
-_Avoid_: call (that is a Call Interaction), call progress (the Owner's manual flag), dial
-
-**Provider-verified call**:
-A telephony Call Interaction attributed to a reviewed rep through temporal Rep identity. It counts once: when exact, unique account, rep, Number and time evidence links it to a Sales attempt, the attempt carries it and the call's own contribution is merged into the attempt's. Ambiguity stays unlinked.
-_Avoid_: confirmed call, real call, live call (the record-level signal)
-
-**Attempt needs resolution**:
-The state of a Sales attempt left in progress past its stale time (four hours by default, `attempt_stale_minutes`). The rep, or the Owner, resolves it with an outcome and a reason; it never turns into a completed call on its own.
-_Avoid_: timed out, abandoned (an outcome), stale call
-
-**Sales note**:
-Plain, author- and time-stamped text on an Outreach record with an audience (`all` or `owner_only`) and an edit history. It never resets Last activity, never writes an Owner instruction, never enqueues analysis and never satisfies a follow-up. The Owner's legacy `add_note` command keeps its own behaviour.
-_Avoid_: comment, summary (the attempt's summary), Owner instruction
-
-**Internal thread**:
-An in-app conversation between the Owner and one rep, linked to an Outreach record or to the rep. Messages are append-only. Participation never widens Outreach scope; after a reassignment the former rep keeps only a sanitized receipt.
-_Avoid_: chat, nudge (external delivery), SMS
-
-**Sales instruction**:
-An Owner-issued, actionable item for one rep with a typed completion rule (call this Lead, call N Leads in a window, complete this follow-up, refresh Granot, add a summary, or free-form), a window and its own states (`open`, `in_progress`, `fulfilled`, `cancelled`, `expired`). It is distinct from the Owner instruction ledger (`sales_intelligence_owner_instructions`), which records Owner field overrides for analysis. Reading it is not acknowledging or fulfilling it.
-_Avoid_: Owner instruction (the ledger), task, nudge, message
-
-**Recipient notification**:
-One durable inbox item for one recipient (`owner` or one Agent), unique per recipient, event and kind, with a per-recipient sequence number. Read state is a watermark plus the items read above it, so an item that arrives after a mark-all-read stays unread. An actionable notification resolves when its work does. Active-call ticks never create one.
-_Avoid_: alert, push, nudge, NotificationDelivery (the email log)
-
-**Goal**:
-A target for one rep over an explicit window (a New York day, a Monday-to-Sunday week, a month or a custom range): attempts, distinct Leads attempted, distinct Leads contacted, official deals, booked binder credit or earned commission. Personal goals and Owner-assigned targets use the same contribution engine; progress is a count or sum of Contribution facts (earned commission sums Earnings entries), and `remaining = max(target − progress, 0)`. Attempts counts qualifying Sales attempts and Provider-verified calls, each once, so it can differ from the rep's own reported attempt count in either direction.
-_Avoid_: quota, KPI, instruction (that is a Sales instruction)
-
-**Contribution fact**:
-What the specification calls a goal contribution: one deduplicated, countable piece of a rep's work (`sales_contribution_facts`), keyed by its source (`attempt:`, `call:`, `deal:<booking>:<agent>`, `granot_refresh:`). Only active, unmerged facts count, so retries, replays and a linked call never count twice. It is the only way tracker work reaches instructions and goals.
-_Avoid_: event, activity, point
-
-**Achievement**:
-The append-only record that a goal reached its target at a point in time. It fires once per transition. A later reversal or correction marks it adjusted instead of erasing it, and only a newly observed achievement animates.
-_Avoid_: badge, celebration, completion (of an instruction)
-
-**Deal credit**:
-A rep's credit for an official Booking, taken from the Booking's `agent_allocations` at the credited revision, in integer minor units: one entry per Booking and Agent with a nonzero allocation, reversed on official Cancellation and adjusted on an allocation correction. A Priority 5, quote, tracked job or call result is never a deal.
-_Avoid_: commission (that is an Earnings entry), sale, booking count
-
-**Compensation policy**:
-A versioned, Owner-configured rule that turns Deal credit into earnings: a percentage of the rep's binder allocation and/or a fixed amount per credited Booking, with effective dates, currency and recognition event. There is no default rate; a missing or overlapping policy reads `unconfigured` or `invalid`, never a guessed amount.
-_Avoid_: commission rate (alone), payroll, pay plan
-
-**Earnings entry**:
-One append-only line of computed commission for a rep under a Compensation policy snapshot, in minor units; adjustments and reversals are their own entries. Old entries are never repriced after a rate edit. Paid commission is separate and unavailable without a payment record.
-_Avoid_: paycheck, payout, paid commission
-
-**Opportunity value**:
-The observed gross value of a job, shown with its source, observation time and currency, or as unknown. The source is the verified Total Estimate from a Granot Job Page snapshot, or else the Granot report's estimate. A total counts each verified Job Number once; a record without one is counted as unidentified and never summed. It is not binder credit, not earnings and not profit, and it is never probability-weighted.
-_Avoid_: pipeline value, potential earnings, revenue
-
-**Assignment cost**:
-The Owner-only distribution of Lead cost by the current Outreach Assigned rep, grouped by Source Company and Source Granularity, with Unassigned and unresolved buckets so the company total reconciles to the cent. It is separate from Receiver-attributed spend, the existing reports by the Lead's Receiver agent, which stay unchanged.
-_Avoid_: rep spend, Lead spend (the Receiver-attributed report), CPL
-
-**Assignment transfer**:
-One recorded move of an Outreach record's Assigned rep, projected from the audit stream, that moves the record's Lead cost from one rep's Assignment cost to another's. It is never new company spending.
-_Avoid_: reassignment spend, handoff, transferred call
-
-**Granot Job Page snapshot**:
-An immutable capture of the parsed sections of one Granot job's page, retrieved read-only through a verified navigation sequence and identity check. Each field has a state and a source, and each section has a coverage. One current head per account and job points each section at its newest complete, verified snapshot, so a failed or partial read never replaces good evidence. A login or error page is never an empty job, and a session token is never job identity.
-_Avoid_: Granot report row, scrape, Granot sync
-
-**Case File view**:
-The human Case File for one Outreach record, for the rep and the Owner. It is composed on read from the Lead's facts and the Granot Job Page snapshots, with freshness, availability and Lead-versus-Granot conflicts that it never resolves by itself. The AI Case File (the model's input, `SALES_INTELLIGENCE_CASE_FILE`) stays as it is; this view never feeds a model and is not a source fact by itself.
-_Avoid_: Case File (unqualified, when the AI input is meant), Granot tab, dossier
 
 ### External systems
 
@@ -620,10 +443,6 @@ _Avoid_: Priority delta, lead patch
 **Granot Lead Created Observation**:
 A Granot Observation that a job/lead now exists in Granot. For a Vantage/WordPress-created Form Lead, it matches, links, and may enrich the already-ingested Lead; it does not create another Lead. It may create a Form Lead only for a separately reviewed source whose current Registry policy authorizes creation and whose identity, route, and minimum-data checks pass. It cannot create a Call Lead or establish Call Qualification; Call Leads must first qualify through RingCentral.
 _Avoid_: Form Lead Ingestion, unconditional create webhook
-
-**RingCentral Call Adoption**:
-Converging one already-qualified RingCentral call into exactly one pending Granot-created Call Lead in the same Source Granularity, with the same immutable phone, within the approved time window. Adoption attaches verified telephony evidence without changing the Lead's Granot creation origin; it happens before duplicate classification and is not a general same-phone merge.
-_Avoid_: Call Lead Enrichment, duplicate matching, phone merge
 
 **Granot Priority**:
 The raw workflow code Granot reports for a lead. Vantage stores that code as a canonical Lead field. It is not Booked state. Quoted is a derived boolean from mapped codes only.

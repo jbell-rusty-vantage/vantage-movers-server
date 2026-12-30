@@ -3,8 +3,8 @@ type: Service
 title: Cancellation Mirror Service
 description: Stamp or clear cancelled on the source Form Lead or Call Lead after a cancellation.
 tags: [cancellation, sheet-sync]
-status: draft
-stale_after: 2026-11-20
+status: current
+stale_after: 2027-03-31
 resource: src/services/cancellations/cancellationMirror.service.ts
 applies_to:
   - src/services/cancellations/cancellationMirror.service.ts
@@ -15,10 +15,8 @@ sources:
   - id: primary
     resource: src/services/cancellations/cancellationMirror.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T02:54:00Z

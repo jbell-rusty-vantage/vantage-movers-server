@@ -29,7 +29,9 @@ sources:
 
 # How a booking gets in, and what is waiting on whom
 
-A booking is one document in Mongo `booked_leads`. It is official only when a person or an approved tool files it. **Granot never creates a booking:** a Booked or Release event opens a case for the Owner to finish. Checked against the code at `90bf6530` (December 21, 2026). Production facts carry their date.
+A booking is one document in Mongo `booked_leads`. It is official only when a person or an approved tool files it. **Granot never creates a booking.**
+
+**Booking intakes are paused** (jbell, December 29, 2026). Granot's webhooks are off and would only be stored, and the scheduled runs never open a case. File bookings in Admin, and check them against the [Owner's workbook](owner-booking-workbook.md). Syncing a Booked row in the browser extension [only updates the lead](#to-finish-cases) (jbell, December 30, 2026).
 
 ## The ways in
 
@@ -40,7 +42,7 @@ A booking is one document in Mongo `booked_leads`. It is official only when a pe
 | **Book lead** (`/bookings/new`) with a lead | Owner, Admin | `POST /api/v1/booked-leads/from-source`, `booking_origin: owner_booking`. It refuses a lead that is booked, cancelled or a duplicate, and a job number already held. A Call Lead that doesn't match by job number is filed as a no-lead booking plus a pending lead case |
 | **Book lead**, Leadless | Owner, Admin | `POST /api/v1/leadless-bookings`: `owner_booking`, no lead, plus a pending lead case |
 | **Book lead**, Referral | Owner, Admin | `POST /api/v1/referral-bookings`: no lead, no case |
-| **Precise Booking Form** (`/bookings/precise`) | Owner, Admin | `POST /api/v1/booked-leads/from-source` with `lead_type: "Auto"`: [always saves](../services/bookings.md#always-save-lead_type-auto), linked when it finds the lead, otherwise a no-lead booking with the reason. Until Admin ships that form it still uses the same three routes as Book lead |
+| **Precise Booking Form** (`/bookings/precise`) | Owner, Admin | `POST /api/v1/booked-leads/from-source` with `lead_type: "Auto"`: [always saves](../services/bookings.md#always-save-lead_type-auto), linked when it finds the lead, otherwise a no-lead booking with the reason. A Referral still goes through `POST /api/v1/referral-bookings` |
 | **Employee form** (`/employee-booking`) | Reps | `POST /api/v1/employee-booking-submissions`: `employee_booking`, linked on an exact job number, otherwise no lead plus a pending lead case. The page and its handlers answer 404 unless Admin's `EMPLOYEE_BOOKING_PUBLIC_ENABLED` is `true` (default `false`). [Employee bookings](../services/employee-bookings.md) |
 | **Owner backfill** | An operator, per approved batch | `pnpm ops:owner-bookings-backfill`: past sales from the Owner's workbook, `owner_backfill` with `provenance`. No case. [Writer](../services/bookings.md#6-owner-backfill-backfillownerbooking) |
 
@@ -54,13 +56,12 @@ Reps report sales on the Owner's own Google Form, not in Vantage. That sheet is 
 | Existing-booking reviews: `review_existing_booking` | Owner: usually No action | `/intakes?tab=existing` |
 | Granot discrepancies (identity conflicts, Booked after a cancellation) | Owner | `/ingestion/granot/lifecycle/discrepancies` |
 | Conflicts between Vantage, Granot and the Owner's sheet | Owner: fix it, or Keep as is | `/bookings/conflicts`. [Booking Compare](../services/booking-compare.md) |
-| Pending lead cases (`BookingLeadReconciliationCase`) | Nobody in Admin: the workbench is closed. Connecting a lead resolves the case. A cron retries `no_match` and `matching_unavailable`; the rest need the Owner API | [Owner case actions](../services/employee-bookings.md#owner-case-actions) |
+| Pending lead cases (`BookingLeadReconciliationCase`) | Nobody in Admin: the workbench is closed. Connecting a lead resolves the case. A cron retries `no_match` and `matching_unavailable`; the rest need the Owner API. **The daily report email calls these "booking intakes".** They are not To finish cases | [Owner case actions](../services/employee-bookings.md#owner-case-actions) |
 
-**Counts on December 21, 2026 (evening):** 6 open booking cases (3 to create, 2 to review, 1 with no suggested lead) and 1 discrepancy. Earlier that day there were 0 pending lead cases.
 
 ## To finish cases
 
-**What opens one.** A Booked or Release event with a job number from the browser extension. Priority 5 alone never does. Granot's booking webhook no longer opens cases: since December 29, 2026 it is [only stored](../granot-lifecycle/capture.md#booking-events-are-stored-only). The scheduled Estimates sweep (08:00, 11:00, 14:00, 17:00 and 20:00 New York) does use it. The sweep updates leads and never opens a booking case, but a late sweep can mean a lead has no job number yet and the case shows no match. [Collector](../services/granot-http-collector.md)
+**What opens one.** Only an Owner who corrects or re-evaluates a Granot discrepancy in Admin. Priority 5 never does. **Neither does the browser extension:** when someone signed in as Owner syncs a Booked row, the lead is updated, and the reply says "Lead not booked in our system" if Vantage has no booking on that job. Extension 0.3.9 shows that message only on form rows that changed. File the booking in Admin. Granot's webhooks have been [off since December 21, 2026](../../operations/granot-ingress-code-map.md#granots-webhooks-are-off), and a booking webhook would now be [only stored](../granot-lifecycle/capture.md#webhooks-that-are-only-stored). So a quiet To finish list does not mean there were no bookings. The scheduled runs (8 AM, 11 AM, 2 PM, 5 PM and 8 PM New York) update leads and never open a case, but a lead that has no job number yet can make a case show no match. [Collector](../services/granot-http-collector.md)
 
 **Which kind.** No booking on the job gives a new-booking case. An active booking gives a review. A cancelled booking gives nothing on a Release and a discrepancy on a Booked. [Full table](../granot-lifecycle/booking-reconciliation.md#trigger-and-routing)
 
@@ -124,7 +125,7 @@ Book lead and the employee form don't write `source_granularity`. The cell then 
 - **Customer name:** the same PATCH takes `customer_name`, and corrects the linked customer record too. The customer is found by phone, never by name alone.
 - **Owner-only fields (#307):** `allow_former_agents` and `source_granularity_label`.
 - **Cancel:** `POST /api/v1/cancelled-leads` works for all three kinds. `CancelledLead.kind` is `refund` or `cancellation`, and unset on older records. Any cancellation marks the whole booking cancelled, so a partial refund has no proper place yet (B9). [Cancellations](../services/cancelled-lead.md)
-- **Connect a lead later:** the server accepts any active, non-referral booking without a lead, whichever form filed it (`isConnectableLeadlessBooking`). Connecting resolves the booking's pending lead case in the same transaction. For a booking from Vantage's own forms a source difference needs no typed reason. Without a search, the candidates read returns up to three `suggestions` (same job number or phone); they are optional and never link by themselves. Admin still hides the button for `owner_booking` and `employee_booking` until its own gate (`canConnectBookingToLead`) is widened.
+- **Connect a lead later:** the server accepts any active, non-referral booking without a lead, whichever form filed it (`isConnectableLeadlessBooking`). Connecting resolves the booking's pending lead case in the same transaction. For a booking from Vantage's own forms a source difference needs no typed reason. Without a search, the candidates read returns up to three `suggestions` (same job number or phone); they are optional and never link by themselves. In Admin, the Owner connects from the booking's page.
 
 ## Decisions D1 to D8 (jbell acting as Owner, December 20, 2026)
 
@@ -140,8 +141,6 @@ Book lead and the employee form don't write `source_granularity`. The cell then 
 | D8 | Close the undone Release cases and leave their bookings | Done December 21 |
 
 **Backfill result (December 21, 2026):** 403 bookings and 32 refunds from the Owner's sheet, for sales from April 30. Partial refunds, extra payments and same-customer jobs were held for a decision.
-
-The plan, the run history and the open questions are in the workspace root, outside this repository: `VANTAGE-BOOKINGS-RESTRUCTURE-PROPOSAL.md` and `VANTAGE-LEAD-BOOKING-LEDGER.md`.
 
 ## Find it from the terminal
 

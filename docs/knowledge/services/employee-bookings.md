@@ -18,7 +18,7 @@ sources:
   - id: primary
     resource: src/services/employeeBookings/submitEmployeeBooking.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 generated:
   by: process:docs-keeper

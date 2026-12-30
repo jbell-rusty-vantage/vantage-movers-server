@@ -21,19 +21,29 @@ applies_to:
   - src/services/googleSheets/**
 owners: [team:main-server]
 sources:
-  - id: brief
-    resource: docs/operations/LEAD-LIFECYCLE-DOCUMENTATION-BRIEF.md
-    title: Owner directive and Track B contract, November 20
   - id: disposition
     resource: src/services/leads/callLeadReportingDisposition.ts
   - id: tabs
     resource: src/services/googleSheets/expectedSheetTabs.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 ---
 
 # Lead lifecycle
+
+## How it works now
+
+Checked against the code on December 29, 2026. **This table is the one home for these facts. Other pages link here.**
+
+| What | How it works |
+| --- | --- |
+| **Form Leads** | Come from form submissions: the landing pages, the Main Site and WordPress. The Owner can also add one in Admin. Granot creates none |
+| **Call Leads** | Created only from finished inbound calls of at least two minutes to active RingCentral queues. Granot cannot create one: the code refuses. [Rules](call-leads.md) |
+| **Updates to leads** | The scheduled Granot runs (8 AM, 11 AM, 2 PM, 5 PM and 8 PM New York) update and enrich leads that already exist. They never create one. The browser extension can update one lead at a time. [What they may change](granot-effects.md) |
+| **Form and Call pairs** | One customer can have a Form Lead and a Call Lead. A Granot update to the Form also updates its paired Call. If the Call already has a different job number, the two are only linked: the Call's own job, priority and receiver are never overwritten. [Pairs](form-call-siblings.md) |
+| **Granot's webhooks** | Off since December 21, 2026. No return date. [Status, and what each one does if it returns](../../operations/granot-ingress-code-map.md#granots-webhooks-are-off) |
+| **Booking intakes** | Paused. Bookings are filed in Admin and checked against the Owner's workbook. Syncing a Booked row in the browser extension only updates the lead. [How a booking gets in](booking-intake.md) |
 
 ## Which record goes to which tab?
 
@@ -87,14 +97,14 @@ rg -n 'expectedFormTabs|formBadReasonCell' src/services/googleSheets
 | What does the Owner's own booking sheet (Booked Deals, QA Deals, Auto Deals, Refunds) say, and how do I cross-check Vantage against it? | [owner-booking-workbook.md](owner-booking-workbook.md) |
 | Which tab, billable value and CPL does this Lead get? | [reporting-and-sheets.md](reporting-and-sheets.md) |
 | What does this state mean to the Desk, Pool, Daily Operations, Insights, Numbers or the Job timeline? | [downstream-consumers.md](downstream-consumers.md) |
-| Is every entry point, command, field writer and routing reader covered? | [COVERAGE.md](COVERAGE.md) |
+| Which rules has the Owner not settled? | [open-questions.md](open-questions.md) |
 
-The [shared glossary](../../operations/shared-glossary.md) preserves the November 17 vocabulary snapshot. Use this guide for current tab placement.
+Words are defined in the [glossary](../../operations/shared-glossary.md).
 
 ## Locked Owner directives this pack enforces
 
 1. **RingCentral-only Call minting and billing (2026-11-03).** Only RingCentral inbound queue qualification may create a Call Lead or make it eligible for Calls reporting and lead billing. Enrichment, a matching contact, a Granot job, booking status or an old sheet row never qualifies a Call. Manual, external-sheet and Granot `create_if_missing` Call creation are closed. Saved historical RingCentral qualification stays valid.
-2. **Best Relocation exceptions (2026-11-03).** The closed 69-record historical Call inventory (`best-relocation-legacy-reporting-v1`) and the one-time final import admission (`best-relocation-final-import-v1`, 43 Calls, 272 exception Forms) are the only non-RingCentral admissions. No further import is authorized.
+2. **Best Relocation exceptions (2026-11-03).**  The closed 69-record historical Call inventory (`best-relocation-legacy-reporting-v1`) and the one-time final import admission (`best-relocation-final-import-v1`, 43 Calls, 272 exception Forms) are the only non-RingCentral admissions. No further import is authorized.
 3. **Form/Call pair (2026-10-28) and sibling mirror (2026-10-29).** Link the pair, never store one job on two Leads as separate truths. A Granot update to a Form Lead mirrors job, priority and receiver onto the same customer's admitted Call Lead (`granot_form_sibling`). Booking intake prefers the Form Lead. **Second Granot job (December 19):** a Call holding its own job B is still recorded as the pair (marker only), and a booking on job B credits the original Form ([form-call-siblings.md](form-call-siblings.md)). Call Leads are still created only by the RingCentral queue.
 4. **Form Fill (confirmed November 20).** A qualified Call gets `form_fill: true` when a non-duplicate Form Lead has the same normalized phone under the same overarching Source Company (`lead_source_company`, else the legacy `source_company` slug), in either order and with no time window. It routes to Duplicate Calls, is not billable, and still receives Granot updates in place.
 5. **Official Bookings and Cancellations stay reportable** without a Lead (Leadless Booking, Referral Booking).
@@ -109,7 +119,7 @@ flowchart LR
   subgraph Mint
     WP[WordPress / landing form] --> F((Form Lead))
     ADM[Admin create] --> F
-    GR[Granot Lead Created<br/>createLeadFromGranot] --> F
+    GR[Granot Lead Created webhook<br/>off since Dec 21, 2026] --> F
     EB[Employee booking reconciliation<br/>createAndAttachReconciliationFormLead] --> F
     BRF[Best Relocation final import<br/>historical, Nov 3-4] --> F
     RC[RingCentral inbound queue<br/>>=120 s elapsed + caller phone] --> C((Call Lead))
@@ -177,17 +187,3 @@ On December 7, 2026 the operator checked 1,089 historical Bad Form Leads by Mong
 
 The date limit applied to this one-time copy. A subsequent normal delivery uses the current routing table at any lead date. A placement audit can therefore report a missing Forms copy for an older historical row. The December 7 backfill authorized only the population above.
 
-## Production snapshot, November 20
-
-Read-only, 13:50–13:51 New York, after the session's Owner-approved Form-tab fixes and test-fixture purge. Full reconciliation with every difference explained: [COVERAGE.md](COVERAGE.md#production-reconciliation).
-
-| Lead type | Total | By disposition |
-|---|---:|---|
-| Form Leads | 9,045 | Forms 7,817 · Duplicate Forms 192 · Bad Form Leads 1,035 · no_sync 1 |
-| Call Leads | 2,118 | Calls 1,457 · Duplicate Calls 430 · Bad Call Leads 19 · excluded 212 |
-| Booked Leads | 1,072 | 930 linked to a Lead, 142 without a Lead |
-| Cancelled Leads | 14 | 9 linked to a Lead, 5 without a Lead |
-
-## Track A
-
-Track A (PR #243, merged as `15987e9c`) restored the scheduled Granot sibling catch-up and Record Link establishment for already-current Leads, with bounded follow-ups. PR #245 made Forms and Duplicate Forms exclusive on re-delivery and added a row-identity recheck before every positional Sheet update. The November 20 verification used `25aecf5e`. The affected sections of [granot-effects.md](granot-effects.md), [duplicates-and-form-fill.md](duplicates-and-form-fill.md), [reporting-and-sheets.md](reporting-and-sheets.md), [form-leads.md](form-leads.md) and [bad-leads.md](bad-leads.md) were re-verified and re-cited at `25aecf5e`. See the current routing summary above for the December 7 revision.

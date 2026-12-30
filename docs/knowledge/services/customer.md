@@ -3,8 +3,8 @@ type: Service
 title: Customer Service
 description: Booking-time customer upsert from a lead or contact.
 tags: [customer, booking]
-status: draft
-stale_after: 2026-11-20
+status: current
+stale_after: 2027-03-31
 resource: src/services/customers/customerFromLead.service.ts
 applies_to:
   - src/services/customers/customerFromLead.service.ts
@@ -14,10 +14,8 @@ sources:
   - id: primary
     resource: src/services/customers/customerFromLead.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T02:54:00Z
@@ -30,7 +28,7 @@ generated:
 
 **System of Record:** MongoDB `customers` collection. Bookings reference **Customers** via `BookedLead.customer` (`ObjectId`); denormalized `customer_name` may also live on the Booking.
 
-**Role:** Booking-time upsert helpers. A **Customer** is created or updated when a Booking is saved, never by lead ingestion alone. There are no customer routes: the unused `/api/v1/customers` routes were deleted in December 2026, including a delete that also removed the customer's bookings.
+**Role:** Booking-time upsert helpers. A **Customer** is created or updated when a Booking is saved, never by lead ingestion alone. There are no customer routes.
 
 ## Module split
 
@@ -71,8 +69,6 @@ Phone on booking contact wins over linked lead phone. Email comes from `customer
 - Optional `customer_email` overrides lead email.
 
 Both helpers run inside booking transactions when a `session` is passed.
-
-Booked-call-lead reconciliation uses a **different** customer write: `Customer.findOneAndUpdate` by phone with `$setOnInsert` only ([`booked-call-lead-reconciliation.md`](./booked-call-lead-reconciliation.md)). Do not treat that path as these helpers.
 
 ## Booking callers
 

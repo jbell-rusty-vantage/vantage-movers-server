@@ -36,7 +36,7 @@ sources:
   - id: admission
     resource: src/services/leads/callLeadAdmission.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 ---
 
@@ -74,7 +74,7 @@ There is exactly one mint path: `new CallLead(...)` inside `beginRingCentralCall
 |---|---|
 | **Source** | `src/services/leads/callLead.service.ts:beginRingCentralCallLeadIngestion` L206–L257 @ `9955430d` |
 | **Precondition** | `hasQualifiedRingCentralCall(input.ringcentral)` and both `ringcentral.route_assignment_id` and `ringcentral.route_id` present, else `V1ServiceError(409, "RingCentral inbound queue qualification is required")` (L210–L212). |
-| **Caller** | Only `ingestRingCentralQualifiedCall` (`src/services/ringcentral/ringcentral-call-lead-ingest.service.ts` L366–L369) in write mode `create`. The adapter `ingestRingCentralCallLead` (L295–L316) is the default `createLead`; a test can inject a replacement (L130, L326–L328). |
+| **Caller** | Only `ingestRingCentralQualifiedCall` (`src/services/ringcentral/ringcentral-call-lead-ingest.service.ts` L366–L369) in write mode `create`. It calls `beginRingCentralCallLeadIngestion` inside the transaction and `completeCallLeadIngestion` after commit. Only a test that injects `createLead` takes another path. |
 | **Precedence** | The idempotency skip runs first. The create transaction checks the ledger again before writing. |
 | **Time window / clock** | No window. `timestamp` is `toFloridaTimestamp(input.timestamp)` (L223): the New York wall-clock of the call start, stored as if it were UTC. `ringcentral.start_time` keeps the true UTC instant. |
 | **Idempotency** | `ringcentral_processed_calls` terminal row looked up by telephony session, session or Call Log id (ingest L156–L189); the unique sparse index on `ringcentral.telephony_session_id` (`src/models/CallLead.ts` L215–L218); duplicate-key race returns `skipped_already_processed` (ingest L394–L425). The create EntityChange is not an idempotent canonical command: it carries a fresh `command_execution_id` (L259–L289). |
@@ -91,7 +91,7 @@ There is exactly one mint path: `new CallLead(...)` inside `beginRingCentralCall
 |---|---|---|
 | Manual / Admin / API create | No `POST /api/v1/call-leads` route (`src/routes/v1.routes.ts` L545–L576 lists only browse, search, previews, PATCH and DELETE). `runExistingCreateCallLead` throws 409 (`domainCommands/existingWrites.ts` L169–L177). `ingestCallLead` throws 409 (`callLead.service.ts`). `createCallLeadSchema` survives only as a validation schema (`validation/v1/leads.validation.ts` L284–L295). | 5 `vantage_admin` Calls exist (Sept 1–2, before closure). |
 | Owner extension sync | The Owner-only `POST /api/v1/call-leads/enrichment/sync` and `POST /api/v1/call-leads/booked-reconciliation/sync` accept `lead_snapshot_apply` and `booking_action_apply` respectively. They can apply Granot data to an existing Call or reconcile its Booking. Call creation still requires RingCentral qualification. [Extension routes](../../../src/routes/extension-granot-apply.routes.ts) · [Granot create guard](../../../src/services/granotLifecycle/createLeadFromGranot.ts) | Verified in source at `95743490`. |
-| External-sheet Call creation (Best Relocation tracker ingestion) | Removed with its routes, queue consumer and services in `226dba24` (2026-11-18). `api/queues/best-relocation-ingestion-consumer.ts` and `src/routes/ingestion.routes.ts` no longer exist. | 43 `best_relocation_sheet` Calls from the Nov 4 final run. |
+| External-sheet Call creation (Best Relocation tracker ingestion) | Removed with its routes, queue consumer and services in `226dba24` (2026-11-18). `api/queues/best-relocation-ingestion-consumer.ts` and `src/routes/ingestion.routes.ts` no longer exist. | 43 `best_relocation_sheet` Calls from the final run on Nov 3 to 4. |
 | Granot Call `create_if_missing` / `createLeadFromGranot` on a Call | `createLeadFromGranot` throws `CreateLeadFromGranotRaceError("policy")` when `lead_model === "CallLead"` (`granotLifecycle/createLeadFromGranot.ts` L163). Source policy validation rejects `create_if_missing` on any Call route: "Only RingCentral can create Call Leads. Use link_only for Call routes." (`models/granotCrmSourceSemantics.ts` L112–L114). The planner mints only Form Leads (`granotLifecycle/leadDesiredState.ts` L263–L284). | 8 `createLeadFromGranot` Call rows, 2026-09-02 19:24 → 2026-09-03 14:48 UTC; 7 still carry `ingestion_origin: "granot_lead_created"`. |
 | Booking-placeholder Call / created on unmatched booking | No writer sets `created_on_unmatched: true` anywhere in `src/`, `api/` or `ops/` (only the schema default `false`, `models/CallLead.ts` L133). | 2 Calls with `created_on_unmatched: true` (Sept 8, no origin, no Sheet row). |
 
@@ -176,7 +176,7 @@ Until September 2026 Granot could create a Call Lead, and RingCentral then attac
 | **Precedence** | Equal-time disagreement keeps the first saved fact. |
 | **Idempotency** | `ringcentral:final-result:<leadId>:<revision>:<sha256(id, revision, patch)>`; expected revision rechecked inside the transaction; up to two retries on revision conflict. |
 | **Effects** | EntityChange `recordRingCentralFinalCallLogResult` with the changed `ringcentral.*` paths; Sheet `call_lead.update` (which can move a Call to Bad Call Leads, see [bad-leads.md](bad-leads.md#overnight-missed-call)); Outreach sees the EntityChange; no Daily Operations fact. |
-| **Production** | 16 command rows, all 2026-11-03 21:30–22:26 UTC: the November 1 general Call backfill (`ops/best-relocation-retirement/callBackfill.ts:applyCallBackfill` L288–L338). Since then every new Call carries its result at create, so the command has not been needed. 101 Calls have a final result; 1,693 qualified Calls (mostly before Nov 3) have neither `ringcentral.start_time` nor a final result. |
+| **Production** | 16 command rows, all 2026-11-03 21:30–22:26 UTC: the November 1 general Call backfill, whose tool was deleted on December 29. Since then every new Call carries its result at create, so the command has not been needed. 101 Calls have a final result; 1,693 qualified Calls (mostly before Nov 3) have neither `ringcentral.start_time` nor a final result. |
 
 ## 5. Reporting admission: what is an admitted Call
 

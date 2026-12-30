@@ -1,4 +1,4 @@
-# Vantage Main Server
+# Vantage main server
 
 Words we use across Vantage are defined once, in the [shared glossary](docs/operations/shared-glossary.md). Owner rules are in [owner directives](docs/operations/owner-directives.md).
 

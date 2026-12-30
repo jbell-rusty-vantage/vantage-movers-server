@@ -77,10 +77,10 @@ Sheets are read before Mongo, so a record created between the two reads appears 
 
 The November 21 baseline below used the exclusive Bad Form rule in effect then. The December 7 backfill copied only November 1–December 7 Forms with non-duplicate bad reasons. Reconcile uses current rules across all dates, so an older Form left on Bad Form Leads alone can now register as `missing` on Forms. [December 7 backfill](../knowledge/lead-lifecycle/README.md#december-7-backfill)
 
-**Production baseline, November 21, 22:03 UTC** ([evidence](evidence/sheet-sync-reconcile-2026-11-21T22-03-16Z.json); IDs, rows and reason codes only). The run read 12,291 records.
+**Production baseline, November 21, 22:03 UTC** ([evidence](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/evidence/sheet-sync-reconcile-2026-11-21T22-03-16Z.json); IDs, rows and reason codes only). The run read 12,291 records.
 
 - **Exact tabs:** six tabs placed every row and missed none, with no duplicates, orphans or blank IDs: Forms (7,846 rows), Duplicate Forms (193), Bad Form Leads (1,035), Bad Call Leads (19), Booked Deals (1,080) and Cancelled Deals (14).
-- **Owner-managed tabs:** every remaining difference is on Calls and Duplicate Calls. Each matches the [COVERAGE](../knowledge/lead-lifecycle/COVERAGE.md) list and the November 20 handoff exactly:
+- **Owner-managed tabs:** every remaining difference is on Calls and Duplicate Calls. Each matches the [COVERAGE](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/knowledge/lead-lifecycle/COVERAGE.md) list and the November 20 handoff exactly:
 
 | Tab | Missing | Wrong tab | Excluded |
 |---|---:|---:|---:|

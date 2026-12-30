@@ -8,7 +8,7 @@ Official hubs:
 
 `ringCentralRequest` takes the path only (`/restapi/v1.0/...` or `/analytics/...` or `/ai/...`). The client prefixes `RC_SERVER_URL`.
 
-## Used in vantage-main-server
+## Used in vantage-movers-server
 
 ### OAuth / JWT
 

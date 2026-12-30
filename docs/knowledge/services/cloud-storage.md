@@ -19,9 +19,6 @@ owners: [team:main-server]
 sources:
   - id: primary
     resource: src/services/cloudStorage/objectStore.ts
-  - id: program
-    resource: docs/operations/NEXT-PROGRAM-2026-11-20.md
-    title: Next program, workstream 1 (Google Cloud Storage service)
   - id: granot-archive
     resource: src/services/granotHistory/archiveObjects.ts
     title: Today's Granot archive writer and reader
@@ -33,8 +30,6 @@ sources:
     title: Today's Sales Intelligence rollback packs
   - id: retention
     resource: docs/knowledge/granot-lifecycle/storage-retention-operations.md
-  - id: hot-storage
-    resource: docs/operations/GRANOT-HOT-STORAGE-2026-11-18.md
   - id: glossary
     resource: docs/operations/shared-glossary.md
     title: Platform glossary
@@ -44,8 +39,8 @@ generated:
 ---
 **Platform glossary:** [`../../operations/shared-glossary.md`](../../operations/shared-glossary.md)  
 **Primary code:** [`src/services/cloudStorage/`](../../../src/services/cloudStorage/)  
-**Program:** [workstream 1](../../operations/NEXT-PROGRAM-2026-11-20.md#1-google-cloud-storage-service)  
-**Proven rules it carries:** [Granot storage retention](../granot-lifecycle/storage-retention-operations.md), [capture](../granot-lifecycle/capture.md), [hot-storage study](../../operations/GRANOT-HOT-STORAGE-2026-11-18.md)
+**Program:** [workstream 1](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/NEXT-PROGRAM-2026-11-20.md#1-google-cloud-storage-service)  
+**Proven rules it carries:** [Granot storage retention](../granot-lifecycle/storage-retention-operations.md), [capture](../granot-lifecycle/capture.md), [hot-storage study](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/GRANOT-HOT-STORAGE-2026-11-18.md)
 
 # Cloud Storage
 
@@ -57,7 +52,7 @@ generated:
 - Still to migrate: `ops/granot-release-archive-generation.ts` (its reference check is now `archiveObjectReferenced` in `src/`), the Sales Intelligence packs and the operator readers under `ops/` that build their own client.
 - The real-bucket proof has not been run. **The Nov 23 attempt (Owner-approved) was blocked before any write.** Creating the disposable bucket in the test project `just-cosmos-437222-b7` returned 403 *"The billing account for the owning project is disabled"*. No bucket or object was created, and `vantage-sheets-496816` was not touched. See [running the proof](#running-the-real-bucket-proof-owner-or-operator).
 
-**`granot-booking-webhooks` namespace (2026-12-29).** Prefix `history/granot-booking-webhooks/v1/`, one plain JSON object per Granot booking webhook delivery. It is the only copy, so nothing starts a recovery clock and no bucket rule covers the prefix. [Capture](../granot-lifecycle/capture.md#booking-events-are-stored-only).
+**`granot-booking-webhooks` namespace (2026-12-29).** Prefix `history/granot-booking-webhooks/v1/`, one plain JSON object per Granot booking webhook delivery. It is the only copy, so nothing starts a recovery clock and no bucket rule covers the prefix. [Capture](../granot-lifecycle/capture.md#webhooks-that-are-only-stored). `granot-lead-created-webhooks` (2026-12-30) is the same thing for lead-created deliveries.
 
 **`booking-compare` namespace (2026-12-21).** Prefix `compare/booking/v1/`, **30** recovery days, sealed at birth (`<db>/<YYYY-MM-DD>/<sha256>.json.gz`), no holds. Recomputable results of [Booking Compare](booking-compare.md); only the newest has a locator (`booking_compare_state`). The bucket rule is added by `pnpm compare:booking install`.
 
@@ -176,7 +171,7 @@ Compare-and-swap patches and deletes are never blindly retried. After a lost res
 
 ## Cost notes
 
-No GCS request rate or byte volume was measured for this PR: it has no production access, and nothing in it runs in production. The figures below are scenario math from code budgets and earlier measurements. They use Google list prices for `us-east1` Standard storage, the prices the [backup deployment record](../../mongodb-backup-automation/deployment-record.md#estimated-monthly-cost) used: storage about $0.020 per GiB-month, Class A operations (insert, patch, list) $0.005 per 1,000, Class B operations (get) $0.0004 per 1,000. Verify them on the billing account before any capacity decision.
+No GCS request rate or byte volume was measured for this PR: it has no production access, and nothing in it runs in production. The figures below are scenario math from code budgets and earlier measurements. They use Google list prices for `us-east1` Standard storage, the prices the [backup deployment record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/mongodb-backup-automation/deployment-record.md#estimated-monthly-cost) used: storage about $0.020 per GiB-month, Class A operations (insert, patch, list) $0.005 per 1,000, Class B operations (get) $0.0004 per 1,000. Verify them on the billing account before any capacity decision.
 
 - **Per verified put:** one insert (Class A) and one pinned download (Class B). The download is also egress from GCS to Vercel. A reused generation adds a stat and possibly one patch.
 - **Granot retention ceiling.** The two-minute cron runs about 720 times a day. Its code budgets allow at most 16 scheduled runs (two objects each), 16 webhook receipts, one evidence page and up to 32 retire-on-use reviews per invocation (one object each). Scenario: 120 puts per invocation would be 86,400 puts a day, about $0.43 a day in Class A plus about $0.03 in Class B. That ceiling is roughly $14 a month in requests, before egress. Actual arrivals are far below the budget. Measure them before using this number: the November 19 scheduled-run cutover archived 992 runs in total.

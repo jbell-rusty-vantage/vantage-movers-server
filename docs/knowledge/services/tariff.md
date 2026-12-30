@@ -3,8 +3,8 @@ type: Service
 title: Tariff Service
 description: Append-only tariff adjustment rows to TARIFF_SHEET_ID / Master. Carrier is the resolved Moving Carrier name and DOT.
 tags: [tariff, google-sheets]
-status: active
-stale_after: 2026-12-01
+status: current
+stale_after: 2027-03-31
 resource: src/services/tariff/append.ts
 applies_to:
   - src/services/tariff/append.ts
@@ -15,20 +15,18 @@ applies_to:
   - src/config/domain/tariff.ts
   - src/config/domain/tariffCatalog.ts
   - src/config/domain/granotCarrierCodes.ts
-  - scripts/prove-tariff-append.ts
 owners: [team:main-server]
 sources:
   - id: primary
     resource: src/services/tariff/append.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 generated:
   by: process:manual
   at: 2026-09-03T19:50:00Z
 ---
 **Platform glossary:** [glossary](../../operations/shared-glossary.md)  
-**Official spec:** `../../../../docs/tariff-adjustment/tariff-adjustment-specification.md`  
 **Primary code:** `src/services/tariff/append.ts`  
 **Domain terms used:** [Tariff Adjustment](../../operations/shared-glossary.md), [Tariff Adjustment Submit](../../operations/shared-glossary.md), [Moving Carrier](../../operations/shared-glossary.md), [Granot Carrier Code](../../operations/shared-glossary.md), [Reporting Sheets](../../operations/shared-glossary.md)
 
@@ -54,4 +52,3 @@ generated:
 
 Non-owner Extension Users stay 403 on every other `/api/v1` data route.
 
-Proof runner: `prove:tariff-append` (retired command). Seed Granot Carrier Codes: `db:seed-granot-carrier-codes -- --apply` (retired command).
