@@ -21,9 +21,9 @@ Last checked against the code on December 29, 2026. Keep this to one page: repla
 - `csi_job_due` is still declared in `src/models/salesIntelligence/infrastructure.ts`. It was hidden on November 22 and was to be dropped after November 29.
 - Something sends `POST /api/v1/create-form-test` about five bad requests a week. Find it before removing the route.
 
-## Waiting on the Owner
+## Decided on December 29, 2026 (jbell)
 
-- Whether the finished October purge tool (`ops/slimming`) can go, which gives up its rollback.
-- Whether separate Release cases, and adopting Granot-created Calls, are retired.
-- Whether Best Relocation is finished for good.
-- Whether the API should send Helmet security headers.
+- Granot booking webhooks are stored in Cloud Storage only. `lead_created` and `priority_updated` stay ready in case Granot turns its webhooks on again.
+- Release cases, adoption of Granot-created Calls, the October purge tool, the Best Relocation tools and the Google Cloud backup tool are retired.
+- The API sends security headers.
+- Still in the code on purpose: the `best_relocation_sheet` import option in the form, booking and cancellation services. Nothing sends it. Remove it in a quiet week, because it runs through the live form path.

@@ -276,5 +276,4 @@ What it shows:
 | Form Fill flip shares one execution and session | `leads/duplicateLead.service.test.ts` | unit |
 | Duplicate wins, keeps bad reasons | `leads/callLeadReportingDisposition.test.ts` | unit |
 | `hasFormFillForCallLead` at create, both directions, drain, company scope | `ops/call-billing-review/replica.ts` | replica (not run) |
-| `repairCallFormFillForReporting` | `ops/best-relocation-retirement/callBackfill.test.ts` (plan/apply with injected repair) | unit |
 | `form_fill` never clears | GAP | — |

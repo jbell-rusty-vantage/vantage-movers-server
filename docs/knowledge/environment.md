@@ -239,7 +239,6 @@ Booking Job Number validation has **no environment variable**. Its mode is runti
 
 Read under `ops/` or the gitignored `scripts/`, never by the API process. Do not add them to the server's Vercel environment.
 
-- `ops/slimming/**` (one-time purge): `MONGO_URI`, `MONGO_DNS_SERVERS` and `BLOB_READ_WRITE_TOKEN` from the server `.env`, `MONGODB_URI` and `ADMIN_AUTH_DB_NAME` from the Admin `.env`.
 - `ops/quality/**` (developer quality checkpoints, local only):
   - `AGENT_QUALITY_CHILD`: set in model children.
   - `AGENT_QUALITY_HOME`, `AGENT_QUALITY_WORK`: state locations; tests override them.
@@ -248,7 +247,6 @@ Read under `ops/` or the gitignored `scripts/`, never by the API process. Do not
   - OS variables such as `LOCALAPPDATA`.
 
   `ANTHROPIC_API_KEY` is deliberately never passed to children. This is developer tooling, not a server AI pipeline.
-- `ops/cloud/mongodb-backup/`: `CLOUD_RUN_EXECUTION` and its own job configuration ([mongodb-backup.md](services/mongodb-backup.md)).
 - `ops/dev-server.ts`: `PORT`.
 
 ## Retired by slimming
@@ -259,7 +257,7 @@ The 2026-10 server/admin slimming removed every reader of the names below. Statu
 
 **Server AI, media and transcription:** `AI_GATEWAY_API_KEY`, `BLOB_STORE_ID`, `BLOB_STORE_NAME`, `SALES_INTELLIGENCE_MCP_ENDPOINT`, `SALES_INTELLIGENCE_MCP_API_SECRET`, `SALES_INTELLIGENCE_RUN_TOKEN_SECRET`, `SALES_INTELLIGENCE_EXTRACTION_MODEL`, `SALES_INTELLIGENCE_STT_MODEL`, `SALES_INTELLIGENCE_STT_CENTS_PER_SECOND`, `SALES_INTELLIGENCE_MEDIA_MAX_BYTES`, `SALES_INTELLIGENCE_ANALYSIS_V3`, `SALES_INTELLIGENCE_ANALYSIS_PRICING_VERSION`, `SALES_INTELLIGENCE_ANALYSIS_INPUT_CENTS_PER_MILLION`, `SALES_INTELLIGENCE_ANALYSIS_OUTPUT_CENTS_PER_MILLION`, `SALES_INTELLIGENCE_ANALYSIS_LIMITS_JSON`, `SALES_INTELLIGENCE_PERSONAL_LEDGER`, `SALES_INTELLIGENCE_LEGACY_CONVERSATION_FALLBACK_DISABLED`, `SALES_INTELLIGENCE_AI_MONTHLY_CEILING_CENTS`, `SALES_INTELLIGENCE_AI_PER_RECORDING_CEILING_CENTS`, `SALES_INTELLIGENCE_RETENTION_AUDIO_DAYS`, `SALES_INTELLIGENCE_RETENTION_TRANSCRIPT_DAYS`.
 
-**`BLOB_READ_WRITE_TOKEN`:** no server reader remains, but the one-time purge (`ops/slimming`) reads it from the local `.env` to back up and delete the `conversations/` Blob objects. Delete it from Vercel after the purge has run and its backup is verified.
+**`BLOB_READ_WRITE_TOKEN`:** nothing reads it. The October purge that needed it is finished and its code was deleted on December 29, 2026. Delete it from Vercel and from the local `.env`.
 
 **Retired Sales Intelligence flags:** `SALES_INTELLIGENCE_{MEDIA_ENABLED,STT_ENABLED,EXTRACTION_ENABLED,EXACT_EVIDENCE_VERIFICATION,PROVIDER_READS,MOVE_ASSESSMENT,CITATION_HANDLES,CASE_FILE,OUTREACH_ENSURE,ATTENTION_MANIFEST,ATTENTION_V2,ATTENTION_EVOLUTION,LEAD_PROGRESS,PROGRESS_PLAN,PRIORITY5_CLOSURE,RECEIVER_ASSIGNMENT,OVERVIEW,TIMELINE_V2,LIVE_SSE}`.
 
