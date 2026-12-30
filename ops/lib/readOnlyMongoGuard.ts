@@ -1,6 +1,9 @@
 import type { Document } from "mongodb";
 
-/** Every command a read-only production tool may put on the wire. */
+/**
+ * Keeps operator scripts read-only against production MongoDB. Anything not listed here is refused,
+ * so a new driver command stays blocked until someone decides it only reads.
+ */
 const READ_COMMANDS = new Set([
   "aggregate",
   "count",
@@ -24,7 +27,7 @@ const READ_COMMANDS = new Set([
   "authenticate",
 ]);
 
-/** Throws when a pipeline (including nested `$facet`/`$lookup`/`$unionWith` pipelines) can write. */
+/** Throws when a pipeline can write, including inside nested `$facet`, `$lookup` and `$unionWith` pipelines. */
 export function assertReadOnlyPipeline(pipeline: unknown): void {
   if (Array.isArray(pipeline)) return pipeline.forEach(assertReadOnlyPipeline);
   if (!pipeline || typeof pipeline !== "object") return;

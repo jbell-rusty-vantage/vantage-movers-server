@@ -45,7 +45,7 @@ import { composeRepDay, fallbackCountScope, resolveRepDayGoal, type RepDayRow } 
 import { deriveChannelAt, type StoredChannel } from "../../src/services/salesOutreach/reads/present";
 import { toCallsCaptureRow, type SyncStateLean } from "../../src/services/salesOutreach/reads/store";
 import { salesOutreachConfigurationValueSchema } from "../../src/validation/v1/salesOutreach";
-import { assertReadOnlyPipeline, isReadCommand } from "./read-only-mongo-guard";
+import { assertReadOnlyPipeline, isReadCommand } from "./readOnlyMongoGuard";
 
 /**
  * 2 (OPS-0b): unconfirmed calls by direction + the OPS-1 acceptance split, served rep-day `actual_basis`, calls freshness inputs, subjects without numbers by Lead phone.
@@ -171,7 +171,7 @@ export const READ_GUARD_EXIT_CODE = 97;
 
 /**
  * Driver-level net under the reader: every command the client is about to send passes the read
- * allowlist (`read-only-mongo-guard.ts`), otherwise the process exits before sending it.
+ * allowlist (`ops/lib/readOnlyMongoGuard.ts`), otherwise the process exits before sending it.
  * The client must be created with `monitorCommands: true`.
  */
 export function installReadOnlyCommandGuard(
