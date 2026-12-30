@@ -256,6 +256,7 @@ Route `DELETE /api/v1/form-leads/:id?cascade=true|false` (`v1.routes.ts` L538–
 | Booked guard | A Booked Form without `cascade=true` → 409 (`refuseRemovalIfBookedWithoutCascade` L986–L1003). |
 | Cascade | With `cascade=true`, `deleteBookedLeadInTransaction` deletes the Booking (and its chain) in the same transaction; its mutations join the command. |
 | Tombstone | Queued mode: `delete_source_lead` / `delete_form_lead` with `previous_targets` from `sheet_sync[]`, `source_company` and `duplicate` (`tombstoneSheetSync` L1005–L1029). The planner adds every Form tab title anyway. |
+| Granot | An unfinished Granot send is closed in the same transaction ([delivery and recovery](../services/form-lead.md#delivery-and-recovery)). Nothing is deleted in Granot. |
 | EntityChange | `$deleted` mutation on the Form, plus the cascade's mutations. Deletion does **not** schedule `form_fill_work`. |
 | Idempotency | `request:deleteFormLead:<request id>`; payload `{ id, cascade }`. |
 | Not touched | Calls already flagged `form_fill` because of this Form keep the flag. Later Forms classified `duplicate` against it stay duplicates. Granot Record Links and lead messages are not removed here. |

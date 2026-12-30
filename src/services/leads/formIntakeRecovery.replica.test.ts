@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import mongoose from "mongoose";
-import { connectMongo } from "../../db";
 import { getMongoDatabaseName } from "../../config/domain";
 import { getFormLeadModel } from "../../models/FormLead";
 import { getLeadSourceCompanyModel } from "../../models/LeadSourceCompany";
 import { getLeadSourceGranularityModel } from "../../models/LeadSourceGranularity";
 import { createFormLeadSchema } from "../../validation/v1.validation";
-import { runExistingCreateFormLead } from "../domainCommands/existingWrites";
+import { connectMongo, withTransaction } from "../../db";
+import { runExistingCreateFormLead, runExistingDeleteFormLead } from "../domainCommands/existingWrites";
+import { beginFormLeadRemoval } from "./formLead.service";
 import { createVantageApiSecretActor } from "../domainCommands/existingWriteContext";
 import { ValidationError } from "../errors";
 import { granotDeliveryStatus, deliverFormLead, drainGranotDeliveries, listGranotDeliveryIssues } from "../crm/formLeadDelivery";
@@ -158,6 +159,79 @@ test("website forms, repeats included, reach Granot through failures and backfil
   await drainGranotDeliveries();
   assert.equal((await granotDeliveryStatus(orphan.data.lead._id)).status, "synced");
 
+  // Deleting a lead closes its send. Every step that may still be running finds it closed and stops.
+  const since = new Date(Date.now() - 60_000);
+  const status = async (id: mongoose.Types.ObjectId) => (await granotDeliveryStatus(id)).status;
+  const save = async (i: number) => {
+    const intake = form(i);
+    let finish: () => Promise<unknown> = async () => {};
+    const saved = await createWebsiteFormWithRecovery(intake, { create: (kept) => runExistingCreateFormLead({
+      ...kept, intakeLeadId: new mongoose.Types.ObjectId(kept.context.command_id), runInBackground: (work) => { finish = work; },
+    }) });
+    assert.ok(saved.kind === "created");
+    return { intake, lead: saved.data.lead, id: saved.data.lead._id, finish: () => finish() };
+  };
+  const remove = (id: mongoose.Types.ObjectId) => {
+    const request = String(new mongoose.Types.ObjectId());
+    const actor = createVantageApiSecretActor(request);
+    return runExistingDeleteFormLead({ lead_id: String(id), cascade: false, context: {
+      command_id: request, idempotency_key: request, payload_checksum: "2".repeat(64), actor, initiator: actor,
+      provenance: { origin: "vantage_admin", source_receipt_id: null, run_id: null, source_connection_key: null } } });
+  };
+  process.env.SHEET_SYNC_MODE = "queued"; // As in production: a delete leaves a tombstone and never calls Google here.
+  const factsBefore = crmFailures().length;
+  const postsBeforeDeletes = posts;
+
+  // Deleted before its background send starts: never sent, and not mistaken for a Mongo outage.
+  const early = await save(1);
+  await remove(early.id);
+  assert.equal((await early.finish() as { crm_sync_status: string }).crm_sync_status, "closed");
+  assert.equal(posts, postsBeforeDeletes);
+
+  // A leftover recovery receipt, or a late backfill, for a deleted lead neither sends it nor alerts.
+  await consumeFormRecovery({ kind: "backfill", intake: early.intake, evidence: { status: "synced", response: "1,0,OK,1,1" } });
+  await drainFormIntakes();
+  assert.equal(await db.collection("form_intake_recovery").countDocuments(), 0);
+  assert.equal(await status(early.id), "closed");
+  assert.equal(posts, postsBeforeDeletes);
+
+  // Deleted while Granot is answering the last attempt, which then times out.
+  const during = await save(2);
+  await deliveryRows.updateOne({ _id: during.id }, { $set: { attempts: 7 } });
+  granotUp = false;
+  granotHolds = new Promise((resolve) => { release = resolve; });
+  const sending = during.finish();
+  while (posts === postsBeforeDeletes) await new Promise((resolve) => setTimeout(resolve, 10));
+  await remove(during.id);
+  release();
+  await sending;
+  granotHolds = undefined;
+  assert.equal(await status(during.id), "closed");
+  assert.equal(crmFailures().length, factsBefore);
+
+  // A delete that rolls back leaves the send alone, and so does deleting somebody else's lead.
+  const kept = await save(3);
+  await assert.rejects(withTransaction(async (session) => {
+    await beginFormLeadRemoval(String(kept.id), false, { session, now: new Date() });
+    throw new Error("simulate a failed delete");
+  }), /simulate a failed delete/);
+  assert.equal(await status(kept.id), "pending");
+  granotUp = true;
+  await drainGranotDeliveries();
+  assert.equal(await status(kept.id), "synced");
+  assert.deepEqual(await listGranotDeliveryIssues(since), []);
+
+  // Genuine alerts survive: a send that already needed a person, and a lead that vanished without a delete.
+  const stopped = await save(4);
+  await deliveryRows.updateOne({ _id: stopped.id }, { $set: { status: "review" } });
+  await remove(stopped.id);
+  const vanished = mongoose.Types.ObjectId.createFromTime(Date.now() / 1000 - 25 * 3600);
+  await deliveryRows.insertOne({ _id: vanished, status: "pending", due_at: new Date(0), attempts: 1 });
+  await drainGranotDeliveries();
+  assert.deepEqual((await listGranotDeliveryIssues(since)).map((issue) => [issue.id, issue.problem]).sort(),
+    [[String(stopped.id), "unconfirmed"], [String(vanished), "unconfirmed"]].sort());
+  await deliveryRows.deleteMany({ _id: { $in: [stopped.id, vanished] } });
+
   // A create that can never succeed keeps retrying Granot from its receipt, then waits for a person.
   const refusedForm = form(5);
   granotUp = false;
@@ -175,7 +249,7 @@ test("website forms, repeats included, reach Granot through failures and backfil
   await db.collection("form_intake_recovery").deleteMany({});
 
   // Alert list: only leads that need a person, never synced or still retrying ones.
-  const since = new Date(Date.now() - 60_000), before = new Date(since.getTime() - 60_000);
+  const before = new Date(since.getTime() - 60_000);
   assert.deepEqual(await listGranotDeliveryIssues(since), []);
   const [lead] = await getFormLeadModel().find();
   const id = () => new mongoose.Types.ObjectId();

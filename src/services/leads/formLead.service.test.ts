@@ -178,9 +178,16 @@ test("beginFormLeadRemoval tombstones queued Sheet Sync with the Duplicate Lead 
     },
   });
 
+  const deliveryUpdates: unknown[][] = [];
+  mongoose.connection.useDb = (() => ({
+    models: { FormLead },
+    model: () => ({ updateOne: async (...args: unknown[]) => { deliveryUpdates.push(args); } }),
+  })) as unknown as typeof mongoose.connection.useDb;
+
   const removed = await beginFormLeadRemoval(LEAD_ID, false, { now: new Date() });
 
   assert.equal(erased, true);
+  assert.equal(deliveryUpdates.length, 1);
   assert.equal(tombstone?.duplicate, true);
   assert.equal(tombstone?.mongo_id, LEAD_ID);
   assert.equal(removed.mutations.some((mutation) => mutation.deleted === true), true);

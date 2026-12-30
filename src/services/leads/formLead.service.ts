@@ -16,7 +16,7 @@ import type {
   CreateFormLeadInput,
   UpdateFormLeadInput,
 } from "../../validation/v1.validation";
-import { deliverFormLead, recordGranotIntent } from "../crm/formLeadDelivery";
+import { closeGranotDelivery, deliverFormLead, recordGranotIntent } from "../crm/formLeadDelivery";
 import {
   collectDocumentFieldChanges,
   FORM_LEAD_CHANGE_PATHS,
@@ -892,6 +892,7 @@ export async function beginFormLeadRemoval(
     deleted: true,
   });
   const captured = lead.toObject();
+  await closeGranotDelivery(lead._id, tx.session);
   await eraseTheFormLead(lead, tx.session);
   return {
     mutations,
