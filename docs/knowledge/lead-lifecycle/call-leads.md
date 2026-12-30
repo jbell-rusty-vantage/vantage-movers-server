@@ -68,7 +68,7 @@ Reporting: getCallLeadReportingDecision → excluded | calls | duplicate_calls |
 
 ## 1. Mint paths
 
-There is exactly one mint path: `new CallLead(...)` inside `beginRingCentralCallLeadIngestion` (`src/services/leads/callLead.service.ts` L206–L257). A repository-wide search for `new CallLead(`, `CallLead.create(`, `insertMany` and `bulkWrite` on `call_leads` finds no other runtime writer. The only other inserts are test or proof harnesses: synthetic seeds in `ops/insights/seed-synthetic.ts`, replica harnesses under `ops/sales-outreach/*.replica.ts` and `ops/call-billing-review/replica.ts` and `ops/slimming/rehearsal/seed.ts`.
+There is exactly one mint path: `new CallLead(...)` inside `beginRingCentralCallLeadIngestion` (`src/services/leads/callLead.service.ts` L206–L257). A repository-wide search for `new CallLead(`, `CallLead.create(`, `insertMany` and `bulkWrite` on `call_leads` finds no other runtime writer. The only other inserts are test or proof harnesses: synthetic seeds in `ops/insights/seed-synthetic.ts`, replica harnesses under `ops/sales-outreach/*.replica.ts` and `ops/call-billing-review/replica.ts`.
 
 | Rule | Detail |
 |---|---|
