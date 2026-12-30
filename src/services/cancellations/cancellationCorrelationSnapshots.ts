@@ -60,11 +60,6 @@ export function cancellationCorrelationSnapshotsFromBooking(
   };
 }
 
-export function bookingHasRecoverableJobNumber(booking: BookingCorrelationSource): boolean {
-  const snapshots = cancellationCorrelationSnapshotsFromBooking(booking);
-  return Boolean(snapshots.normalized_job_no_snapshot);
-}
-
 export function snapshotsForCancelledLeadCreate(
   booking: BookingCorrelationSource,
 ): {

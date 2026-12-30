@@ -74,13 +74,13 @@ Helpers: `newBookingGuard.ts`, `bookingSourceResolver.ts`, `ownerBookingAttach.t
 
 | Route | Service / command |
 |-------|-------------------|
-| `POST /api/v1/booked-leads` | `createBookingFromLead` → `createBookedLead` |
-| `POST /api/v1/booked-leads/from-source` | `createBookingFromLead` → `createBookedLeadFromSource` |
+| `POST /api/v1/booked-leads` | `createBookingFromLead` → `createBookedLeadInTransaction` |
+| `POST /api/v1/booked-leads/from-source` | `createBookingFromLead` → `createBookedLeadFromSourceInTransaction` |
 | `PATCH /api/v1/booked-leads/:id` | `updateBookedLeadInTransaction`. Two fields are [Owner-only](#update-updatebookedlead) |
 | `DELETE /api/v1/booked-leads/:id?cascade=` | `deleteBookedLead` |
 | `GET /api/v1/booked-leads` | `findAllBookedLeads` (last 200) |
-| `POST /api/v1/referral-bookings` | `createExistingReferralBooking` → `createReferralBooking` |
-| `POST /api/v1/leadless-bookings` | `createLeadlessBooking` |
+| `POST /api/v1/referral-bookings` | `createExistingReferralBooking` → `createReferralBookingInTransaction` |
+| `POST /api/v1/leadless-bookings` | `createLeadlessBooking` → `createLeadlessBookingInTransaction` |
 | `GET /api/v1/admin/bookings/:bookingId/connect-lead-candidates` | Owner-only `listConnectLeadCandidates` |
 | `POST /api/v1/admin/bookings/:bookingId/connect-lead` | Owner-only `connectBookingToLead` |
 
@@ -102,7 +102,7 @@ linked or Owner pending    input.lead_ref/model      no source lead
             Booking Chain Sheet Sync        booked_lead Sheet Sync
 ```
 
-### 1. From source (`createBookedLeadFromSource`)
+### 1. From source (`createBookedLeadFromSourceInTransaction`)
 
 `resolveFromSourceAttach` (`bookedLeadFromSource.service.ts`) picks the attach plan.
 
@@ -268,7 +268,7 @@ Atomic `updateOne` used by employee submit. Filter: not booked, not cancelled, n
 
 Sales Intelligence reads Lead state only through durable `EntityChange` rows. Every write in this Service that changes a Form Lead or Call Lead now leaves one Lead change in the same session:
 
-- **Canonical adapters (already emitted):** `createBookingFromLead` (direct and from-source), `updateBookedLead`, `deleteBookedLead`, `createCancellation`, `attachBookingToLead`, Granot Confirm / Connect / Owner Booking commands. `mirrorBookingToLead`, `clearBookingFromLead` and `claimAvailableLeadForBooking` themselves do **not** emit, because these commands already diff the Lead and persist its change; emitting in the helper would double-stamp `domain_revision`.
+- **Canonical adapters (already emitted):** `createBookingFromLead` (direct and from-source), `updateBookedLead`, `deleteBookedLead`, `createCancellation`, Granot Confirm / Connect / Owner Booking commands. `mirrorBookingToLead`, `clearBookingFromLead` and `claimAvailableLeadForBooking` themselves do **not** emit, because these commands already diff the Lead and persist its change; emitting in the helper would double-stamp `domain_revision`.
 - **Compatibility writers (new):** `createBookedLead`, `updateBookedLead` and `deleteBookedLead` in `bookedLead.service.ts` (still reached by `DELETE /api/v1/customers/:id` cascade) emit through `LeadChangeRecorder` with the fixed `booking-lead-mirror` system actor. The legacy/disabled Sheet Sync delete branch has no transaction; its change is written right after the Lead clear.
 - **`resolveBookingSourceLead` (new):** takes an optional `{ session }`. The job-match phone correction and the phone-match job/phone correction (`correctBookingSourceCallLead`) each emit with the fixed `booking-source-resolver` actor and stamp the returned document's `domain_revision`, so the booking command's later `booked` change uses the current CAS value. `createBookedLeadFromSourceInTransaction` passes the command session, so they commit with the booking.
 - `refreshAttachedBookingFromLead` writes only the Booking (customer, `local`), not the Lead; no Lead change is due.
@@ -327,7 +327,7 @@ The body is `{ ok: false, code: "app.conflict", error, reason, existing_booking_
 
 The origin is carried explicitly, never inferred from field values. Each Granot lifecycle site calls `markGranotLifecycleBookingWrite(booking)` (a `$locals.jobNumberOrigin` marker) before `save`, and the model hook passes the origin to `checkBookingJobNumber`. Query writes are always the standard origin, because no Granot lifecycle path writes `job_no` by query. `bookingJobNumberWriters.test.ts` fails if a Granot lifecycle Booking create is unmarked, or if a Granot lifecycle file adds a Mongoose query write to `booked_leads`. The rule version stays `booking-job-number-v1`: the classifier did not change, and enforce records are told apart by their `enforced` and `exemption` fields.
 
-One non-Granot path can create a Booking without a Job Number: `createBookedLeadFromSource` for a Best Relocation CallLead import. `call_job_no` is optional only there (step 5 above). That ingestion is retired; in `enforce` such a write would be refused. Employee Booking preparation refuses a missing Job Number itself (`ValidationError`) before the rule runs. Production, read-only on 2026-11-21:
+One non-Granot path can create a Booking without a Job Number: `createBookedLeadFromSourceInTransaction` for a Best Relocation CallLead import. `call_job_no` is optional only there (step 5 above). That ingestion is retired; in `enforce` such a write would be refused. Employee Booking preparation refuses a missing Job Number itself (`ValidationError`) before the rule runs. Production, read-only on 2026-11-21:
 
 - last 60 days: 319 Bookings created (246 lead, 55 Leadless, 18 Referral), 0 with a missing or empty `job_no` and 0 with any rejection reason;
 - all time: 0 jobless Bookings among 1,080.

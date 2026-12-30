@@ -43,7 +43,7 @@ import { toObjectId } from "../../utils/objectId";
 // extraction (refactor plan 04) has not happened yet. They are only ever
 // referenced inside function bodies, so the temporary circular dependency
 // resolves correctly via ESM/CJS late binding.
-import { deleteBookedLead, refreshAttachedBookingFromLead } from "../v1.service";
+import { refreshAttachedBookingFromLead } from "../v1.service";
 import { hasFormFillForCallLead } from "./duplicateLead.service";
 import { normalizeLeadNameUpdate } from "./leadName.service";
 import {
@@ -117,13 +117,6 @@ export type CallLeadIngestionInProgress = {
 
 // Legacy callers fail closed; only the RingCentral queue pipeline can insert.
 export async function ingestCallLead(input: CreateCallLeadInput) {
-  throw new V1ServiceError("Only a qualified RingCentral inbound queue call can create a Call Lead", 409);
-}
-
-export async function beginCallLeadIngestion(
-  input: CreateCallLeadInput,
-  tx: CallLeadSession & { ingestion_origin: CallLeadIngestionOrigin },
-): Promise<CallLeadIngestionInProgress> {
   throw new V1ServiceError("Only a qualified RingCentral inbound queue call can create a Call Lead", 409);
 }
 
@@ -629,36 +622,7 @@ function nothingMaterialChanged(
 
 // ── 3. List ───────────────────────────────────────────────
 
-export async function listRecentCallLeads() {
-  return CallLead.find().sort({ createdAt: -1 }).limit(200);
-}
-
 // ── 4. Removal ────────────────────────────────────────────
-
-export async function removeCallLead(id: string, cascade: boolean) {
-  const lead = await CallLead.findById(id);
-  if (!lead) {
-    throw new NotFoundError("Call lead not found", {
-      metadata: { resource: "call_lead", id },
-    });
-  }
-  refuseRemovalIfBookedWithoutCascade(lead, cascade, id);
-  if (lead.booked && cascade) {
-    await deleteBookedLead(lead.booked.toString(), true);
-  }
-
-  if (getSheetSyncMode() === "queued") {
-    await runSheetSyncWrite(async (session) => {
-      await tombstoneBothCallSheetTabs(lead, id, session);
-      await eraseTheCallLead(lead, session);
-    });
-    await finalizeSheetSyncDelete();
-    return;
-  }
-
-  await deleteCallLeadFromSheets(lead);
-  await eraseTheCallLead(lead);
-}
 
 export async function beginCallLeadRemoval(
   id: string,
@@ -855,78 +819,3 @@ function getCallLeadDeleteFallbackTargets(
 // ── Compatibility aliases ─────────────────────────────────
 // Callers still learning the story names. Remove once existingWrites,
 // RingCentral ingest, the v1 facade, and the replica test have migrated.
-
-export async function createCallLead(input: CreateCallLeadInput) {
-  return ingestCallLead(input);
-}
-
-export async function createCallLeadInTransaction(
-  input: CreateCallLeadInput,
-  tx: CallLeadSession & { ingestion_origin: CallLeadIngestionOrigin },
-) {
-  return beginCallLeadIngestion(input, tx);
-}
-
-export async function finalizeCallLeadCreateAfterCommit(
-  pending: CallLeadIngestionInProgress,
-) {
-  return completeCallLeadIngestion(pending);
-}
-
-export async function createRingCentralCallLead(
-  input: CreateRingCentralCallLeadInput,
-) {
-  return ingestRingCentralCallLead(input);
-}
-
-export async function createRingCentralCallLeadInTransaction(
-  input: CreateRingCentralCallLeadInput,
-  tx: CallLeadSession,
-) {
-  return beginRingCentralCallLeadIngestion(input, tx);
-}
-
-export async function updateCallLead(
-  id: string,
-  input: UpdateCallLeadInput,
-  options: { transaction?: CallLeadSession } = {},
-) {
-  return correctCallLead(id, input, options);
-}
-
-export async function updateCallLeadInTransaction(
-  id: string,
-  input: UpdateCallLeadInput,
-  tx: CallLeadSession,
-) {
-  return correctCallLead(id, input, { transaction: tx });
-}
-
-export async function persistCallLeadUpdateInTransaction(
-  lead: CallLeadDocument,
-  tx: CallLeadSession,
-) {
-  return persistTheCorrectionAndRefreshTheBookingChain(lead, tx);
-}
-
-export async function findAllCallLeads() {
-  return listRecentCallLeads();
-}
-
-export async function deleteCallLead(id: string, cascade: boolean) {
-  return removeCallLead(id, cascade);
-}
-
-export async function deleteCallLeadInTransaction(
-  id: string,
-  cascade: boolean,
-  tx: CallLeadSession,
-) {
-  return beginCallLeadRemoval(id, cascade, tx);
-}
-
-export function buildCallLeadDeletePreviousTargets(
-  lead: CallLeadDeleteTargetSource,
-) {
-  return rememberBothCallSheetTabsForTombstone(lead);
-}

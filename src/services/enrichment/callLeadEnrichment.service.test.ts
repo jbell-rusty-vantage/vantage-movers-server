@@ -2,10 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import mongoose from "mongoose";
 import { CallLead } from "../../models/CallLead";
-import {
-  previewCallLeadEnrichment,
-  syncCallLeadEnrichment,
-} from "./callLeadEnrichment.service";
+import { previewCallLeadEnrichment } from "./callLeadEnrichment.service";
 
 type FindChain = {
   sort: () => FindChain;
@@ -23,7 +20,7 @@ afterEach(() => {
   (CallLead as unknown as StubbedModel).find = originalCallLeadFind;
 });
 
-test("syncCallLeadEnrichment does not write when source match is conflict", async () => {
+test("preview reports a conflict when the CRM row source is another company", async () => {
   stubCallLeadFind(() => [
     CallLead.hydrate({
       _id: new mongoose.Types.ObjectId(),
@@ -36,7 +33,7 @@ test("syncCallLeadEnrichment does not write when source match is conflict", asyn
     }),
   ]);
 
-  const [result] = await syncCallLeadEnrichment({
+  const [result] = await previewCallLeadEnrichment({
     rows: [
       {
         row_id: "follow-sync-conflict",

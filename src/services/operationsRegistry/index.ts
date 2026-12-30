@@ -133,7 +133,6 @@ export {
   listRegistryAgents,
   listRegistryMerchants,
   previewRegistryDependency,
-  resolveAgentByGranotUsername,
   resolveRegistryAgentByName,
   resolveRegistryMerchantByName,
   setAgentActivation,

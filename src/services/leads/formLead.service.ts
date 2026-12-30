@@ -3,7 +3,6 @@ import {
   getMongoDatabaseName,
   getSheetSyncMode,
   isTestMode,
-  shouldAllowLeadMessagingInTestMode,
   type LocalType,
   type SourceCompany,
 } from "../../config/domain";
@@ -41,7 +40,6 @@ import {
   type FullSheetSyncJob,
 } from "../sheetSync";
 import {
-  deleteBookedLead,
   refreshAttachedBookingFromLead,
 } from "../v1.service";
 import { recordFormLeadDailyOperationsFact } from "../dailyOperations/recordDomainFacts";
@@ -97,8 +95,6 @@ export type FormLeadIngestionInProgress = {
   reusedExistingLead?: boolean;
 };
 
-export type FormLeadCreateTransactionResult = FormLeadIngestionInProgress;
-
 type FormLeadPersistInput = Omit<
   CreateFormLeadInput,
   | "crm_company_label"
@@ -139,25 +135,6 @@ type PreparedQuote = {
 // or the owner may remove it.
 
 // ── 1. Form Lead Ingestion ────────────────────────────────
-
-export async function ingestFormLead(input: CreateFormLeadInput) {
-  const messagingAllowedInRuntime =
-    !isTestMode() || shouldAllowLeadMessagingInTestMode();
-  const pending = await runSheetSyncWrite(
-    (session) =>
-      beginFormLeadIngestion(input, {
-        session,
-        now: new Date(),
-        ingestion_origin: "wordpress_form",
-      }),
-    {
-      forceTransaction:
-        (input.sms_consent === true && messagingAllowedInRuntime) ||
-        Boolean(input.wordpress_submission_key),
-    },
-  );
-  return completeFormLeadIngestion(pending);
-}
 
 export async function beginFormLeadIngestion(
   input: CreateFormLeadInput,
@@ -855,11 +832,6 @@ function isStateCode(value?: string): value is string {
 
 // ── 3. Lookup ─────────────────────────────────────────────
 
-export async function listRecentFormLeads() {
-  const FormLead = getFormLeadModel();
-  return FormLead.find().sort({ createdAt: -1 }).limit(200);
-}
-
 export async function findFormLeadForEnrichment(id: string) {
   const FormLead = getFormLeadModel();
   const lead = await FormLead.findById(id).select(
@@ -878,32 +850,6 @@ export async function findFormLeadForEnrichment(id: string) {
 }
 
 // ── 4. Removal ────────────────────────────────────────────
-
-export async function removeFormLead(id: string, cascade: boolean) {
-  const FormLead = getFormLeadModel();
-  const lead = await FormLead.findById(id);
-  if (!lead) {
-    throw new NotFoundError("Form lead not found", {
-      metadata: { resource: "form_lead", id },
-    });
-  }
-  refuseRemovalIfBookedWithoutCascade(lead, cascade, id);
-  if (lead.booked && cascade) {
-    await deleteBookedLead(lead.booked.toString(), true);
-  }
-
-  if (getSheetSyncMode() === "queued") {
-    await runSheetSyncWrite(async (session) => {
-      await tombstoneSheetSync(lead, id, session);
-      await eraseTheFormLead(lead, session);
-    });
-    await finalizeSheetSyncDelete();
-    return;
-  }
-
-  await deleteFormLeadFromSheets(lead);
-  await eraseTheFormLead(lead);
-}
 
 export async function beginFormLeadRemoval(
   id: string,
@@ -1033,67 +979,3 @@ function hasFormLeadSourceAffectingInput(input: UpdateFormLeadInput): boolean {
 // ── Compatibility aliases ─────────────────────────────────
 // Callers still learning the story names. Remove once existingWrites,
 // the v1 facade, and CSV sync have migrated.
-
-export async function createFormLead(input: CreateFormLeadInput) {
-  return ingestFormLead(input);
-}
-
-export async function createFormLeadInTransaction(
-  input: CreateFormLeadInput,
-  tx: FormLeadSession & { ingestion_origin: FormLeadIngestionOrigin },
-) {
-  return beginFormLeadIngestion(input, tx);
-}
-
-export async function finalizeFormLeadCreateAfterCommit(
-  pending: FormLeadIngestionInProgress,
-) {
-  return completeFormLeadIngestion(pending);
-}
-
-export async function updateFormLead(
-  id: string,
-  input: UpdateFormLeadInput,
-  options: {
-    expected?: Record<string, unknown>;
-    transaction?: FormLeadSession;
-  } = {},
-) {
-  return correctFormLead(id, input, options);
-}
-
-export async function updateFormLeadInTransaction(
-  id: string,
-  input: UpdateFormLeadInput,
-  tx: FormLeadSession,
-  options: { expected?: Record<string, unknown> } = {},
-) {
-  return correctFormLead(id, input, { ...options, transaction: tx });
-}
-
-export async function persistFormLeadUpdateInTransaction(
-  lead: FormLeadDocument,
-  tx: FormLeadSession,
-) {
-  return persistTheCorrectionAndRefreshTheBookingChain(lead, tx);
-}
-
-export async function findAllFormLeads() {
-  return listRecentFormLeads();
-}
-
-export async function findFormLead(id: string) {
-  return findFormLeadForEnrichment(id);
-}
-
-export async function deleteFormLead(id: string, cascade: boolean) {
-  return removeFormLead(id, cascade);
-}
-
-export async function deleteFormLeadInTransaction(
-  id: string,
-  cascade: boolean,
-  tx: FormLeadSession,
-) {
-  return beginFormLeadRemoval(id, cascade, tx);
-}

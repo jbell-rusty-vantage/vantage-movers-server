@@ -142,11 +142,6 @@ export function cleanValue(value?: string | null): string | undefined {
   return cleaned;
 }
 
-export function cleanZip(value?: string | null): string | undefined {
-  const cleaned = cleanValue(value);
-  return cleaned && /^\d{5}$/.test(cleaned) ? cleaned : undefined;
-}
-
 export function cleanEmail(value: string | null | undefined, warnings: string[]): string | undefined {
   const cleaned = cleanValue(value)?.toLowerCase();
   if (!cleaned) {

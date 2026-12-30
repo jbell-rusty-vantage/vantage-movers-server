@@ -107,7 +107,7 @@ These paths run outside the canonical command executor, so each emits one Lead `
 | Auto-rematch cron attach (`runDueBookingLeadRematches`) | attached Lead | fixed `booking-reconciliation-rematch` system actor |
 | Reconciliation `create_and_attach` Form Lead → `form_fill` flip on matching Call Leads | each flipped Call Lead (`changed_paths: ["form_fill"]`) | fixed `form-fill-detector` system actor |
 
-`reopen`, `dismiss`, `update_pending` and candidate refresh write no Lead field and emit nothing. `resolveBookingLeadReconciliationInTransaction` (used by the canonical `attachBookingToLead`) passes no recorder: that command emits its own Lead change. These emissions are not idempotent canonical commands; the submission id and case revision keep their existing idempotency, and each emission mints its own `command_execution_id`.
+`reopen`, `dismiss`, `update_pending` and candidate refresh write no Lead field and emit nothing. These emissions are not idempotent canonical commands; the submission id and case revision keep their existing idempotency, and each emission mints its own `command_execution_id`.
 
 ## Auto-rematch cron
 

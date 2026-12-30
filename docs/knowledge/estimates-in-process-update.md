@@ -66,7 +66,7 @@ collectEstimatesInProcess
   → sales-outreach lead-change feed; a priority change also nominates a Desk refresh
 ```
 
-Apply must not call `updateFormLead`, `syncCallLeadEnrichment`, or `syncBookedCallLeadReconciliation`. Unchanged, unmatched and ambiguous rows create no Observation, Decision or receipt.
+Apply writes only through the Granot lifecycle commands. Unchanged, unmatched and ambiguous rows create no Observation, Decision or receipt.
 
 Checked-in lifecycle defaults stay processing and shadow true, and all eight effect flags false. Tests may pass live gates as arguments the way the existing lifecycle replica tests do. The checked-in defaults stay off.
 

@@ -146,24 +146,6 @@ export function assertLiveBookingState(args: {
   }
 }
 
-export function applyCursorFilter<T extends { sortDate?: Date; id: string }>(
-  items: T[],
-  cursor: { date: Date; id: string } | null,
-  direction: "asc" | "desc",
-): T[] {
-  if (!cursor) {
-    return items;
-  }
-  return items.filter((item) => {
-    const time = item.sortDate?.getTime() ?? 0;
-    const cursorTime = cursor.date.getTime();
-    if (direction === "asc") {
-      return time > cursorTime || (time === cursorTime && item.id > cursor.id);
-    }
-    return time < cursorTime || (time === cursorTime && item.id < cursor.id);
-  });
-}
-
 export function encodeDateIdCursor(date: Date, id: string): string {
   return Buffer.from(JSON.stringify({ date: date.toISOString(), id })).toString(
     "base64url",

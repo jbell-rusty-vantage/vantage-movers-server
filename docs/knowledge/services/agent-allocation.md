@@ -58,7 +58,7 @@ Display/storage names are trimmed/collapsed but preserve caller casing until res
 | Caller | How allocations are built |
 |--------|----------------------------|
 | `POST /api/v1/booked-leads` | Request supplies `agent_allocations[]` (`agent_name`, `binder_amount`) |
-| `createBookedLeadFromSource` | `deriveBookedLeadAgentAllocations({ agent, split_agent, binder_amount })` → `createBookedLead` |
+| `createBookedLeadFromSourceInTransaction` | `deriveBookedLeadAgentAllocations({ agent, split_agent, binder_amount })` → `createBookedLeadInTransaction` |
 | `createReferralBooking` / `createLeadlessBooking` | Same derive helper; `binder_amount` input = `total_binder_amount` |
 | Granot Owner confirm / update / referral | `officialBookingAllocations({ primary_agent_id, secondary_agent_id?, total_binder_amount })` — Owner sends one Binder and at most two Agent IDs |
 | `PATCH /api/v1/booked-leads/:id` | Optional `agent_allocations` + `agent_allocation_mode` |

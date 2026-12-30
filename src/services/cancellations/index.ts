@@ -9,10 +9,8 @@
  */
 
 export {
-  createCancelledLead,
   deleteCancelledLead,
   findAllCancelledLeads,
-  updateCancelledLead,
 } from "./cancelledLead.service";
 
 export {

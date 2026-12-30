@@ -61,7 +61,7 @@ Paths below are relative to the server repository root. "NY" means America/New_Y
 
 Production counts were read on 2026-11-20 at 12:49 NY (`form_leads` total 9,044: 4,511 `legacy_unknown`, 2,182 `wordpress_form`, 2,078 `granot_lead_created`, 272 `best_relocation_sheet`, 1 `vantage_admin`). `legacy_unknown` comes only from the Lead provenance migration, never from a live path (`src/models/granotLifecycleSchemas.ts:applyLeadProvenanceGuards` L566–L602 rejects it on insert).
 
-No Form is minted by RingCentral, by a Call, by Sheet Sync, by Form Fill, or by the Granot browser extension. The exported compatibility aliases `ingestFormLead`, `createFormLead` (service), `removeFormLead` and `updateFormLead` in `formLead.service.ts` have no production caller at `9955430d`.
+No Form is minted by RingCentral, by a Call, by Sheet Sync, by Form Fill, or by the Granot browser extension.
 
 ## M1–M3: `createFormLead`
 
