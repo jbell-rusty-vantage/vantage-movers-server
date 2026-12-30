@@ -1,15 +1,17 @@
 ---
 name: operational-story
-description: Traverses vantage-main-server service by service, takes stock of progress, and writes one operational-story recommendation per pass. Use when recommending or applying a story-like refactor, clean-code rename, or when a Cloud run should resume `.cursor/story-refactor-workspace/` and continue the codebase traversal.
+description: Retired. The refactor board this skill wrote to was deleted on December 29, 2026. Do not use it to resume a codebase traversal.
 ---
 
 # Operational Story
+
+> **Retired December 29, 2026.** The board this skill filled (`.cursor/story-refactor-workspace/`) is deleted; git history has it. The naming advice below is still usable. The traversal is not.
 
 Traverse the **entire** `vantage-main-server` `src/` tree, **service by service**. Each Cloud run **takes stock**, then finishes **one pass** of the current service. A pass is one recommendation file (or a thin-folder skip). Large services stay `in-progress` across many runs.
 
 Do not implement. Do not split by CRUD. Do not jump to the next service while the current one has unchecked production modules.
 
-Read [RECOMMENDATION.md](RECOMMENDATION.md) before writing. The quality bar is [../../story-refactor-workspace/recommendations/form-lead.md](../../story-refactor-workspace/recommendations/form-lead.md). The board is [../../story-refactor-workspace/TRAVERSAL.md](../../story-refactor-workspace/TRAVERSAL.md).
+Read [RECOMMENDATION.md](RECOMMENDATION.md) before writing. The quality bar is ../../story-refactor-workspace/recommendations/form-lead.md. The board is ../../story-refactor-workspace/TRAVERSAL.md.
 
 ## Cloud session (every run)
 

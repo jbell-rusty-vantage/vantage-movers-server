@@ -82,7 +82,7 @@ const CallLeadSchema = new Schema(
   {
     granot_job_form_link: granotJobFormLinkField,
     // source_company_1 and lead_source_company_1 are prefixes of declared compound indexes
-    // (retired 2026-11-20). source_granularity_id_1 stays: ops/best-relocation-retirement/callBackfillScan.ts requires it.
+    // (retired 2026-11-20).
     source_company: { ...sourceCompanyField, index: false },
     lead_source_company: {
       type: Schema.Types.ObjectId,

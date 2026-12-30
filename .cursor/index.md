@@ -15,7 +15,6 @@ Service / ADR / Reference catalog: [`docs/index.md`](../docs/index.md). Query wi
 ├── rules/                ← glob-scoped *.mdc
 ├── skills/               ← hit-vantage-api, okf-docs-conversion, okf-docs-optimization, operational-story
 ├── okf-workspace/        ← optimization board (NOW, messages). Not knowledge
-├── story-refactor-workspace/ ← operational-story traversal (NOW, TRAVERSAL). Not knowledge
 ├── scripts/              ← Cloud helpers (ensure-cloud-runtime, start-mongo, start-api)
 ├── environment.json      ← Cloud agent environment
 └── Dockerfile            ← Cloud agent image
