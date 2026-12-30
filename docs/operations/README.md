@@ -1,5 +1,7 @@
 # Operate the server
 
+To find a route, run `pnpm routes <text>`: it reads the running app and prints each method, path, login guard, handler and `file:line`. It needs no database or credentials.
+
 For routes, queue consumers, application service functions and focused proof paths, start at the [workflow implementation map](implementation-map.md).
 
 Start with [local agent setup](../../CLOUD_AGENTS.md), then the [Granot runbook](granot.md) or [Sheet Sync runbook](sheet-sync.md). This entrypoint is for tasks; the [knowledge catalog](../index.md) remains the reference for deeper contracts. The [Granot engineering handback](GRANOT-ENGINEERING-2026-11-17.md) and [Sheet engineering package](SHEET-ENGINEERING-2026-11-17.md) record each service's release status.
