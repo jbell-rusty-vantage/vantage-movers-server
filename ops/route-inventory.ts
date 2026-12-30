@@ -33,13 +33,18 @@ function recordRegistrations(): void {
 }
 
 const nameOf = (handler: Handler) => handler.name || "anonymous";
-/** An imported helper compiles to `(0,import_x.helper)`, a local one to `helper`. Moving a handler must not change its hash. */
-const hashOf = (handler: Handler) => {
+const LITERAL = /("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`)/;
+/**
+ * An imported helper compiles to `(0,import_x.helper)`, a local one to `helper`. Moving a handler must not change its
+ * hash, so those and the spacing between tokens are normalized. Text inside quotes is kept exactly.
+ */
+export const hashOf = (handler: { toString(): string }) => {
   const source = handler.toString()
     .replace(/\(0,\s*import_\w+\.(\w+)\)/g, " $1")
     .replace(/\bimport_\w+\./g, "")
-    .replace(/\s+/g, " ")
-    .replace(/ ?([^\w$ ]) ?/g, "$1");
+    .split(LITERAL)
+    .map((part, i) => (i % 2 ? part : part.replace(/\s+/g, " ").replace(/ ?([^\w$ ]) ?/g, "$1")))
+    .join("");
   return createHash("sha1").update(source).digest("hex").slice(0, 8);
 };
 
