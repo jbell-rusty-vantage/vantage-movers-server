@@ -28,9 +28,9 @@ generated:
   by: process:docs-keeper
   at: 2026-09-04T20:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)
 **Primary code:** `src/services/granotHttpCollector/scheduledLeadChange.ts`, `src/services/granotHttpCollector/runWorkflow.ts`, `src/services/granotHttpCollector/lifecycleStatement.ts`, `src/services/granotLifecycle/automationApply.ts` (pre-cutover resume)
-**Domain terms used:** [Granot Observation Receipt](../../../../CONTEXT.md), [Observation Channel](../../../../CONTEXT.md), [Synchronization Decision](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md)
+**Domain terms used:** [Granot Observation Receipt](../../operations/shared-glossary.md), [Observation Channel](../../operations/shared-glossary.md), [Synchronization Decision](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md)
 
 # Granot HTTP automation apply (`granotLifecycle/`)
 

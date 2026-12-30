@@ -20,7 +20,7 @@ generated:
   at: 2026-10-04T00:00:00Z
 ---
 
-**Status: retired.** Retired by server-admin slimming (2026-10). Contract: [slimming specification](../../server-admin-slimming/SPECIFICATION.md). Execution record: [ledger](../../server-admin-slimming/LEDGER.md). Do not build on this capability; nothing in `src/` implements it any more.
+**Status: retired.** Retired by server-admin slimming (2026-10). Contract: slimming specification. Execution record: ledger. Do not build on this capability; nothing in `src/` implements it any more.
 
 # Sales Intelligence transcription (CSI-12) (retired)
 
@@ -37,7 +37,7 @@ CSI-12 transcribed private recordings through the AI Gateway, redacted them and 
 
 ## Stored data
 
-Transcripts lived on `lead_conversations`, which is in the exclusive drop manifest ([DELETION-MANIFEST.md](../../server-admin-slimming/DELETION-MANIFEST.md)).
+Transcripts lived on `lead_conversations`, which is in the exclusive drop manifest (DELETION-MANIFEST.md).
 
 ## Previous body
 

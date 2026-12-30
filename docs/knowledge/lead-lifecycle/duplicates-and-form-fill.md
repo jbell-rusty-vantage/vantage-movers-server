@@ -38,7 +38,7 @@ Ordinary Call creation requires RingCentral queue qualification. Reporting also 
 
 ## Form duplicate rule
 
-A Form Lead is a [Duplicate Lead](../../../../CONTEXT.md) when an earlier, non-duplicate Form Lead in the **same exact Source Granularity** has the same phone number **or** the same email. The creation paths below persist that classification. Later contact edits do not reclassify an existing Form.
+A Form Lead is a [Duplicate Lead](../../operations/shared-glossary.md) when an earlier, non-duplicate Form Lead in the **same exact Source Granularity** has the same phone number **or** the same email. The creation paths below persist that classification. Later contact edits do not reclassify an existing Form.
 
 **Source:** `src/services/leads/duplicateLead.service.ts:findDuplicateFormLeadMatch` L78–L151 @ `9955430d` (cutoff constant L31). Callers: `src/services/leads/formLead.service.ts:prepareTheQuoteForIngestion` L357–L368 (paths M1–M3 in [form-leads.md](form-leads.md#minting-paths-at-a-glance)) and `src/services/employeeBookings/bookingLeadAttachment.service.ts:createAndAttachReconciliationFormLead` L149–L158 (M5). `createLeadFromGranot` (M4) uses the default `duplicate: false`. Granot delivery and recovery never consult this matcher.
 

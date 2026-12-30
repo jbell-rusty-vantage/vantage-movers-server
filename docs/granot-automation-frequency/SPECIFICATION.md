@@ -12,7 +12,7 @@ This work does not add Call creation, change qualification/billing admission, re
 
 ## 2. Authoritative existing contracts
 
-- [Glossary](../../../CONTEXT.md): Source Company, Source Granularity, Form Fill, Call Qualification, Lead, Booking and Cancellation.
+- [Glossary](../operations/shared-glossary.md): Source Company, Source Granularity, Form Fill, Call Qualification, Lead, Booking and Cancellation.
 - [Call billing/admission](../call-lead-billing.md) and [Call Service](../knowledge/services/call-lead.md): new Calls, approved historical exceptions, effective duplicate/bad disposition and exclusive Sheet routing.
 - [Collector](../knowledge/services/granot-http-collector.md), [Estimates contract](../knowledge/estimates-in-process-update.md), [automation apply](../knowledge/granot-lifecycle/automation-apply.md).
 - [Capture](../knowledge/granot-lifecycle/capture.md), [identity](../knowledge/granot-lifecycle/identity.md), [desired state](../knowledge/granot-lifecycle/desired-state.md), [processor](../knowledge/granot-lifecycle/processor.md), [drainer](../knowledge/granot-lifecycle/drainer.md).

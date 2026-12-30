@@ -24,10 +24,10 @@ generated:
   by: process:docs-keeper
   at: 2026-09-04T20:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Authority (Release routing):** [`release-into-booking-intake.md`](./release-into-booking-intake.md). FINAL SPEC still wins on uniqueness, revisions, Referral, official-field blankness, and identity-conflict discrepancies.  
 **Primary code:** `src/services/granotLifecycle/processor.ts`, `src/services/granotLifecycle/bookingReconciliation.ts`, `src/services/granotLifecycle/createLeadFromGranot.ts`, `src/services/granotLifecycle/synchronizeLeadFromGranot.ts`, `src/services/granotLifecycle/leadDesiredState.ts`, `src/services/granotLifecycle/granotTemporal.ts`, `src/config/domain/granotLifecycle.ts`, `src/models/SynchronizationDecision.ts`, `src/models/GranotLifecycleActivation.ts`, `src/models/GranotRecordLink.ts`, `src/models/GranotBookingReconciliationCase.ts`
-**Domain terms used:** [Synchronization Decision](../../../../CONTEXT.md), [Granot Record Link](../../../../CONTEXT.md), [Granot Observation](../../../../CONTEXT.md), [Granot Observation Receipt](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [Caller Match Key](../../../../CONTEXT.md), [RingCentral Call Adoption](../../../../CONTEXT.md), [Source Granularity](../../../../CONTEXT.md)
+**Domain terms used:** [Synchronization Decision](../../operations/shared-glossary.md), [Granot Record Link](../../operations/shared-glossary.md), [Granot Observation](../../operations/shared-glossary.md), [Granot Observation Receipt](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [Caller Match Key](../../operations/shared-glossary.md), [RingCentral Call Adoption](../../operations/shared-glossary.md), [Source Granularity](../../operations/shared-glossary.md)
 
 # Granot lifecycle processor (`granotLifecycle/processor`)
 
@@ -135,7 +135,7 @@ Additive and outside every lifecycle transaction; no Decision, gate, desired-sta
 
 The attachment wake-up it replaced (`wakeLeadAttachmentsAfterChange`) was retired with the Number↔Lead attachment in All Numbers phase B.
 
-The earlier Outreach wake-up (`wakeOutreachAfterGranotApply`, `outreach_ensure` jobs, `SALES_INTELLIGENCE_OUTREACH_ENSURE`) was retired with the Outreach planner in the 2026-10 server/admin slimming ([specification](../../server-admin-slimming/SPECIFICATION.md) §7.4).
+The earlier Outreach wake-up (`wakeOutreachAfterGranotApply`, `outreach_ensure` jobs, `SALES_INTELLIGENCE_OUTREACH_ENSURE`) was retired with the Outreach planner in the 2026-10 server/admin slimming (specification §7.4).
 
 ## Flags
 

@@ -28,9 +28,9 @@ generated:
   by: process:okf-docs-keeper
   at: 2026-08-24T18:54:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)
 **Primary code:** `src/services/granotLifecycle/capture.ts`, `src/services/granotLifecycle/extensionApply.ts`, `src/services/granotLifecycle/queuePublisher.ts`, `src/services/granotLifecycle/receiptEvidence.ts`, `src/services/granotLifecycle/metrics.ts`, `src/models/GranotObservationReceipt.ts`, `src/models/granotLifecycleSchemas.ts`, `src/middleware/requireGranotWebhookSecret.ts`, `src/routes/granot-webhook.routes.ts`, `src/routes/extension-granot-apply.routes.ts`
-**Domain terms used:** [Granot Observation Receipt](../../../../CONTEXT.md), [Observation Channel](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md)
+**Domain terms used:** [Granot Observation Receipt](../../operations/shared-glossary.md), [Observation Channel](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md)
 
 # Granot receipt capture (`granotLifecycle/`)
 

@@ -19,10 +19,9 @@ generated:
   by: process:okf-docs-conversion
   at: 2026-09-02T18:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/ringcentral/`  
-**Domain terms used:** [Call Qualification](../../../../CONTEXT.md), [Call Lead Ingestion](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [Duplicate Lead](../../../../CONTEXT.md), [Caller Match Key](../../../../CONTEXT.md), [RingCentral Call Adoption](../../../../CONTEXT.md), [Source Granularity](../../../../CONTEXT.md), [Main Site](../../../../CONTEXT.md)
+**Domain terms used:** [Call Qualification](../../operations/shared-glossary.md), [Call Lead Ingestion](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [Duplicate Lead](../../operations/shared-glossary.md), [Caller Match Key](../../operations/shared-glossary.md), [RingCentral Call Adoption](../../operations/shared-glossary.md), [Source Granularity](../../operations/shared-glossary.md), [Main Site](../../operations/shared-glossary.md)
 
 # RingCentral Call Lead Qualification
 
@@ -142,11 +141,11 @@ Exactly one candidate is adopted through the canonical `adoptRingCentralCall` co
 - sets convergence to `adopted`, performs business duplicate classification, records one revision/Entity Change and `call_lead.update` outbox intent; and
 - writes the processed-call ledger in the same Mongo transaction.
 
-Granot Call creation and RingCentral ingest share a hashed Source Granularity + normalized-phone scope fence in `ringcentral_convergence_locks`. Owner language uses [Caller Match Key](../../../../CONTEXT.md); the locked implementation key is exact Source Granularity + normalized phone — never Source Company alone. The lock contains no raw phone.
+Granot Call creation and RingCentral ingest share a hashed Source Granularity + normalized-phone scope fence in `ringcentral_convergence_locks`. Owner language uses [Caller Match Key](../../operations/shared-glossary.md); the locked implementation key is exact Source Granularity + normalized phone — never Source Company alone. The lock contains no raw phone.
 
 Granot Call creation is now refused before this fence (`createLeadFromGranot` throws `policy` for `CallLead`, `granotLifecycle/createLeadFromGranot.ts` L163), so the Granot side no longer runs for Calls. Historically, the Granot fence was **always on** when the Observation had a normalized phone: `ensureRingCentralConvergenceScopeLock` before the create transaction and `acquireRingCentralConvergenceScopeLock` + `findPreCreationRingCentralConvergenceCandidates` inside it. `RINGCENTRAL_GRANOT_ADOPTION_ENABLED` does **not** gate those Granot sites. Job-only Observations skip both sites (residual hole; do not invent a phone).
 
-The ingest-side lock in `ringcentral-call-lead-ingest.service.ts` still runs **only** when `RINGCENTRAL_GRANOT_ADOPTION_ENABLED` is true. [RingCentral Call Adoption](../../../../CONTEXT.md) mutations stay flagged. Do not describe the ingest lock as always on. Concurrent one-Lead safety is required with adoption on and RingCentral write mode `create`; adoption off plus a later qualifying create can mint a twin. Mapped inbound Granot CRM Sources stay `link_only`; ordinary Granot Call `create_if_missing` is rejected. The bounded final Best Relocation command was a separate source-admission path and did not relax these capture gates; it was removed with the external ingestion in `226dba24` (2026-11-18).
+The ingest-side lock in `ringcentral-call-lead-ingest.service.ts` still runs **only** when `RINGCENTRAL_GRANOT_ADOPTION_ENABLED` is true. [RingCentral Call Adoption](../../operations/shared-glossary.md) mutations stay flagged. Do not describe the ingest lock as always on. Concurrent one-Lead safety is required with adoption on and RingCentral write mode `create`; adoption off plus a later qualifying create can mint a twin. Mapped inbound Granot CRM Sources stay `link_only`; ordinary Granot Call `create_if_missing` is rejected. The bounded final Best Relocation command was a separate source-admission path and did not relax these capture gates; it was removed with the external ingestion in `226dba24` (2026-11-18).
 
 More than one candidate is never guessed. `markRingCentralConvergenceConflict` atomically revalidates the full candidate set, sets every still-eligible row to `conflict` with reason `multiple_adoption_candidates` and a bounded call-identity hash, records canonical Change/outbox evidence, then allows the qualified call to continue through normal ingest. A failed conflict transaction is a technical failure, not a silent fallback. Zero/ineligible candidates also continue through normal create/shadow/dry-run behavior without mutating an existing Lead.
 

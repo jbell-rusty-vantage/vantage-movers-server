@@ -16,7 +16,7 @@ November 18 ran from midnight to midnight in America/New_York, 05:00 UTC to 05:0
 | sheet_sync_jobs | 164,269 | 70.33 / 14.78 / 12.29 | 173 / 76,816 | 25 @ 22 | 4 / 2 | 22 / 3 |
 | sheet_sync_attempts | 459,876 | 130.45 / 18.30 / 30.89 | 520 / 151,215 | 75 @ 22 | 12 / 3 | 5 / 0 |
 
-Day volumes measure retained records, including coalesced jobs and completed attempts. Enqueue requests, wire retries and MongoDB updates can exceed new records. The earlier active traffic study measured 75.8 entity-change reads/second over two minutes. Read the two sampling windows separately. [Active traffic study](../../../storage-capacity-analysis-2026-11-17/post-granot-2026-11-19/REPORT.md)
+Day volumes measure retained records, including coalesced jobs and completed attempts. Enqueue requests, wire retries and MongoDB updates can exceed new records. The earlier active traffic study measured 75.8 entity-change reads/second over two minutes. Read the two sampling windows separately. Active traffic study
 
 ### Daily Operations and job number timeline
 

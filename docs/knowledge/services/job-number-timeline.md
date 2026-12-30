@@ -26,11 +26,10 @@ generated:
   by: process:docs-keeper
   at: 2026-08-28T01:50:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/jobNumberTimeline/` (`createJobNumberTimelineModule`)  
 **Latest release record:** [2026-11-19 release, "Daily Operations and job number timeline"](../../operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md)  
-**Domain terms used:** [Job Number](../../../../CONTEXT.md), [Form Lead](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [Booking](../../../../CONTEXT.md), [Cancellation](../../../../CONTEXT.md), [Granot Record Link](../../../../CONTEXT.md), [Entity Change](../../../../CONTEXT.md)
+**Domain terms used:** [Job Number](../../operations/shared-glossary.md), [Form Lead](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [Booking](../../operations/shared-glossary.md), [Cancellation](../../operations/shared-glossary.md), [Granot Record Link](../../operations/shared-glossary.md), [Entity Change](../../operations/shared-glossary.md)
 
 # Job Number timeline
 

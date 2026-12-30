@@ -22,9 +22,9 @@ generated:
   by: process:okf-docs-keeper
   at: 2026-08-24T18:54:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/granotLifecycle/normalization.ts`, `src/models/GranotObservation.ts`  
-**Domain terms used:** [Granot Observation](../../../../CONTEXT.md), [Granot Observation Receipt](../../../../CONTEXT.md), [Granot Priority](../../../../CONTEXT.md), [Granot Booking Action](../../../../CONTEXT.md), [Observation Channel](../../../../CONTEXT.md)
+**Domain terms used:** [Granot Observation](../../operations/shared-glossary.md), [Granot Observation Receipt](../../operations/shared-glossary.md), [Granot Priority](../../operations/shared-glossary.md), [Granot Booking Action](../../operations/shared-glossary.md), [Observation Channel](../../operations/shared-glossary.md)
 
 # Granot Observation normalization (`granotLifecycle/normalization`)
 
