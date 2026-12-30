@@ -281,8 +281,6 @@ All production writes pass the production-writer guard (local HEAD must equal th
 | Re-sync every open subject (after a rule PATCH) | `node --env-file=.env --import tsx ops/numbers-v2/desk-resync.ts --target=vantagemovers --all-open` → `--apply` |
 | Recount rep-days (both scopes, zero rows) | `pnpm outreach:recount-rep-days --target=vantagemovers --from=<day> [--materialize-roster]` → `--apply` |
 | Re-derive contact events (reasons, association rule change) | `pnpm outreach:rederive-contact-events --target=vantagemovers --from=<day>` → `--apply` (off-peak, after 20:30 ET) |
-| Repair late first periods (pre-B1 rows) | `pnpm outreach:repair-late-first-periods --target=vantagemovers` → `--apply` (done; re-run reports 0) |
-| Settle pre-CC-04 calls | `pnpm outreach:settle-pre-cc04 --target=vantagemovers` (done 2026-10-06, 1,360 calls; a second apply matches 0) |
 | Subscriptions | `node --env-file=.env --import tsx ops/ringcentral/outreach-subscriptions.ts --target=<RingCentral account id> --database=vantagemovers --purpose=calls\|rep_sms\|all` → `--apply`; a plan reading `replace` creates first, then deletes |
 | Numbers phase-B cleanup | `pnpm numbers:cleanup --target=vantagemovers` (already complete; the dry run plans nothing) |
 | SMS access proof | `node --env-file=.env --import tsx ops/ringcentral/prove-rep-sms-access.ts --target=<account id> --database=vantagemovers` |
