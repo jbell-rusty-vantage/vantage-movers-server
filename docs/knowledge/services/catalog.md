@@ -10,7 +10,7 @@ applies_to:
   - src/services/catalog/catalog.service.ts
   - src/services/operationsRegistry/catalogRegistry.ts
   - src/validation/v1/admin.validation.ts
-  - src/routes/v1.routes.ts
+  - src/routes/catalog-admin.routes.ts
 owners: [team:main-server]
 sources:
   - id: primary
@@ -61,7 +61,7 @@ Uniqueness is `{ normalized_name }` **or** `{ name_aliases }` (`assertCatalogNam
 
 Rename on an existing row `mergeAlias`es the old `normalized_name` into `name_aliases` so prior names keep resolving.
 
-## HTTP entry points (`v1.routes.ts`)
+## HTTP entry points (`catalog-admin.routes.ts`)
 
 List/detail/dependencies: `requireRegistryReadActor`. Create/update/activation: `requireRegistryOwnerActor`.
 
