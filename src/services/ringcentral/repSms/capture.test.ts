@@ -4,7 +4,6 @@ import mongoose from "mongoose";
 import { RingCentralApiError } from "../client";
 import type { LeaseToken } from "../../durableWork/types";
 import type { ContactChangeSource } from "../../salesOutreach/capture/contactChangeWake";
-import { mailboxCoverage, worstMailboxCoverage } from "./coverage";
 import { upsertRepSmsEvidence, type RepSmsEvidenceStore, type StoredRepSms } from "./evidenceStore";
 import type { RepMailbox } from "./mailboxes";
 import { runRepSmsMailboxSync, type MailboxSyncState, type MailboxSyncStore, type MailboxSyncWrite } from "./mailboxSync";
@@ -199,17 +198,4 @@ test("mailbox sync: an expired token falls back to FSync in the same run; a thro
   assert.equal((await runRepSmsMailboxSync(MAILBOX, denied.deps)).error_code, "provider_permission_denied");
   const held = syncHarness({ acquire: false, pages: [] });
   assert.deepEqual([(await runRepSmsMailboxSync(MAILBOX, held.deps)).skip_reason, held.requests.length], ["lease_held", 0]);
-});
-
-test("SMS coverage (§8): never synced, current, delayed after 10 minutes; the worst mailbox drives the header", () => {
-  const never = mailboxCoverage("101", null, NOW);
-  assert.equal(never.state, "never_synced");
-  assert.equal(never.known_complete_through, null);
-  const current = mailboxCoverage("102", { known_complete_through: new Date("2026-10-05T14:58:00Z"), message_sync: { last_success_at: new Date("2026-10-05T14:58:01Z") } }, NOW);
-  assert.equal(current.state, "current");
-  const delayed = mailboxCoverage("103", { known_complete_through: new Date("2026-10-05T14:40:00Z"), message_sync: { last_success_at: new Date("2026-10-05T14:49:59Z") } }, NOW);
-  assert.equal(delayed.state, "delayed");
-  assert.equal(worstMailboxCoverage([current, delayed])?.extension_id, "103");
-  assert.equal(worstMailboxCoverage([current, delayed, never])?.extension_id, "101");
-  assert.equal(worstMailboxCoverage([]), null);
 });

@@ -45,18 +45,6 @@ export function emptyRemovedCredentialKeyCounts(): RemovedCredentialKeyCounts {
   };
 }
 
-export function mergeRemovedCredentialKeyCounts(
-  ...countsList: readonly RemovedCredentialKeyCounts[]
-): RemovedCredentialKeyCounts {
-  const merged = emptyRemovedCredentialKeyCounts();
-  for (const counts of countsList) {
-    for (const key of FORBIDDEN_CREDENTIAL_KEY_CANONICALS) {
-      merged[key] += counts[key];
-    }
-  }
-  return merged;
-}
-
 export function redactCredentialKeys(value: unknown): {
   value: unknown;
   removed_key_counts: RemovedCredentialKeyCounts;

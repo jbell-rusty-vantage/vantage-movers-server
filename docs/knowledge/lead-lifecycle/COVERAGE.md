@@ -1077,7 +1077,6 @@ One row per lifecycle field and file hit by the write-shaped grep, plus writers 
 | local | ops/pool-production/inspect.ts | 30 | reader-only | read-only Pool production evidence (GET/find/count, no writes); projection or filter | R4 Routing/Downstream |
 | local | ops/pool-production/shared-duty.replica.ts | 197 | test-harness | Pool shared-duty replica proof; synthetic Leads on the loopback replica | R4 Routing/Downstream |
 | local | ops/quality/providers.mjs | 16,17 | not-lifecycle | variable for a local binary path | R1 Form |
-| local | src/config/domain/cpl.ts | 26 | not-lifecycle | legacy CPL lookup parameter | R1 Form |
 | local | src/config/domain/cplRateDefinitions.ts | 42,49,77 | not-lifecycle | legacy CPL rate definitions | R1 Form |
 | local | src/config/domain/sources.ts | 277 | not-lifecycle | source label helper parameter | R1 Form |
 | local | src/models/BookedLead.ts | 89 | schema-or-validation | BookedLead.local schema; client-settable via bookings.validation | R3 Granot/Bookings |

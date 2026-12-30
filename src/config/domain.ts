@@ -13,7 +13,6 @@
  *   - `./domain/sources`   -- source-company slugs, labels, aliases,
  *     `SOURCE_COMPANY_CONFIGS` (pure metadata, no env reads), and
  *     normalization helpers.
- *   - `./domain/cpl`       -- DB-backed CPL resolution (`getCplForSource`).
  *   - `./domain/cplRateDefinitions` -- canonical granular CPL rate slots
  *     (`CPL_RATE_DEFINITIONS`) shared by the CPL service and admin UI.
  *   - `./domain/runtime`   -- `TEST_MODE`, Mongo DB name, required-env
@@ -29,7 +28,6 @@
 export * from "./domain/constants";
 export * from "./domain/sheets";
 export * from "./domain/sources";
-export * from "./domain/cpl";
 export * from "./domain/cplRateDefinitions";
 export * from "./domain/runtime";
 export * from "./domain/googleAuth";

@@ -62,20 +62,6 @@ export const CPL_RATE_DEFINITIONS: readonly CplRateDefinition[] = [
   { label: "Paid Overflow", sourceCompany: "paid_overflow", leadType: "form", defaultCpl: 0 },
 ] as const;
 
-export function findCplRateDefinition(label: string): CplRateDefinition | undefined {
-  return CPL_RATE_DEFINITIONS.find((definition) => definition.label === label);
-}
-
-/** Cache/lookup key for a given source-company + lead-type + local triple. */
-export function cplRateCacheKey(
-  sourceCompany: SourceCompany,
-  leadType: CplLeadType,
-  local: LocalType | undefined,
-): string {
-  const matchesOnLocal = sourceCompany === "best_relocation_leads" && leadType === "form";
-  return `${sourceCompany}:${leadType}:${matchesOnLocal ? (local ?? "long_distance") : ""}`;
-}
-
 export function cplLeadTypeForModel(leadModel: LeadModelName): CplLeadType {
   return leadModel === "FormLead" ? "form" : "call";
 }
