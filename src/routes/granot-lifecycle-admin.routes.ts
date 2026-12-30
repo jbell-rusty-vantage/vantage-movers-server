@@ -50,15 +50,6 @@ import {
   type ReferralBookingInput,
   type UpdateExistingBookingInput,
 } from "../services/granotLifecycle/bookingReconciliation";
-import {
-  confirmCancellation as confirmGranotCancellation,
-  updateExistingBooking as updateGranotReleaseBooking,
-  noAction as resolveGranotReleaseNoAction,
-  type ConfirmCancellationInput,
-  type UpdateReleaseBookingInput,
-  type ReleaseNoActionInput,
-  type ReleaseOwnerCommandResult,
-} from "../services/granotLifecycle/releaseReconciliation";
 import { durableActorFromRegistryActor } from "../services/durableWork";
 import type { DurableActor } from "../services/durableWork";
 import { getGranotLifecycleDiscrepancyDetail, listGranotLifecycleDiscrepancies } from "../services/granotLifecycle/discrepancyProjections";
@@ -97,7 +88,6 @@ import {
   granotLifecycleCreateReferralBookingCommandSchema,
   granotLifecycleUpdateBookingCommandSchema,
   granotLifecycleConfirmCancellationCommandSchema,
-  granotLifecycleReleaseNoActionCommandSchema,
   granotLifecycleRequeueCommandSchema,
   granotLifecycleCorrectRecordLinkCommandSchema,
   granotLifecycleDiscrepancyListQuerySchema,
@@ -126,9 +116,6 @@ export type GranotLifecycleAdminRouteDeps = {
   updateBooking?: (input: UpdateExistingBookingInput) => Promise<BookingOwnerCommandResult>;
   noAction?: (input: BookingNoActionInput) => Promise<BookingOwnerCommandResult>;
   confirmBookingCancellation?: (input: BookingConfirmCancellationInput) => Promise<BookingOwnerCommandResult>;
-  confirmCancellation?: (input: ConfirmCancellationInput) => Promise<ReleaseOwnerCommandResult>;
-  updateReleaseBooking?: (input: UpdateReleaseBookingInput) => Promise<ReleaseOwnerCommandResult>;
-  releaseNoAction?: (input: ReleaseNoActionInput) => Promise<ReleaseOwnerCommandResult>;
   listDiscrepancies?: typeof listGranotLifecycleDiscrepancies;
   getDiscrepancyDetail?: typeof getGranotLifecycleDiscrepancyDetail;
   reEvaluateDiscrepancy?: (input: ReEvaluateDiscrepancyInput) => Promise<DiscrepancyOwnerCommandResult>;
@@ -166,9 +153,6 @@ export function createGranotLifecycleAdminRouter(
   const updateBooking = deps.updateBooking ?? updateGranotBooking;
   const noAction = deps.noAction ?? resolveGranotBookingNoAction;
   const confirmBookingCancellation = deps.confirmBookingCancellation ?? confirmGranotBookingCancellation;
-  const confirmCancellation = deps.confirmCancellation ?? confirmGranotCancellation;
-  const updateReleaseBooking = deps.updateReleaseBooking ?? updateGranotReleaseBooking;
-  const releaseNoAction = deps.releaseNoAction ?? resolveGranotReleaseNoAction;
   const listDiscrepancies = deps.listDiscrepancies ?? listGranotLifecycleDiscrepancies;
   const getDiscrepancyDetail = deps.getDiscrepancyDetail ?? getGranotLifecycleDiscrepancyDetail;
   const reEvaluateDiscrepancy = deps.reEvaluateDiscrepancy ?? reEvaluateGranotDiscrepancy;
@@ -428,91 +412,6 @@ export function createGranotLifecycleAdminRouter(
           replayed: data.replayed,
           command: "resolveGranotBookingNoAction",
           case_kind: "booking",
-          case_resolved: data.case_state === "resolved",
-        });
-        return res.status(200).json({ ok: true, data });
-      } catch (error) {
-        return sendError(res, error, requestId(req));
-      }
-    },
-  );
-
-  router.post(
-    "/api/v1/admin/granot-lifecycle/release-cases/:id/confirm-cancellation",
-    async (req, res) => {
-      try {
-        await connect();
-        const owner = durableActorFromRegistryActor(requireRegistryOwnerActor(req, auth(req)));
-        const { case_id } = granotLifecycleCaseParamsSchema.parse({ case_id: req.params.id });
-        const command = granotLifecycleConfirmCancellationCommandSchema.parse(req.body);
-        const data = await confirmCancellation({
-          case_id,
-          ...command,
-          idempotency_key: readSingleIdempotencyKey(req),
-          owner,
-          request_id: requestId(req),
-        });
-        void observeGranotOwnerCommandResult({
-          replayed: data.replayed,
-          command: "confirmGranotCancellation",
-          case_kind: "release",
-          case_resolved: data.case_state === "resolved",
-        });
-        return res.status(data.replayed || data.outcome === "already_satisfied" ? 200 : 201)
-          .json({ ok: true, data });
-      } catch (error) {
-        return sendError(res, error, requestId(req));
-      }
-    },
-  );
-
-  router.post(
-    "/api/v1/admin/granot-lifecycle/release-cases/:id/update-booking",
-    async (req, res) => {
-      try {
-        await connect();
-        const owner = durableActorFromRegistryActor(requireRegistryOwnerActor(req, auth(req)));
-        const { case_id } = granotLifecycleCaseParamsSchema.parse({ case_id: req.params.id });
-        const command = granotLifecycleUpdateBookingCommandSchema.parse(req.body);
-        const data = await updateReleaseBooking({
-          case_id,
-          ...command,
-          idempotency_key: readSingleIdempotencyKey(req),
-          owner,
-          request_id: requestId(req),
-        });
-        void observeGranotOwnerCommandResult({
-          replayed: data.replayed,
-          command: "updateGranotReleaseBooking",
-          case_kind: "release",
-          case_resolved: data.case_state === "resolved",
-        });
-        return res.status(200).json({ ok: true, data });
-      } catch (error) {
-        return sendError(res, error, requestId(req));
-      }
-    },
-  );
-
-  router.post(
-    "/api/v1/admin/granot-lifecycle/release-cases/:id/no-action",
-    async (req, res) => {
-      try {
-        await connect();
-        const owner = durableActorFromRegistryActor(requireRegistryOwnerActor(req, auth(req)));
-        const { case_id } = granotLifecycleCaseParamsSchema.parse({ case_id: req.params.id });
-        const command = granotLifecycleReleaseNoActionCommandSchema.parse(req.body);
-        const data = await releaseNoAction({
-          case_id,
-          ...command,
-          idempotency_key: readSingleIdempotencyKey(req),
-          owner,
-          request_id: requestId(req),
-        });
-        void observeGranotOwnerCommandResult({
-          replayed: data.replayed,
-          command: "resolveGranotReleaseNoAction",
-          case_kind: "release",
           case_resolved: data.case_state === "resolved",
         });
         return res.status(200).json({ ok: true, data });

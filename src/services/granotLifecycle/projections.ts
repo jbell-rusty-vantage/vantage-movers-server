@@ -460,20 +460,16 @@ export function projectBookingIntakeCapabilities(input: {
   latest_action: BookingIntakeLatestAction;
   booking_commands_enabled: boolean;
   referral_booking_enabled: boolean;
-  release_commands_enabled: boolean;
   is_referral_booking?: boolean;
 }): GranotLifecycleCaseDetail["capabilities"] {
   const referral = input.kind === "booking" && (
     input.mode === "create_referral_booking" || input.is_referral_booking === true
   );
-  const commands = input.state === "open" && (
-    (input.kind === "booking" &&
-      input.booking_commands_enabled &&
-      (referral
-        ? input.referral_booking_enabled
-        : input.mode === "create_missing_booking" || input.mode === "review_existing_booking")) ||
-    (input.kind === "release" && input.release_commands_enabled)
-  );
+  // Release cases are historical and read-only.
+  const commands = input.state === "open" && input.kind === "booking" && input.booking_commands_enabled &&
+    (referral
+      ? input.referral_booking_enabled
+      : input.mode === "create_missing_booking" || input.mode === "review_existing_booking");
   const confirm_cancellation = Boolean(
     commands &&
     input.kind === "booking" &&
@@ -493,7 +489,7 @@ export function projectBookingIntakeCapabilities(input: {
 
 export type GranotLifecycleHealthProjection = {
   generated_at: string;
-  flags: Record<(typeof GRANOT_LIFECYCLE_FLAG_NAMES)[number], boolean>;
+  flags: ReturnType<typeof flagsToNamedBooleans>;
   activation: {
     present: boolean;
     id?: string;
@@ -943,7 +939,6 @@ export async function getGranotLifecycleCaseDetail(
       latest_action,
       booking_commands_enabled: flags.booking_commands_enabled,
       referral_booking_enabled: flags.referral_booking_enabled,
-      release_commands_enabled: flags.release_commands_enabled,
       is_referral_booking: booking?.is_referral_booking === true,
     }),
     priority_pairing: projectCaseDetailPriorityPairing({
@@ -1910,9 +1905,15 @@ function stringOrUndefined(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value : undefined;
 }
 
+/** Retired December 29, 2026. Admin's health page refuses a response without them, so they stay as `false`. */
+const RETIRED_FLAGS = {
+  GRANOT_LIFECYCLE_RELEASE_CASES_ENABLED: false,
+  GRANOT_LIFECYCLE_RELEASE_COMMANDS_ENABLED: false,
+};
+
 export function flagsToNamedBooleans(
   flags: GranotLifecycleFlags,
-): Record<(typeof GRANOT_LIFECYCLE_FLAG_NAMES)[number], boolean> {
+): Record<(typeof GRANOT_LIFECYCLE_FLAG_NAMES)[number] | keyof typeof RETIRED_FLAGS, boolean> {
   return {
     GRANOT_LIFECYCLE_PROCESSING_ENABLED: flags.processing_enabled,
     GRANOT_LIFECYCLE_SHADOW_MODE: flags.shadow_mode,
@@ -1920,10 +1921,9 @@ export function flagsToNamedBooleans(
     GRANOT_LIFECYCLE_LEAD_CREATION_ENABLED: flags.lead_creation_enabled,
     GRANOT_LIFECYCLE_BOOKING_CASES_ENABLED: flags.booking_cases_enabled,
     GRANOT_LIFECYCLE_BOOKING_COMMANDS_ENABLED: flags.booking_commands_enabled,
-    GRANOT_LIFECYCLE_RELEASE_CASES_ENABLED: flags.release_cases_enabled,
-    GRANOT_LIFECYCLE_RELEASE_COMMANDS_ENABLED: flags.release_commands_enabled,
     GRANOT_LIFECYCLE_REFERRAL_BOOKING_ENABLED: flags.referral_booking_enabled,
     GRANOT_LIFECYCLE_EMAIL_ENABLED: flags.email_enabled,
+    ...RETIRED_FLAGS,
   };
 }
 

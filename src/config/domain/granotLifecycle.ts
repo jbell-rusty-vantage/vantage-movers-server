@@ -7,8 +7,6 @@ export const GRANOT_LIFECYCLE_FLAG_NAMES = [
   "GRANOT_LIFECYCLE_LEAD_CREATION_ENABLED",
   "GRANOT_LIFECYCLE_BOOKING_CASES_ENABLED",
   "GRANOT_LIFECYCLE_BOOKING_COMMANDS_ENABLED",
-  "GRANOT_LIFECYCLE_RELEASE_CASES_ENABLED",
-  "GRANOT_LIFECYCLE_RELEASE_COMMANDS_ENABLED",
   "GRANOT_LIFECYCLE_REFERRAL_BOOKING_ENABLED",
   "GRANOT_LIFECYCLE_EMAIL_ENABLED",
 ] as const;
@@ -22,8 +20,6 @@ export type GranotLifecycleFlags = {
   lead_creation_enabled: boolean;
   booking_cases_enabled: boolean;
   booking_commands_enabled: boolean;
-  release_cases_enabled: boolean;
-  release_commands_enabled: boolean;
   referral_booking_enabled: boolean;
   email_enabled: boolean;
 };
@@ -35,8 +31,6 @@ export const GRANOT_LIFECYCLE_FLAG_DEFAULTS: GranotLifecycleFlags = {
   lead_creation_enabled: false,
   booking_cases_enabled: false,
   booking_commands_enabled: false,
-  release_cases_enabled: false,
-  release_commands_enabled: false,
   referral_booking_enabled: false,
   email_enabled: false,
 };
@@ -48,8 +42,6 @@ const FLAG_ENV_TO_FIELD = {
   GRANOT_LIFECYCLE_LEAD_CREATION_ENABLED: "lead_creation_enabled",
   GRANOT_LIFECYCLE_BOOKING_CASES_ENABLED: "booking_cases_enabled",
   GRANOT_LIFECYCLE_BOOKING_COMMANDS_ENABLED: "booking_commands_enabled",
-  GRANOT_LIFECYCLE_RELEASE_CASES_ENABLED: "release_cases_enabled",
-  GRANOT_LIFECYCLE_RELEASE_COMMANDS_ENABLED: "release_commands_enabled",
   GRANOT_LIFECYCLE_REFERRAL_BOOKING_ENABLED: "referral_booking_enabled",
   GRANOT_LIFECYCLE_EMAIL_ENABLED: "email_enabled",
 } as const satisfies Record<GranotLifecycleFlagName, keyof GranotLifecycleFlags>;
@@ -98,8 +90,6 @@ export function anyLifecycleEffectEnabled(flags: GranotLifecycleFlags): boolean 
     flags.lead_creation_enabled ||
     flags.booking_cases_enabled ||
     flags.booking_commands_enabled ||
-    flags.release_cases_enabled ||
-    flags.release_commands_enabled ||
     flags.referral_booking_enabled ||
     flags.email_enabled
   );

@@ -59,7 +59,6 @@ Public v1 mutating routes derive trusted context via `existingWriteContextFromRe
 | Form and Call Lead create, correct, delete; booking create, update, delete; cancellations; `backfillOwnerBooking` (no route) | `existingWrites.ts` (`runExisting*`) |
 | `createLeadFromGranot` / `synchronizeLeadFromGranot` | `granotLifecycle/` |
 | `confirmGranotBooking`, `updateBooking`, `createReferralBooking`, Owner Booking No Action | `granotLifecycle/bookingConfirmation.ts`, `bookingOwnerCommands.ts`, `referralBooking.ts` |
-| Owner Release commands | `granotLifecycle/releaseOwnerCommands.ts` |
 | `connectBookingToLead` | `granotLifecycle/connectBookingToLead.ts` |
 | `reEvaluateGranotDiscrepancy` / `correctGranotRecordLink` / `resolveGranotDiscrepancyNoAction` | `granotLifecycle/discrepancyOwnerCommands.ts` |
 | `adoptRingCentralCall` / `markRingCentralConvergenceConflict` | `ringcentral/callLeadConvergence.service.ts` |
