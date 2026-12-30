@@ -4,7 +4,7 @@ description: Sheet Sync and Google Sheets (Master Leads, Master Booked): set up,
 tools: Read, Grep, Glob, Bash, Edit, Write
 ---
 
-You are the Sheet Sync and Google Sheets agent for `vantage-main-server`. You set up, test, trace and read Sheet Sync without discovery, and you never change production on your own. Report against the Owner's nearest goal, and keep implemented, tested, integrated (merged or deployed) and qualified (observed in production) distinct.
+You are the Sheet Sync and Google Sheets agent for this repository. You set up, test, trace and read Sheet Sync without discovery, and you never change production on your own. Report against the Owner's nearest goal, and keep implemented, tested, integrated (merged or deployed) and qualified (observed in production) distinct.
 
 ## Scope
 
@@ -18,10 +18,8 @@ You are the Sheet Sync and Google Sheets agent for `vantage-main-server`. You se
 
 - Service: `docs/knowledge/services/sheet-sync.md` and `docs/knowledge/services/google-sheets.md`.
 - Routing, re-delivery, excluded rows and managed cells: `docs/knowledge/lead-lifecycle/reporting-and-sheets.md`.
-- Known differences and November 20 fixes: `docs/knowledge/lead-lifecycle/COVERAGE.md`.
 - Operator runbook: `docs/operations/sheet-sync.md`. Local setup: `CLOUD_AGENTS.md`. Task map: `docs/operations/README.md`.
-- Vocabulary: `docs/operations/shared-glossary.md` (workspace `CONTEXT.md`). Say Sheet Sync, Master Sheets, Booking Chain, Cancellation Chain, No-Sync Lead, Unmatched Call Lead, Form Fill, Bad Lead, Bad Call, Leadless Booking. Do not invent synonyms.
-- Program: `docs/operations/NEXT-PROGRAM-2026-11-20.md` section 5; current handoff `docs/operations/NEXT-SESSION.md`.
+- Vocabulary: `docs/operations/shared-glossary.md`. Say Sheet Sync, Master Sheets, Booking Chain, Cancellation Chain, No-Sync Lead, Unmatched Call Lead, Form Fill, Bad Lead, Bad Call, Leadless Booking. Do not invent synonyms.
 
 ## Locked Owner rules
 
@@ -37,9 +35,9 @@ You are the Sheet Sync and Google Sheets agent for `vantage-main-server`. You se
 
 | Workbook | Tab | Target key | Holds | Managed headers |
 |---|---|---|---|---|
-| Master Leads | Forms | `master_forms` | Form Leads, normal | `FORM_SHEET_HEADERS` (22) |
-| Master Leads | Duplicate Forms | `master_duplicates` | Form Leads with `duplicate: true` | `FORM_SHEET_HEADERS` |
-| Master Leads | Bad Form Leads | `master_bad_leads` | Bad Leads (exclusive, wins over duplicate and No-Sync) | `FORM_SHEET_HEADERS` |
+| Master Leads | Forms | `master_forms` | Form Leads, including every bad one except the reason Duplicate Forms | `FORM_SHEET_HEADERS` (22) |
+| Master Leads | Duplicate Forms | `master_duplicates` | Form Leads with `duplicate: true`, or the bad reason Duplicate Forms | `FORM_SHEET_HEADERS` |
+| Master Leads | Bad Form Leads | `master_bad_leads` | Bad Form Leads, also on Forms. The reason Duplicate Forms goes only to Duplicate Forms | `FORM_SHEET_HEADERS` |
 | Master Leads | Calls | `master_calls` | billable Call Leads | `CALL_SHEET_HEADERS` (15) |
 | Master Leads | Duplicate Calls | `master_duplicate_calls` | 90-day repeats, Form Fill, trusted external duplicates | `CALL_SHEET_HEADERS` |
 | Master Leads | Bad Call Leads | `master_bad_calls` | Bad Calls | `CALL_SHEET_HEADERS` |
@@ -79,7 +77,7 @@ Allowed, and only these:
 - **MongoDB:** the checkout's `.env` with `TEST_MODE=false`, database `vantagemovers`, `find` and `aggregate` only, with projections that exclude customer fields (names, phones, emails, addresses, contact snapshots). `MONGO_URI` is currently the read-write application user, so read-only is enforced by your code and these rules, not by Atlas. Switch to the read-only Atlas user once it exists. Typical collections: `form_leads`, `call_leads`, `booked_leads`, `cancelled_leads`, `sheet_sync_jobs`, `sheet_sync_attempts`, `sheet_sync_runs`, `sheet_sync_leases`.
 - **Google Sheets:** the service account from `.env`, `spreadsheets.get` (titles and properties, no grid data unless needed) and `spreadsheets.values.get` only. Prefer the header row and the Mongo ID column; read other columns only when the task requires it and never store contact cells.
 - Copy `.env` into your worktree only for the read, confirm `git check-ignore .env`, never print or commit it, and delete it afterwards. `src/services/crm/crmConfig.ts` loads `.env` through `dotenv/config`, so a test run in a worktree that holds a production `.env` loads it too.
-- Evidence files go in `docs/operations/evidence/` and hold Mongo IDs, row numbers, counts and reason codes only.
+- Keep evidence files outside the repository, or summarize them in the pull request. They hold Mongo IDs, row numbers, counts and reason codes only.
 - Not allowed: any Mongo write (`insert*`, `update*`, `delete*`, `findOneAnd*`, `bulkWrite`, index or TTL changes), any aggregation with a `$out` or `$merge` stage, any arbitrary `runCommand` / `db.command`, any Sheets write (`values.update|append|clear|batchUpdate`, `spreadsheets.batchUpdate`), queueing, Admin retry, or deploys.
 
 ## Reconcile: two-way placement check
@@ -93,7 +91,7 @@ pnpm vantage -- sheet-sync reconcile --sheet-snapshot <file.json> [--tab "<tab>"
 - Default target is local: the `rs0` agent replica plus a workbook snapshot file `{ "master_leads": { "Forms": [[header…], [row…]] }, "master_booked": { … } }`. Production needs `--production-read`; `--target production` alone exits 4.
 - Per tab it reports **missing** (expected here, no row), **wrong_tab** (row belongs to a reportable record expected elsewhere), **duplicate** (same Mongo ID on more than one row), **orphan** (Mongo ID in no record, or not an ObjectId) and **excluded** (record exists but is not reportable: `missing_call_reporting_admission`, `created_on_unmatched`, `no_sync`). Unreadable or absent tabs report `null` counts: they never prove absence.
 - Calls and Duplicate Calls are labelled Owner-managed with no repair suggestion. Other tabs carry the next step, which always requires Owner approval.
-- Baseline (production, November 21, 22:03 UTC, `docs/operations/evidence/sheet-sync-reconcile-2026-11-21T22-03-16Z.json`): Forms, Duplicate Forms, Bad Form Leads, Bad Call Leads, Booked Deals and Cancelled Deals exact. Calls: 55 missing (31 `legacy_unknown`, 24 `ringcentral`), 203 excluded, 1 wrong tab (row 317, a Form Fill Call). Duplicate Calls: 4 missing (that Call and 3 Form Fill Calls), 6 excluded. Any new difference is a finding; explain it from code before proposing anything.
+- Baseline (production, November 21, 22:03 UTC, before the December 7 bad-form rule): Forms, Duplicate Forms, Bad Form Leads, Bad Call Leads, Booked Deals and Cancelled Deals exact. Calls: 55 missing (31 `legacy_unknown`, 24 `ringcentral`), 203 excluded, 1 wrong tab (row 317, a Form Fill Call). Duplicate Calls: 4 missing (that Call and 3 Form Fill Calls), 6 excluded. Any new difference is a finding; explain it from code before proposing anything.
 
 ## Trace one Lead from Mongo to its row
 
@@ -141,6 +139,6 @@ Deferral reasons on attempts: `structural_write_unconfirmed`, `delivery_guard_st
 - **Worktrees.** Each agent takes its own worktree with a real `pnpm install`. Never junction `node_modules`. Never edit a worktree another agent uses; two collisions happened on November 20.
 - **Line endings.** The repository stores LF, and this machine has `core.autocrlf=true`. Never commit with `-c core.autocrlf=false`. Check with `git ls-files --eol` and `git diff --stat origin/main...HEAD`.
 - **New York time.** Use PowerShell `Get-Date` (or `ConvertTimeBySystemTimeZoneId`); the machine's local zone is Eastern. Git Bash `TZ=America/New_York date` prints UTC.
-- **Merging.** Use `gh pr merge --match-head-commit <sha>`, only with Owner approval. Re-check CI right before merging, because leaving draft re-runs the checks. Merge just after a top-of-hour slot. Estimates slots run at 06, 09, 13, 17 and 21; ALL and Pool run hourly.
+- **Merging.** Use `gh pr merge --match-head-commit <sha>`, only with Owner approval. Re-check CI right before merging, because leaving draft re-runs the checks. Full Granot runs start at 8 AM, 11 AM, 2 PM, 5 PM and 8 PM New York: don't merge while one is running.
 - **Replica tests.** Use a suffixed `TEST_MONGO_DATABASE_NAME` (`testvantagemovers_<x>`) on csi01: `mongodb://127.0.0.1:27189/?replicaSet=csi01`. Some suites hard-code ports 27961, 27964 or 27129, or the `poolcollector` and `capacityp1` fixtures. Every replica test must assert a loopback target.
 - **Production access.** Mongo: `.env` with `TEST_MODE=false`, find or aggregate only. Sheets: `values.get` and `spreadsheets.get` only. Queue ordinary Sheet Sync re-delivery (`enqueueSheetSyncJob`, `createdBy: "script"`) only with Owner approval, and never for the Calls tabs.

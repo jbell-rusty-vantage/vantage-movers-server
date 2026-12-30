@@ -15,4 +15,16 @@ Run from the `vantage-movers-server` repository. A local caller can reach three 
 
 The default read is `GET /api/v1/testimonials?limit=1`. Supply another relative v1 path as the final argument when appropriate. Use a fresh shell for each hosted destination and close it after the read. Keep credential values out of command arguments, chat and source. Report status and the minimum requested fields.
 
-The reviewed handlers in `src/routes` define the active routes. The [operator catalog](../../../.cursor/skills/hit-vantage-api/SKILL.md#route-catalog) also covers writes and Owner-signed operations. Use the Owner proxy or an authorized signed caller for those routes. Granot webhook authentication has its own secret. Local startup and replica recovery are in [CLOUD_AGENTS.md](../../../CLOUD_AGENTS.md).
+## Find a route
+
+`pnpm routes <text>` prints the current routes from `src/routes`. Trust it over any list in a document.
+
+## What a route needs
+
+- `/`, `/health`, `/db`, `/api/v1/extension/auth/*` and the Google Drive OAuth callback need no secret.
+- Every other `/api/v1` route needs the `x-api-secret` header. A missing secret returns 401.
+- Owner-only routes also need the six signed `x-vantage-admin-*` headers that the Admin proxy adds (`src/services/operationsRegistry/trustedActorCanonical.ts`). Without them they return 403. Use the Admin for those.
+- `POST /api/v1/employee-booking-submissions` also needs `x-public-client-key-hash`.
+- Cron routes use `CRON_SECRET`, and Granot webhooks have their own secret.
+
+This skill is for reads. A Production write needs the person's explicit approval. Local startup and replica recovery are in [CLOUD_AGENTS.md](../../../CLOUD_AGENTS.md).

@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Environment variables
-description: Every environment variable the main server reads, by owning module, plus the names retired by the 2026-10 server/admin slimming. Read this instead of searching process.env. Values are never stored here.
+description: Every environment variable the main server reads, by owning module, plus the names nothing reads any more. Read this instead of searching process.env. Values are never stored here.
 tags: [environment, configuration]
 status: draft
 stale_after: 2027-03-31
@@ -22,9 +22,6 @@ sources:
     title: Mode-aware domain configuration modules
   - id: sales-intelligence-flags
     resource: src/config/domain/salesIntelligence.ts
-  - id: slimming-env
-    resource: docs/server-admin-slimming/evidence/INTEGRATION-SERVER.md
-    title: Slimming integration evidence (obsolete names from lanes S-AI, S-OUT, S-OBS)
 generated:
   by: process:docs-keeper
   at: 2026-11-17T17:00:00Z
@@ -32,7 +29,7 @@ generated:
 
 # Environment variables
 
-This is the inventory for `vantage-main-server`. Do not grep `process.env` to discover a name. **Values are never stored here**; "default" means the code default when the name is unset.
+This is the inventory for this server. Do not grep `process.env` to discover a name. **Values are never stored here**; "default" means the code default when the name is unset.
 
 Rebuilt on 2026-10-04 from the configuration code on branch `slim/server-admin` (`src/config/domain/**` and the few modules that own their own settings, listed in each section). A flag is on only when its trimmed value is the literal the row describes (usually `true`). "Required" means the process throws or refuses that feature when the value is blank at use time. "Secret" means never log or commit it.
 
@@ -222,7 +219,7 @@ Twilio (`leadMessaging.ts`). The account SID, primary auth token, from number an
 | `DEPLOYMENT_COMMIT_SHA` | none | no | Same stamp for CLI deploys (`vercel deploy --prod -e DEPLOYMENT_COMMIT_SHA=...`). |
 | `GRANOT_LIFECYCLE_QUEUE_TOPIC` | `granot-lifecycle-events` in Vercel production, else `-dev` | no | Lifecycle queue topic. |
 
-Granot lifecycle flags (`granotLifecycle.ts`), each `true` or `false` if set: `GRANOT_LIFECYCLE_PROCESSING_ENABLED` (default `true`), `GRANOT_LIFECYCLE_SHADOW_MODE` (`true`), and the eight effect flags `GRANOT_LIFECYCLE_{LEAD_WRITES,LEAD_CREATION,BOOKING_CASES,BOOKING_COMMANDS,RELEASE_CASES,RELEASE_COMMANDS,REFERRAL_BOOKING,EMAIL}_ENABLED` (default `false`). Granot Health state (`granot_lifecycle_health_state`) has no environment settings; its windows and thresholds are code constants.
+Granot lifecycle flags (`granotLifecycle.ts`), each `true` or `false` if set: `GRANOT_LIFECYCLE_PROCESSING_ENABLED` (default `true`), `GRANOT_LIFECYCLE_SHADOW_MODE` (`true`), and the six effect flags `GRANOT_LIFECYCLE_{LEAD_WRITES,LEAD_CREATION,BOOKING_CASES,BOOKING_COMMANDS,REFERRAL_BOOKING,EMAIL}_ENABLED` (default `false`). Granot Health state (`granot_lifecycle_health_state`) has no environment settings; its windows and thresholds are code constants.
 
 ## Daily Operations, bookings and Granot CSV
 
@@ -248,9 +245,9 @@ Read under `ops/` or the gitignored `scripts/`, never by the API process. Do not
   `ANTHROPIC_API_KEY` is deliberately never passed to children. This is developer tooling, not a server AI pipeline.
 - `ops/dev-server.ts`: `PORT`.
 
-## Retired by slimming
+## Names nothing reads any more
 
-The 2026-10 server/admin slimming removed every reader of the names below. Status 2026-10-04: the slim server is live (`6123f85e`) and the purge has run, but the slimming ledger does not yet record these deletions; CUTOVER.md §10 deletes them after the +1 day recreation check (`BLOB_READ_WRITE_TOKEN` last). After the slim server deployment is **Ready** and its observation window has passed, the operator deletes them from the `vantage-movers-main-server` Vercel project (Production, Preview and Development). Never print values while doing it. Do **not** delete `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL` or `ALERT_EMAIL_REPLY_TO` (Admin invitations still use them) or `KV_REST_API_*` / `UPSTASH_*` (Daily Operations). Sources: INTEGRATION-SERVER.md, S-AI.md, S-OUT.md, S-OBS.md.
+No code reads the names below. If one is still set in the `vantage-movers-main-server` Vercel project, it can be deleted there; ask jbell first, and never print a value. Keep `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL` and `ALERT_EMAIL_REPLY_TO` (Admin invitations) and `KV_REST_API_*` / `UPSTASH_*` (Daily Operations).
 
 **OperationalEvents and alert email** (`config/domain/observability.ts`, deleted): `OBSERVABILITY_ENABLED`, `OBSERVABILITY_WRITE_MODE`, `OBSERVABILITY_COLLECTION_MODE`, `OBSERVABILITY_COLLECTION_PREFIX`, `OBSERVABILITY_EVENTS_COLLECTION`, `OBSERVABILITY_INCIDENTS_COLLECTION`, `OBSERVABILITY_NOTIFICATIONS_COLLECTION`, `OBSERVABILITY_REPORT_RUNS_COLLECTION`, `OBSERVABILITY_EVENT_MIN_LEVEL`, `OBSERVABILITY_CAPTURE_OWNER_EVENTS`, `OBSERVABILITY_CAPTURE_INFO_EVENTS`, `OBSERVABILITY_CAPTURE_HTTP_5XX`, `OBSERVABILITY_CAPTURE_AUTH_EVENTS`, `OBSERVABILITY_CAPTURE_ZIP_STATE_EVENTS`, `OBSERVABILITY_SLOW_REQUEST_MS`, `OBSERVABILITY_DETAILS_MAX_BYTES`, `OBSERVABILITY_BULK_BATCH_SIZE`, `EMAIL_PROVIDER`, `EMAIL_NOTIFICATIONS_ENABLED`, `EMAIL_NOTIFICATIONS_MODE`, `SENDGRID_TO_EMAIL`, `SENDGRID_DEVELOPER_TO_EMAIL`, `ALERT_EMAIL_MIN_LEVEL`, `ALERT_EMAIL_IMMEDIATE_LEVELS`, `ALERT_EMAIL_THROTTLE_MINUTES`, `ALERT_EMAIL_DAILY_DIGEST_ENABLED`, `ALERT_EMAIL_DAILY_DIGEST_CRON_TIME`, `ALERT_EMAIL_OWNER_EVENTS`, `ALERT_EMAIL_NEAR_WORTHY_DIGEST_EVENTS`. Test-only: `ALLOW_PRODUCTION_OBSERVABILITY_IN_TESTS`, `ALLOW_TEST_EMAIL_NOTIFICATIONS`, `ALLOW_TEST_OBSERVABILITY`.
 

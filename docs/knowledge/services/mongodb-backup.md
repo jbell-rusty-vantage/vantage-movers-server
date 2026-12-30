@@ -3,8 +3,8 @@ type: Service
 title: MongoDB backup
 description: MongoDB Atlas backs up vantagemovers. The old Google Cloud backup job is retired and its code is gone.
 tags: [mongodb-backup, operations]
-status: draft
-stale_after: 2026-10-01
+status: current
+stale_after: 2027-03-31
 resource: ops/cloud/bucket-lifecycle.json
 applies_to:
   - ops/cloud/bucket-lifecycle.json
@@ -13,15 +13,8 @@ sources:
   - id: primary
     resource: ops/cloud/bucket-lifecycle.json
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
-  - id: playbook
-    resource: docs/mongodb-backup-automation/README.md
-    title: Operator playbook
-  - id: deployment-record
-    resource: docs/mongodb-backup-automation/deployment-record.md
 generated:
   by: process:docs-keeper
   at: 2026-09-01T18:40:00Z
@@ -37,6 +30,6 @@ generated:
 
 **To restore:** in Atlas, Backup, then Restore or Download, or `atlas backups restores start`. Restore into a separate cluster or a local Docker database. Never restore over production.
 
-**The old job is gone.** A Cloud Run job used to copy the database to Google Cloud every night. The Owner replaced it with Atlas. The job, its schedule and its alerts were deleted on December 11, and its code on December 29, 2026. The code is in git history under `ops/cloud/mongodb-backup/`, and the [deployment record](../../mongodb-backup-automation/deployment-record.md) is kept.
+**The old job is gone.** A Cloud Run job used to copy the database to Google Cloud every night. The Owner replaced it with Atlas. The job, its schedule and its alerts were deleted on December 11, and its code on December 29, 2026. Git history has it.
 
 **The bucket stays.** `gs://vantage-mongodb-backups-496816` now holds only archives of retired documents and Granot booking webhooks: [Cloud Storage](./cloud-storage.md). Its expiry rules are recorded in [`bucket-lifecycle.json`](../../../ops/cloud/bucket-lifecycle.json). That file is a record, not a deploy step: compare it with the live bucket before relying on it.

@@ -3,28 +3,26 @@ type: Service
 title: Form Lead Search
 description: Scored Form Lead identity search with ambiguity handling and duplicate quarantine.
 tags: [form-lead, search]
-status: draft
-stale_after: 2026-11-20
+status: current
+stale_after: 2027-03-31
 resource: src/services/search/formLeadSearch.service.ts
 applies_to:
   - src/services/search/formLeadSearch.service.ts
   - src/validation/v1/leads.validation.ts
   - src/routes/v1.routes.ts
-  - src/services/granotCrmCsv/sync.service.ts
   - src/services/granotHttpCollector/granotFormLeadMatcher.ts
 owners: [team:main-server]
 sources:
   - id: primary
     resource: src/services/search/formLeadSearch.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T04:51:00Z
 ---
 **Platform glossary:** [glossary](../../operations/shared-glossary.md)  
-**Authority:** Final Granot Lead Lifecycle specification for Granot identity  
 **Primary code:** `src/services/search/formLeadSearch.service.ts`  
 **Domain terms used:** [Form Lead](../../operations/shared-glossary.md), [Lead ID](../../operations/shared-glossary.md), [Granot Form Reference](../../operations/shared-glossary.md), [Tracking Reference](../../operations/shared-glossary.md), [Duplicate Lead](../../operations/shared-glossary.md)
 
@@ -139,16 +137,14 @@ Score 0 rows are dropped (a candidate can be pulled by formatted phone and still
 
 | Caller | How it uses `searchFormLeads` |
 |--------|-------------------------------|
-| `granotCrmCsv/sync.service.ts` `resolveFormLead` | If Granot `ref_no` is `mongoose.isValidObjectId`, **skips search** and treats the string as `leadId`. Else phone + email + name, limit 10. `found` → that id; `ambiguous` → sync `conflict`; else `no_match`. **No exact `FormLead.ref_no` lookup here.** |
 | `granotHttpCollector/granotFormLeadMatcher.ts` / `POST /form-leads/granot-match` | Exact non-duplicate `ref_no`, then Mongo `_id` (`isObjectIdString`). Fallback **requires phone or email**, then `searchFormLeads` (limit 25, duplicates off). Matcher then source-gates by `resolveSourceCompanyFromLabel` and may use Granot `prior` `0`/`1`/`5` to break quoted ties. Ambiguous after that gate → `conflict`. |
-| Best Relocation ingest script | HTTP client of `POST /form-leads/search` |
 
 ## Invariants
 
 - **Read-only** — never mutate Mongo or enqueue **Sheet Sync**.
 - Duplicate exclusion is search-only; browse includes Duplicate Leads.
 - Do not loosen score-tie `ambiguous` for quoted/extension updates without owner sign-off.
-- Changing weights, the pre-score Mongo cap, or tie logic affects extension search, CSV fallback, and Granot HTTP match fallback.
+- Changing weights, the pre-score Mongo cap, or tie logic affects extension search and the Granot HTTP match fallback.
 
 ## Related modules
 

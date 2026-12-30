@@ -16,7 +16,6 @@
     "api:read": "node --import tsx ops/api/read.ts",
     "ops:owner-refunds-backfill": "node --env-file-if-exists=.env ./node_modules/tsx/dist/cli.mjs ops/owner-refunds-backfill/cli.ts",
     "test:granot": "node --import tsx --import ./ops/test-setup.ts --test \"src/services/granotHttpCollector/*.test.ts\" \"src/routes/granot-automation.routes.test.ts\"",
-    "okf:progress": "node scripts/okf-progress.mjs",
     "okf:query": "node scripts/okf-query.mjs",
     "typecheck": "tsc --noEmit",
     "test": "node ops/test/run.mjs",

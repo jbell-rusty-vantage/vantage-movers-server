@@ -3,8 +3,8 @@ type: Service
 title: Extension Users
 description: Owner-only Admin Dashboard create, list, edit, and delete for Extension User email, password, and roles[]. Leftover Employee dual-reads as Sales plus Customer Service; credential or roles change increments access-token token_version.
 tags: [extension, owner]
-status: draft
-stale_after: 2026-12-04
+status: current
+stale_after: 2027-03-31
 resource: src/services/extensionUsers/extensionUsers.service.ts
 applies_to:
   - src/services/extensionUsers/**
@@ -12,17 +12,13 @@ applies_to:
   - src/routes/extension-users-admin.routes.ts
   - src/validation/v1/extensionUsers.validation.ts
   - src/auth/extension/**
-  - scripts/migrations/extension-user-roles-array.ts
-  - scripts/migrations/extension-user-roles-array.lib.ts
 owners: [team:main-server]
 sources:
   - id: primary
     resource: src/services/extensionUsers/extensionUsers.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:docs-keeper
   at: 2026-09-04T21:00:00Z
@@ -61,14 +57,6 @@ Delete hard-removes the Mongo document. That email may be used on a new create. 
 ## Session invalidation
 
 Access tokens are `{ sub, email, roles, token_version }` (`src/auth/extension/`). An actual email, password, or roles-set change increments `token_version` (roles-set compare is membership, not array order). A no-op PATCH does not, and neither does connecting or disconnecting an Agent (`agent_id` is bookkeeping for Setup → People & access). Password change also sets `password_changed_at`. Delete does not bump version — the user is gone. `getExtensionUserFromAccessToken` requires a matching email, roles set, and `token_version`.
-
-## Migration
-
-`migration:extension-user-roles-array` (retired command) converts leftover singular `role` to `roles[]` (leftover Employee → Sales plus Customer Service). Report is default. Apply is gated (`--apply --confirm-production=<db>`) and increments `token_version` only on converted rows. This desk applied once against the configured database; apply is not a standing production runbook. It does not print passwords or hashes.
-
-`migration:extension-user-roles-sales-backfill` (retired command) remains the earlier email-list remap of selected leftover Employee logins to Sales. It does not create users.
-
-`scripts/dev_ops/upsert-extension-user.ts` can still change password, roles, and active outside this HTTP service.
 
 ## Invariants
 

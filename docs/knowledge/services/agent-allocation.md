@@ -3,8 +3,8 @@ type: Service
 title: Agent Allocation Service
 description: Resolve agent names, split binder credit, and snapshot allocations on bookings.
 tags: [agent-allocation, booking]
-status: draft
-stale_after: 2026-11-20
+status: current
+stale_after: 2027-03-31
 resource: src/services/agents/agentAllocation.service.ts
 applies_to:
   - src/services/agents/agentAllocation.service.ts
@@ -16,10 +16,8 @@ sources:
   - id: primary
     resource: src/services/agents/agentAllocation.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:docs-keeper
   at: 2026-08-24T18:20:00Z
@@ -64,11 +62,11 @@ Display/storage names are trimmed/collapsed but preserve caller casing until res
 
 All create/update paths call `resolveAgentAllocations` **before** the booking transaction (agent catalog writes stay outside the booking txn). Best Relocation import passes `{ includeInactive: true }`.
 
-There is **no** `upsertAgentByName` in this module anymore. Standard API requires a pre-existing catalog agent. Historical repair scripts may still upsert agents on their own.
+Standard API requires a pre-existing catalog agent.
 
 ## `splitBinderEvenly` / `officialBookingAllocations`
 
-Shared integer-cent Binder split. Authority for the Granot Owner path: [`owner-booking-intake-and-lead-attachment-specification.md`](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/0a3095a8e2d76646230de34646be78b7654976bd/docs/granot-lead-lifecycle/owner-booking-intake-and-lead-attachment-specification.md) §5 only.
+Shared integer-cent Binder split. The Granot Owner path uses it too.
 
 - `splitBinderEvenly(total, 1 | 2)` — one Agent keeps the full Binder. Two Agents: secondary gets `floor(total_cents / 2)`; primary gets the remainder (`$100.01` → `$50.01` / `$50.00`).
 - `officialBookingAgentIds` — `[primary]` or `[primary, secondary]`.
@@ -139,7 +137,7 @@ Best Relocation from-source create may stamp the source lead’s receiver from a
 - Do not bypass `normalizeAgentName`, `resolveAgentAllocations`, or `resolveTotalBinderAmount` for booking writes.
 - Duplicate agents in one request are forbidden (case/whitespace insensitive).
 - Split bookings always use a 50/50 binder split; primary agent is list index 0.
-- Inactive agents can be allocated only when the caller passes `includeInactive` (Best Relocation import). Ordinary public booking still requires an active agent.
+- Inactive agents can be allocated only when the caller passes `includeInactive`: the Best Relocation import, or a Booking update with `allow_former_agents: true`. Other booking paths require an active agent.
 
 ## Tests
 
@@ -151,7 +149,6 @@ Best Relocation from-source create may stamp the source lead’s receiver from a
 - Agent catalog CRUD + lookup: [`catalog.md`](./catalog.md) (`resolveAgentByName`, admin routes)
 - Cancellations: [`cancelled-lead.md`](./cancelled-lead.md) (`primaryAgentName`)
 - Validation: `validation/v1/bookings.validation.ts` (`agentAllocationInputSchema`, `agent_allocation_mode`)
-- Historical repair scripts (`scripts/historical/`) were deleted with the historical database in the 2026-10 server/admin slimming (SLIM-03).
 
 ## Operational notes
 

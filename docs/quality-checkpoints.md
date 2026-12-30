@@ -96,7 +96,7 @@ The worker purges these at start and then hourly; `pnpm quality:prune [--dry-run
 
 ## Commands
 
-Run these from `vantage-main-server`. Commands that act on one repository take `--repo <path>`; the default is the current checkout.
+Run these from this repository. Commands that act on one repository take `--repo <path>`; the default is the current checkout.
 
 ```text
 pnpm quality:install                 # (re)install user hooks for all three tools, trust Codex hooks, register opted-in repos

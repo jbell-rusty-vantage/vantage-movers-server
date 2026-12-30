@@ -23,9 +23,6 @@ applies_to:
   - vantage-admin/components/leads/form-call-pair-box.tsx
 owners: [team:main-server, team:vantage-admin]
 sources:
-  - id: owner
-    resource: ../../../../VANTAGE-LEAD-BOOKING-PLAN.md
-    title: Owner decisions (jbell acting as Owner), December 18–19, 2026
   - id: rule
     resource: src/services/leads/formCallPair.ts
   - id: booking

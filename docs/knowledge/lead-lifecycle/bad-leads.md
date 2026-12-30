@@ -21,7 +21,7 @@ sources:
   - id: review
     resource: src/services/leads/externalSheetReview.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 ---
 

@@ -23,13 +23,6 @@ applies_to:
   - src/routes/sales-intelligence-cron.routes.ts
   - api/queues/sales-intelligence-consumer.ts
 owners: [team:main-server]
-sources:
-  - id: slimming
-    resource: docs/server-admin-slimming/SPECIFICATION.md
-    title: Server and Admin slimming specification (§7.3–7.4)
-  - id: interim-contract
-    resource: docs/server-admin-slimming/evidence/S-NUM-CONTRACT.md
-    title: Interim Numbers and RingCentral Accounts contract
 generated:
   by: process:docs-keeper
   at: 2026-10-04T00:00:00Z
@@ -37,11 +30,11 @@ generated:
 
 # Call and Sales Intelligence foundation
 
-Shared primitives for the retained Sales Intelligence surface: **Numbers and RingCentral Accounts only**. The 2026-10 server/admin slimming removed recording media, transcription, analysis, Move assessment, the Outreach/Attention planner, the AI budget and the scoped AI-run routes (slimming specification §7). Their Service docs are marked retired. Feature behavior lives in [number-activity-capture.md](./number-activity-capture.md), [number-activity-reads.md](./number-activity-reads.md), [sales-intelligence-attachment.md](./sales-intelligence-attachment.md), [sales-intelligence-rep-identity.md](./sales-intelligence-rep-identity.md), [sales-intelligence-nudges.md](./sales-intelligence-nudges.md) and [sales-intelligence-live.md](./sales-intelligence-live.md).
+Shared primitives for the retained Sales Intelligence surface: **Numbers and RingCentral Accounts only**. The 2026-10 server/admin slimming removed recording media, transcription, analysis, Move assessment, the Outreach/Attention planner, the AI budget and the scoped AI-run routes (slimming specification §7). Their Service docs are marked retired. Feature behavior lives in [number-activity-capture.md](./number-activity-capture.md), [number-activity-reads.md](./number-activity-reads.md), [sales-intelligence-attachment.md](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/knowledge/services/sales-intelligence-attachment.md), [sales-intelligence-rep-identity.md](./sales-intelligence-rep-identity.md), [sales-intelligence-nudges.md](./sales-intelligence-nudges.md) and [sales-intelligence-live.md](./sales-intelligence-live.md).
 
 ## Flags
 
-`csiFlag` (`src/config/domain/salesIntelligence.ts`) reads `SALES_INTELLIGENCE_<NAME>`; a flag is on only when the trimmed value is `true`. Every flag defaults off. Retained names (`CSI_FLAGS`): `ENABLED` (Owner reads/commands and the retention cron), `CAPTURE_WEBHOOK`, `CAPTURE_CALL_LOG`, `DIRECTORY_SYNC`, `ATTACHMENT_REFRESH`, `AUTO_ATTACH`, `NUDGE_ENABLED`, `WEBHOOK_AUTO_CREATE`, `FORM_LEAD_NUMBERS`, `NUMBERS_HAS_CALLS_DEFAULT`, `RECEIVER_LATEST_WINS` (read by the Granot lifecycle Lead planner) and `REP_ACCESS`. Capture is operational work and does not depend on `ENABLED`. Names and the retired list: [environment.md](../environment.md).
+`csiFlag` (`src/config/domain/salesIntelligence.ts`) reads `SALES_INTELLIGENCE_<NAME>`; a flag is on only when the trimmed value is `true`. Every flag defaults off. Retained names (`CSI_FLAGS`): `ENABLED` (Owner reads/commands and the retention cron), `CAPTURE_WEBHOOK`, `CAPTURE_CALL_LOG`, `DIRECTORY_SYNC`, `NUDGE_ENABLED`, `WEBHOOK_AUTO_CREATE`, `FORM_LEAD_NUMBERS`, `RECEIVER_LATEST_WINS` (read by the Granot lifecycle Lead planner) and `REP_ACCESS`. Capture is operational work and does not depend on `ENABLED`. Names and the retired list: [environment.md](../environment.md).
 
 ## Mongo, commands and audit
 
@@ -61,14 +54,14 @@ Retained stages (`CSI_JOB_STAGES`): `capture_projection`, `call_log_reconcile`, 
   - `outreach_contact_change` with key `sod:contact_change:call:<id>:r<n>` (n ≥ 1) and result `{derived: 1, missing: 0, changed: 0|1, evaluations: 0–2, rep_days: 0–2}`;
   - `outreach_rep_day` with key `sod:rep-day:<agent>:<YYYY-MM-DD>:<16-hex>` and result `written`/`unchanged` with a positive publication revision;
   - `capture_projection` (since November 22, 2026) with key `csi:capture_projection:receipt:<uuid>` or `…:receipt_id:<id>`, the matching `webhook_receipt:` subject, and a result in which every session projected (`failed: 0`, `ok = sessions`, strict session summaries). Its purge is completion + 7 days (`CAPTURE_RECEIPT_RETENTION_DAYS`, equal to the webhook receipt TTL), not three: receipt recovery resumes from a stored watermark that can lag by days, so the key must outlive every receipt that could be re-ensured. A capture with a failed session keeps its result for 14 days.
-- `routinePurgeAt` (`jobs.ts`) is the single decision: the completion transaction and the backlog operator `pnpm outreach:routine-expiry-backlog` both call it.
+- `routinePurgeAt` (`jobs.ts`) is the single decision: the completion transaction calls it.
 - A routine job becomes a **compact completion receipt** in place, under its original `_id`, in the same update that releases the lease. The fenced update matches the lease owner, epoch, unexpired lease and payload hash. It sets `record_kind: "completion_receipt"`, `status: "completed"`, `completed_at` and `routine_purge_at` = completion + 3 days, and unsets `lease_owner`, `leased_until`, `lease_epoch`, `attempts`, `max_attempts`, `next_attempt_at`, `reason`, `priority` and `result`. The Lead-change receipt keeps its `result`. The receipt keeps the unique `dedupe_key`, payload hash, dataset, stage, subject, `input_revision`, `input_refs` and `createdAt`, so a duplicate enqueue still dedupes and a conflicting one still fails. The receipt has no lease fields, so a late queue delivery cannot claim it.
 - A routine job that succeeded after a retry (its held row carries a failure `reason`, such as `transient`) is not compacted: it keeps its full row, because the failure reason is evidence, but it still gets `routine_purge_at` = completion + 3 days (restored in PR #246; `c4176fab` had dropped it).
-- Every other completion keeps the full row with `status: "completed"`, `completed_at` and its `result`, and the 14-day `csi_job_completed_ttl` removes it. Pending, leased, retry, paused and dead-letter rows have no `completed_at` and never expire. A delayed contact replay after receipt expiry re-derives the current source and checks the durable contact fingerprint. [Cutover and replay](../../operations/GRANOT-SLIMMING.md) · [Release record](../../operations/SALES-INTELLIGENCE-JOBS-RELEASE-2026-11-19.md)
+- Every other completion keeps the full row with `status: "completed"`, `completed_at` and its `result`, and the 14-day `csi_job_completed_ttl` removes it. Pending, leased, retry, paused and dead-letter rows have no `completed_at` and never expire. A delayed contact replay after receipt expiry re-derives the current source and checks the durable contact fingerprint. [Cutover and replay](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/GRANOT-SLIMMING.md) · [Release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/SALES-INTELLIGENCE-JOBS-RELEASE-2026-11-19.md)
 - **Validated retirement** (since November 22, 2026; [Reference doc](../validated-retirement.md)). With the switch `sales_intelligence_job_retirement` `v1.enabled_at` set, completions keep their full row. The cron `/api/cron/sales-intelligence-job-retirement` proves each job's lifecycle effect against its business record, packs the batch to GCS (`sales-intelligence-retirement` namespace, 90 days), catalogues the pack in `sales_intelligence_job_archive_packs` and only then compacts proven routine jobs to receipts. Held and ordinary rows keep the 14-day window, already archived. `pnpm outreach:job-retirement lookup` restores any archived job by `_id`. With the switch off, the on-the-spot receipt rule above applies.
 - **Exhausted leases.** A leased row whose lease expired with `attempts ≥ max_attempts` is moved to `dead_letter` (`attempts_exhausted`) by `sweepExhaustedCsiJobs`, which a claim runs at most once a minute per process. The claim filter already excludes exhausted rows.
 
-`node --import tsx ops/test-csi-enqueue-replica.ts` (`pnpm test:csi:fence:replica`) proves enqueue dedupe and the retired-stage fence on a disposable test database on the local `rs0` replica at `127.0.0.1:27017` ([CLOUD_AGENTS.md](../../../CLOUD_AGENTS.md#mongodb-must-be-running-and-must-be-a-replica-set)). It accepts no target override and drops only its own randomly named database. Do not route that port to a remote deployment.
+`node --import tsx ops/test-csi-enqueue-replica.ts` (`pnpm test:csi:fence:replica`) proves enqueue dedupe and the retired-stage fence on a disposable test database on the local `rs0` replica at `127.0.0.1:27017` ([setup](../../../CLOUD_AGENTS.md#local-replica-on-windows-or-linux)). It accepts no target override and drops only its own randomly named database. Do not route that port to a remote deployment.
 
 ## Storage, indexes and read paths
 
@@ -96,12 +89,12 @@ Retention and archive:
 - Live rows (pending, leased, retry, paused, dead-letter) stay until their own recovery ends. Compact receipts expire three days after completion. Other completed rows expire 14 days after completion. Rows the retired-stage fence marks `retired` carry no `completed_at` and wait for an explicit purge.
 - The one-time November 19, 2026 pass removed 233,735 full jobs and reduced 177,836 younger rows to receipts. It archived the removed rows to GCS packs under `history/sales-intelligence/v1/vantagemovers/` with a 30-day custom-time lifecycle and seven days of soft delete, plus pinned range catalogs for lookup by original ID. Normal completions write no archive objects. Recovery is the `lookup` mode of [`ops/sales-outreach/retire-historical-jobs.cjs`](../../../ops/sales-outreach/retire-historical-jobs.cjs).
 
-November 22, 2026 ([SI jobs volume brief](../../operations/SI-JOBS-VOLUME-BRIEF-2026-11-22.md#answers-2026-11-22)):
+November 22, 2026 ([SI jobs volume brief](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/SI-JOBS-VOLUME-BRIEF-2026-11-22.md#answers-2026-11-22)):
 
 - Stock at 01:32 UTC: 237,706 rows; 187,558,609 logical bytes; 85.0 MB storage and 103.5 MB of indexes (`_id_` 11.8, `csi_job_dedupe_unique` 19.1, `csi_job_due` 22.0, `csi_job_lease` 14.3, `csi_job_claim` 12.6, `csi_job_completed_ttl` 20.6, `csi_job_routine_ttl` 3.1). `$indexStats` on the primary since November 18 20:51 UTC: `_id_` 170,826, `csi_job_dedupe_unique` 146,889, `csi_job_lease` 71,349, `csi_job_due` 66,025, `csi_job_claim` 4,176, `csi_job_completed_ttl` 4, `csi_job_routine_ttl` 0 (TTL deletes are not counted).
 - Every index except `csi_job_due` has an owner. Index size follows row count, so the retention change roughly halves it once WiredTiger reuses the space. Proposals, each a separate Owner-approved action: hide `csi_job_due`, confirm the undirected claim plans on `csi_job_claim` and its latency holds for a week, then drop it (22.0 MB); later, partial indexes for the actionable statuses would shrink the lease, due and claim indexes, which today index every completed row.
 
-Measured baselines ([release record](../../operations/SALES-INTELLIGENCE-JOBS-RELEASE-2026-11-19.md)):
+Measured baselines ([release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/SALES-INTELLIGENCE-JOBS-RELEASE-2026-11-19.md)):
 
 - 2026-11-19 16:06:55 New York: 593,303 rows / 441.14 MiB logical. After the pass, at 16:39:13: 361,104 rows / 240.09 MiB. Live allocation was 326,991,872 data bytes and 230,752,256 index bytes.
 - The preceding 24 hours, by stage (arrivals / completions): `outreach_lead_change` 15,406 / 15,406; `outreach_evaluate` 7,799 / 7,799; `outreach_contact_change` 5,859 / 5,859; `capture_projection` 4,987 / 4,987; `outreach_rep_day` 817 / 817; `lead_link` 691 / 693; `call_log_refresh` 575 / 574; `rep_sms_sync` 206 / 206. Peak UTC hour: 01:00–02:00 on November 19, 5,518 arrivals.

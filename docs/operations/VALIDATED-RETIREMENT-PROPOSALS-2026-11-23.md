@@ -1,15 +1,15 @@
 # Validated retirement: proposals for the Owner (November 23, 2026)
 
-**Status: proposals only.** Nothing here is implemented, and nothing changes production without Owner approval. They answer Owner decisions 3, 7 and 8 ([decisions](SI-VALIDATED-RETIREMENT-RELEASE-2026-11-23.md#owner-decisions-for-next-session-2026-11-23-about-0055-new-york)) under the [validated retirement](../knowledge/validated-retirement.md) rule.
+**These are the November 23 measurements and proofs behind each rule.** Several have been built since, and code comments point here. For what is built and switched on today, see [where every service stands](../knowledge/validated-retirement.md#where-every-service-stands-2026-11-22). The proposals answer Owner decisions 3, 7 and 8 ([decisions](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/SI-VALIDATED-RETIREMENT-RELEASE-2026-11-23.md#owner-decisions-for-next-session-2026-11-23-about-0055-new-york)) under the [validated retirement](../knowledge/validated-retirement.md) rule.
 
 ## Measurement
 
-- **Where and when.** Production `vantagemovers`, read from a secondary on Nov 23 between 23:46 and 00:10 UTC, after the compaction in the [release record](VALIDATED-RETIREMENT-RELEASE-2026-11-23.md#compaction-owner-decision-4-nov-23-evening). Read-only scripts; nothing was written.
+- **Where and when.** Production `vantagemovers`, read from a secondary on Nov 23 between 23:46 and 00:10 UTC, after the compaction in the [release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/VALIDATED-RETIREMENT-RELEASE-2026-11-23.md#compaction-owner-decision-4-nov-23-evening). Read-only scripts; nothing was written.
 - **Units.** MB = 1,048,576 bytes.
   - *Logical* is BSON (`collStats.size`).
   - *Disk* is the compressed collection file plus its indexes, which is what Atlas bills against the 17.3 GB volume.
   - Insert rates come from `_id` timestamps per New York day.
-- **Which rate.** The Oct 13–Nov 16 Granot re-snapshot incident (hourly cadence re-snapshots; [Nov 18 capacity record](DAYLIGHT-CAPACITY-AND-BOOKING-2026-11-18.md)) wrote most of today's stock. It stopped on Nov 17, so the **steady rate is Nov 17–22**. Bulk days (Nov 19 Granot re-import, Nov 20 Sheet resync) are shown separately. A 7-day average that includes Nov 16 overstates growth 3–10×.
+- **Which rate.** The Oct 13–Nov 16 Granot re-snapshot incident (hourly cadence re-snapshots; [Nov 18 capacity record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/DAYLIGHT-CAPACITY-AND-BOOKING-2026-11-18.md)) wrote most of today's stock. It stopped on Nov 17, so the **steady rate is Nov 17–22**. Bulk days (Nov 19 Granot re-import, Nov 20 Sheet resync) are shown separately. A 7-day average that includes Nov 16 overstates growth 3–10×.
 
 | Collection | Rows | Logical MB | Disk MB (file + index) | Steady rows/day, Nov 17–22 | Retention today |
 | --- | --- | --- | --- | --- | --- |

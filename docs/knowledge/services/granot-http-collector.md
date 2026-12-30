@@ -27,10 +27,8 @@ sources:
   - id: primary
     resource: src/services/granotHttpCollector/
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:owner-instructions
   at: 2026-10-14T21:00:00Z
@@ -69,7 +67,7 @@ The existing hourly Estimates dispatcher also schedules Pool refresh at the same
 
 Discovery partitions are at most 31 days to fit the existing 120-second collection/planning budget; adaptive splitting still fails closed. Pool permits at most 256 total transport requests across session retries and 192 collection requests per child. Eighty historical children imply approximately 480 base authentication/form/report HTTP requests before adaptive splits and retries; the earlier shared-session inspection's 85 requests is not the production scheduler's traffic estimate. No authenticated session is persisted.
 
-Freshness reports ALL, Pool refresh and Pool discovery separately, including missing children from durable manifests, oldest uncovered range, held rows, collection lag and synchronization progress. Complete ALL coverage never implies complete Pool coverage. A committed scheduled change that includes `granot_priority` refreshes Pool membership before the ordinary open-subject nomination gate. Unchanged, skipped and unsuccessful rows cannot admit Pool work. Webhook `priority_updated: 9` enters the same canonical membership policy through Lead change processing. The October 14 release evidence (`docs/rep-desk-and-pool/POOL-RELEASE-2026-10-14.md`) was removed from the tree in `fc8166bf`; read it with `git show fc8166bf^:docs/rep-desk-and-pool/POOL-RELEASE-2026-10-14.md`.
+Freshness reports ALL, Pool refresh and Pool discovery separately, including missing children from durable manifests, oldest uncovered range, held rows, collection lag and synchronization progress. Complete ALL coverage never implies complete Pool coverage. A committed scheduled change that includes `granot_priority` refreshes Pool membership before the ordinary open-subject nomination gate. Unchanged, skipped and unsuccessful rows cannot admit Pool work. Webhook `priority_updated: 9` enters the same canonical membership policy through Lead change processing.
 
 ## Observation time, assignments and freshness
 
@@ -77,7 +75,7 @@ Estimates seals each row's provider response time in `collection_captured_at` an
 
 A committed scheduled change that includes `granot_priority` also nominates an ordinary `outreach_lead_change` refresh for an existing open subject, inside the same transaction ([`estimatesOutreachRefresh.ts`](../../../src/services/granotHttpCollector/estimatesOutreachRefresh.ts)). The dedupe key is per operation (`sod:lead-change:<model>:<id>:estimates-refresh:<source id>`), independent of an already-completed Lead revision job. Changes without a priority change and skipped rows nominate nothing. Both nomination and execution refuse missing/closed subjects; new admission remains owned by EntityChange. The normal every-minute desk crons drain these stages. A pre-cutover receipt keeps its durable nomination marker for crash-safe replay without reapplying the canonical action; transient nomination failure keeps the run recoverable and prevents premature completion.
 
-Reviewed automatic rep reassignment requires deployed `SALES_INTELLIGENCE_RECEIVER_LATEST_WINS=true` so newer accepted Granot usernames can replace automatic assignments. One active Agent and valid priority remain required; `manual` and source-less assignments stay protected. Checked-in default remains off. Priorities 1/5 retain the existing qualified contact/move/cubic-feet and monotonic quoted policy; other priorities update identity/priority/assignment without broad enrichment. Deployment values, production verification and backfill manifests were recorded in `docs/granot-estimates-reliability/RELEASE.md`, removed from the tree in `fc8166bf`; read it with `git show fc8166bf^:docs/granot-estimates-reliability/RELEASE.md`.
+Reviewed automatic rep reassignment requires deployed `SALES_INTELLIGENCE_RECEIVER_LATEST_WINS=true` so newer accepted Granot usernames can replace automatic assignments. One active Agent and valid priority remain required; `manual` and source-less assignments stay protected. Checked-in default remains off. Priorities 1/5 retain the existing qualified contact/move/cubic-feet and monotonic quoted policy; other priorities update identity/priority/assignment without broad enrichment.
 
 Owner `GET /api/v1/admin/granot-automation/runs/freshness` returns `last_complete_coverage_at`, `latest_expected_slot` and latest-slot declared/collected/completed/failed window counts plus held-row totals. Full collection and completed synchronization are separate measures. Warnings expose missing complete coverage, partial scans, held rows, failed windows, pending synchronization and a missing complete expected slot after a 90-minute grace period. Older scope is every observed provider-date month; unobserved older Leads need discovery backfill. Queued does not mean refreshed, and complete collection does not imply every row synchronized.
 
@@ -90,4 +88,3 @@ cursor is never authority to skip rows. Every existing action/request lease gate
 
 The worker persists each embedded action outcome under the fenced run and records a successful Outreach nomination after it commits. A completed run is archived to GCS with its plan, results and replay manifest, then deleted. Its coverage row in `granot_completed_estimate_windows` keeps freshness and the ALL-to-Pool dependency, and its `granot_closed_automation_runs` row prevents recreation of the scheduled child. Collections, indexes and read paths: [storage and retention](../granot-lifecycle/storage-retention-operations.md#storage-indexes-and-read-paths).
 
-[W5 implementation evidence](../../capacity-review-2026-11-16/W5-IMPLEMENTATION.md) and the [Phase 2 qualification](../../operations/evidence/granot-stage-measurement.md) cover recovery across the original apply deadline.
