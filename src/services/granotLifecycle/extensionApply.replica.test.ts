@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
 import mongoose from "mongoose";
+import { BookedLead } from "../../models/BookedLead";
+import { jobHasBooking } from "./formCallPairBooking";
 import { getMongoDatabaseName } from "../../config/domain/runtime";
 import { connectMongo } from "../../db";
 import { getGranotObservationReceiptModel } from "../../models/GranotObservationReceipt";
@@ -135,4 +137,19 @@ test("[AC-02] concurrent same operation ID + different hash has one winner and 4
     channel_operation_id: operationId,
   });
   assert.equal(count, 1);
+});
+
+test("jobHasBooking finds a booking by its own job in any spelling, by a linked job, and when cancelled", async (t) => {
+  if (!(await replicaReady(t))) return;
+  const ids = [new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()];
+  await BookedLead.collection.insertMany([
+    { _id: ids[0], normalized_job_no: "P99887701", linked_job_nos: ["P99887702"] },
+    { _id: ids[1], normalized_job_no: "P99887703", cancelled: new mongoose.Types.ObjectId() },
+  ]);
+  try {
+    for (const job of ["P99887701", "99887701", "P99887702", "P99887703"]) assert.equal(await jobHasBooking(job), true, job);
+    assert.equal(await jobHasBooking("P99887704"), false);
+  } finally {
+    await BookedLead.collection.deleteMany({ _id: { $in: ids } });
+  }
 });
