@@ -17,3 +17,5 @@ export const leadMessageRetrySchema = z
     confirm: z.literal(true),
   })
   .strict();
+
+export type LeadMessagesQuery = z.infer<typeof leadMessagesQuerySchema>;
