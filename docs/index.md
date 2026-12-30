@@ -98,7 +98,7 @@ Canonical bodies live under `docs/knowledge/`.
 | [drainer.md](knowledge/granot-lifecycle/drainer.md) | Fenced claim/lease, queue/cron drain, dead letter, Owner requeue. |
 | [revisions.md](knowledge/granot-lifecycle/revisions.md) | Aggregate revision CAS and Lead provenance storage fields. |
 | [booking-reconciliation.md](knowledge/granot-lifecycle/booking-reconciliation.md) | To finish cases: open/refresh, saved lead, Owner confirm, update, Referral, cancel and No action. |
-| [release-reconciliation.md](knowledge/granot-lifecycle/release-reconciliation.md) | Separate Release cases and gated Owner cancellation/update commands. |
+| [release-reconciliation.md](knowledge/granot-lifecycle/release-reconciliation.md) | Release cases are retired: where Release evidence goes now. |
 | [projections.md](knowledge/granot-lifecycle/projections.md) | Masked Admin case/job/lead reads plus Owner-only creating-observation; reads never invoke mutations. |
 | [observability.md](knowledge/granot-lifecycle/observability.md) | Lifecycle events as structured logs, closed metric labels, bounded `granot_lifecycle_health_state` counters and the health projection. |
 | [cloud-storage.md](knowledge/services/cloud-storage.md) | One contract for every Google Cloud Storage interaction: create-only `put` with read-back (generation plus SHA-256), `readVerified`, named holds, conditional expiry, `deleteIfGeneration`, `list`; Mongo runtime configuration; call-site inventory and migration order. Module only, no caller migrated yet. |

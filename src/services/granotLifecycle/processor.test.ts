@@ -255,7 +255,6 @@ function memoryDeps(input: {
   synchronizeLead?: GranotLifecycleProcessorDeps["synchronizeLead"];
   createLead?: GranotLifecycleProcessorDeps["createLead"];
   reconcileBooking?: GranotLifecycleProcessorDeps["reconcileBooking"];
-  reconcileRelease?: GranotLifecycleProcessorDeps["reconcileRelease"];
   reconcileDiscrepancy?: GranotLifecycleProcessorDeps["reconcileDiscrepancy"];
 }): GranotLifecycleProcessorDeps & {
   decisions: SynchronizationDecisionDocument[];
@@ -350,7 +349,6 @@ function memoryDeps(input: {
         }
       : undefined,
     reconcileBooking: input.reconcileBooking,
-    reconcileRelease: input.reconcileRelease,
     reconcileDiscrepancy: input.reconcileDiscrepancy,
     withTransaction: async (fn) => fn({} as never),
   };
@@ -472,9 +470,6 @@ test("[AC-25][AC-26][AC-27][AC-P5] processor invokes Booking reconciliation for 
         reason_code: "booking_case_opened",
       };
     },
-    reconcileRelease: async () => {
-      throw new Error("Release owner path must not invoke reconcileRelease");
-    },
   });
   const result = await processGranotObservation({ receipt_id: String(row.receipt_id) }, deps);
   assert.equal(bookingCalls, 1);
@@ -492,9 +487,6 @@ test("[AC-25][AC-26][AC-27][AC-P5] processor invokes Booking reconciliation for 
     flags: { ...GRANOT_LIFECYCLE_FLAG_DEFAULTS, shadow_mode: false },
     reconcileBooking: async () => {
       throw new Error("disabled Booking gate must not invoke reconciliation");
-    },
-    reconcileRelease: async () => {
-      throw new Error("Release owner path must not invoke reconcileRelease");
     },
   });
   await processGranotObservation({ receipt_id: String(row.receipt_id) }, disabled);
@@ -524,9 +516,6 @@ test("[AC-26][AC-27][AC-36][AC-R6] processor persists Release identity conflict 
           kind: "booking_discrepancy_required",
           reason_code: "release_record_link_conflict",
         };
-      },
-      reconcileRelease: async () => {
-        throw new Error("Release identity conflict must not invoke reconcileRelease");
       },
       reconcileDiscrepancy: async (request, prepared) => {
         discrepancyCalls += 1;

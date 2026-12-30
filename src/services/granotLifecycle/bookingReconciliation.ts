@@ -1248,7 +1248,7 @@ function discrepancyReason(reason: string): GranotDiscrepancyReasonCode {
   return "booked_booking_lead_conflict";
 }
 
-function releaseDiscrepancyReason(reason: string): GranotDiscrepancyReasonCode | undefined {
+export function releaseDiscrepancyReason(reason: string): GranotDiscrepancyReasonCode | undefined {
   if (reason === "record_link_conflict") return "release_record_link_conflict";
   if (reason === "job_number_conflict") return "release_job_number_conflict";
   if (reason === "source_scope_conflict") return "release_source_scope_conflict";

@@ -67,7 +67,7 @@ Daily Job and Lead timelines use business changes, Record Links, cases, discrepa
 - Referral list/detail derives the reviewed Registry source ID/label from immutable Decision `source_policy`, while keeping case `source_scope` absent. `create_referral_booking` exposes no suggestion/candidate search/Lead link; existing Referral review shows current official Booking values with no Lead selector.
 - Submitted/ingested contact and accepted Granot contact are separately labeled. Receipt payloads/headers, credentials, addresses, arbitrary Lead documents, and CPL internals never enter list/detail/timeline/health DTOs. The Owner-only creating-observation read is the receipt-payload exception — see [Creating observation](#creating-observation).
 - Booking-without-Lead detail deep-links the existing Employee Booking Lead Reconciliation work (`/bookings/reconciliation?case=`). It does not invent another matcher or selector, and it is not a [Granot Booking Reconciliation Case](../../operations/shared-glossary.md).
-- Release detail shows the deterministic live Booking and current Cancellation with `candidate_search.available=false`, no suggestion, and no employee-reconciliation substitution. `capabilities.commands` is true for an **open** Release case when `GRANOT_LIFECYCLE_RELEASE_COMMANDS_ENABLED` is true.
+- Release detail shows the deterministic live Booking and current Cancellation with `candidate_search.available=false`, no suggestion, and no employee-reconciliation substitution. `capabilities.commands` is always false for a Release case.
 - Referral-shaped detail disables candidate browsing for `create_referral_booking`. Referral cases **do** open as `create_referral_booking` when Booking-case gates allow.
 - Detail also exposes `capabilities.referral`, `release_cases`, `discrepancies`, and `capabilities.confirm_cancellation`. `confirm_cancellation` is true only when the case is open, `kind: "booking"`, mode is `review_existing_booking`, `latest_action === "release"`, and `GRANOT_LIFECYCLE_BOOKING_COMMANDS_ENABLED` is true. It is false when commands are disabled (waiting-intake warning stays). Create-missing / create-referral never expose it.
 
@@ -101,7 +101,6 @@ Reads remain available for existing cases when case creation is disabled. Case/t
 
 - Booking `create_missing_booking` / `review_existing_booking` and `GRANOT_LIFECYCLE_BOOKING_COMMANDS_ENABLED`
 - Booking `create_referral_booking` (or current Booking is referral) and both Booking-command **and** `GRANOT_LIFECYCLE_REFERRAL_BOOKING_ENABLED`
-- Historical Release and `GRANOT_LIFECYCLE_RELEASE_COMMANDS_ENABLED`
 
 `capabilities.confirm_cancellation` is the review+Release booking-case row only (see above). Do not treat it as a Release-case flag.
 

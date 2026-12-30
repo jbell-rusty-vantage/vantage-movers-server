@@ -423,7 +423,7 @@ Everywhere else still uses `jobNumberDigitCore` (`/^[A-Z]*(\d+)$/`), which gives
 
 ## Related services
 
-- [`cancelled-lead.md`](./cancelled-lead.md) — **Cancellation** (lead-backed, leadless and Referral bookings). Confirm Granot Cancellation on Granot official Leadless succeeds without a Lead mirror ([`release-reconciliation.md`](../granot-lifecycle/release-reconciliation.md)).
+- [`cancelled-lead.md`](./cancelled-lead.md) — **Cancellation** (lead-backed, leadless and Referral bookings). Confirm Granot Cancellation on Granot official Leadless succeeds without a Lead mirror ([`booking-reconciliation.md`](../granot-lifecycle/booking-reconciliation.md)).
 - [`agent-allocation.md`](./agent-allocation.md) — **Agent Allocation**, **Binder**
 - [`employee-bookings.md`](./employee-bookings.md) — public submit + Owner cases
 - [`booking-reconciliation.md`](../granot-lifecycle/booking-reconciliation.md) — gated Confirm / Update / Referral / No Action

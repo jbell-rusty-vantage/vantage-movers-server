@@ -12,7 +12,6 @@ applies_to:
   - src/services/granotLifecycle/bookingConfirmation.ts
   - src/services/granotLifecycle/bookingReconciliation.ts
   - src/services/granotLifecycle/bookingOwnerCommands.ts
-  - src/services/granotLifecycle/releaseOwnerCommands.ts
   - src/services/granotLifecycle/referralBooking.ts
   - src/services/granotLifecycle/officialCancellationWrite.ts
   - src/services/granotLifecycle/connectBookingToLead.ts
@@ -108,11 +107,9 @@ Production (read 2026-11-20 12:47 New York): 449 confirmations (2026-08-25 to 20
 | Command | Source | Lead effect | Sheet / Daily Ops |
 |---|---|---|---|
 | `updateBooking` (booking case, mode `review_existing_booking`) | `bookingOwnerCommands.ts:updateExistingBooking` L105–L141, `applyUpdate` L205–L357 | `$set over_2000/over_4000` with filter `{_id, domain_revision, booked: booking}` only when they differ and the Booking is neither referral nor leadless (L257–L308). | `updateBookingSheetIntent` (`booking_chain`/`booked_lead.update`, leadless `booked_lead`/`booked_lead.update`, referral `booked_lead`/`referral_booking.update`). No fact. |
-| `updateBooking` (release case) | `releaseOwnerCommands.ts:updateExistingBooking` L165–L309 | Same `over_*` write (L232–L249). | Always `booking_chain`/`booked_lead.update`. No fact. |
 | `createCancellation` (booking case, latest evidence must be `release`) | `bookingOwnerCommands.ts:confirmCancellation` L164–L203 | See §5.1. | `cancellation_chain`/`cancelled_lead.create`; `recordCancellationDailyOperationsFact`. |
-| `createCancellation` (release case) | `releaseOwnerCommands.ts:confirmCancellation` L97–L163 | See §5.1. | Same Sheet intent; **no** Daily Operations fact. |
 | `createReferralBooking` | `referralBooking.ts:createReferralBooking` L93–L184 | **Not Lead-mutating.** BookedLead `source: "referral"`, `is_referral_booking: true`, no Lead; Record Link `booking_ref`. | `booked_lead`/`referral_booking.create`. No fact. |
-| `resolveGranotBookingCaseNoAction`, `resolveGranotReleaseCaseNoAction` | `bookingOwnerCommands.ts:noAction` L143–L162; `releaseOwnerCommands.ts:noAction` L311–L346 | Not Lead-mutating: case `no_action`. The booking-case command closes any mode and needs no live source policy (#298). | none |
+| `resolveGranotBookingCaseNoAction` | `bookingOwnerCommands.ts:noAction` L143–L162 | Not Lead-mutating: case `no_action`. The booking-case command closes any mode and needs no live source policy (#298). | none |
 
 Production: 19 `createReferralBooking` (to 2026-11-20 16:42 UTC), 136 `resolveGranotBookingCaseNoAction`, 1 `updateBooking` (2026-09-28).
 
