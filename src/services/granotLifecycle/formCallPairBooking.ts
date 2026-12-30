@@ -11,7 +11,7 @@ import { BookedLead } from "../../models/BookedLead";
 import { getCallLeadModel } from "../../models/CallLead";
 import { getFormLeadModel } from "../../models/FormLead";
 import { equivalentNormalizedJobFilter, jobNumbersEquivalent, remapNormalizedJobFilter } from "../bookings/bookingIdentity";
-import { leadJobNumberFilter } from "../bookings/indexedJobLookup";
+import { leadJobNumberFilter, normalizedJobCandidates } from "../bookings/indexedJobLookup";
 import { CALL_LEAD_CHANGE_PATHS, collectDocumentFieldChanges } from "../domainCommands/entityChange";
 import type { AggregateMutationPlan } from "../domainCommands/entityChange";
 import { reportingEligibleCallLeadFilter } from "../leads/callLeadAdmission";
@@ -148,6 +148,13 @@ export async function findBookingCoveringLinkedJob(normalizedJobNo: string, sess
   // Unindexed by design: asked only for Booked/Release evidence with no Booking on its own job.
   return BookedLead.findOne(remapNormalizedJobFilter(equivalentNormalizedJobFilter(normalizedJobNo), "linked_job_nos"))
     .session(session ?? null).lean().exec();
+}
+
+/** True when Vantage has a booking on this job, on its own or as a linked job. A cancelled booking counts: it was filed here. */
+export async function jobHasBooking(normalizedJobNo: string): Promise<boolean> {
+  return Boolean(
+    (await BookedLead.exists(normalizedJobCandidates([normalizedJobNo]))) ?? (await findBookingCoveringLinkedJob(normalizedJobNo)),
+  );
 }
 
 export const FORM_CALL_PAIR_DECISION_REQUIRED =

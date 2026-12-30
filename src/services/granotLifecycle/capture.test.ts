@@ -9,7 +9,7 @@ import {
 } from "./capture";
 import type { DurableActor } from "../durableWork/types";
 import { CLOUD_STORAGE_NAMESPACES, createFakeBucket, storeForNamespace } from "../cloudStorage";
-import { storeGranotBookingWebhook } from "./storeBookingWebhook";
+import { storeGranotWebhook } from "./storeWebhook";
 import {
   getGranotLifecycleReceiptsTotal,
   resetGranotLifecycleMetrics,
@@ -123,27 +123,31 @@ test("[AC-02] identical webhook deliveries stay distinct receipts and may share 
   assert.deepEqual(persisted[0]?.payload, persisted[1]?.payload);
 });
 
-test("a booking webhook becomes one readable object by day, without its credential or a recovery clock", async () => {
-  const namespace = "granot-booking-webhooks";
-  const bucket = createFakeBucket();
-  const store = storeForNamespace({ ...CLOUD_STORAGE_NAMESPACES[namespace], namespace, source: "default" }, bucket);
-  const { receipt_id } = await storeGranotBookingWebhook({
-    ...webhookInput(),
-    route_event_class: "booking_status_changed",
-    payload: { event_type: "booked", job_no: "567632", "x-api-secret": "synthetic-secret" },
-  }, store);
+for (const [eventType, namespace] of [
+  ["booking_status_changed", "granot-booking-webhooks"],
+  ["lead_created", "granot-lead-created-webhooks"],
+] as const) {
+  test(`a ${eventType} webhook becomes one readable object by day, without its credential or a recovery clock`, async () => {
+    const bucket = createFakeBucket();
+    const store = storeForNamespace({ ...CLOUD_STORAGE_NAMESPACES[namespace], namespace, source: "default" }, bucket);
+    const { receipt_id } = await storeGranotWebhook({
+      ...webhookInput(),
+      route_event_class: eventType,
+      payload: { event_type: "booked", job_no: "567632", "x-api-secret": "synthetic-secret" },
+    }, store);
 
-  const { items } = await store.list({ prefix: store.prefix });
-  assert.equal(items.length, 1);
-  assert.match(items[0]!.name, /^history\/granot-booking-webhooks\/v1\/\w+\/2026-08-17\/160000000-[a-f0-9]{64}\.json$/);
-  assert.ok(items[0]!.name.endsWith(`/${receipt_id}.json`));
-  assert.equal(items[0]!.recoveryClockStartedAt, undefined);
-  const text = bucket.peek(items[0]!.name)!.bytes.toString();
-  assert.equal(text.includes("synthetic-secret"), false);
-  const saved = JSON.parse(text);
-  assert.deepEqual([saved.route_event_class, saved.captured_at, saved.payload.event_type, saved.payload.job_no],
-    ["booking_status_changed", capturedAt.toISOString(), "booked", "567632"]);
-});
+    const { items } = await store.list({ prefix: store.prefix });
+    assert.equal(items.length, 1);
+    assert.match(items[0]!.name, new RegExp(`^history/${namespace}/v1/\\w+/2026-08-17/160000000-[a-f0-9]{64}\\.json$`));
+    assert.ok(items[0]!.name.endsWith(`/${receipt_id}.json`));
+    assert.equal(items[0]!.recoveryClockStartedAt, undefined);
+    const text = bucket.peek(items[0]!.name)!.bytes.toString();
+    assert.equal(text.includes("synthetic-secret"), false);
+    const saved = JSON.parse(text);
+    assert.deepEqual([saved.route_event_class, saved.captured_at, saved.payload.event_type, saved.payload.job_no],
+      [eventType, capturedAt.toISOString(), "booked", "567632"]);
+  });
+}
 
 test("[AC-01] capture refuses an unproven authentication method before persist", async () => {
   const persisted: GranotObservationReceiptInsert[] = [];
