@@ -256,10 +256,9 @@ describe("other reports", () => {
   });
 });
 
-import { resolveWindow, summarize } from "./workspace";
-import { composeSpend, sameTimeYesterday } from "../today/todaySummary";
+import { resolveWindow } from "./workspace";
+import { sameTimeYesterday } from "../today/todaySummary";
 import { siteRows } from "./websites";
-import { freeze } from "./reports";
 
 test("New York equivalent windows include Monday, 23/25 hour days, gap, short months and leap years",()=>{
   for(const [date,hours] of [["2026-03-08",23],["2026-11-01",25]] as const){
@@ -274,27 +273,13 @@ test("New York equivalent windows include Monday, 23/25 hour days, gap, short mo
   assert.equal(resolveWindow({unit:"month",date:"2026-09-15"},NOW).prior.start,"2026-08-01");
   assert.throws(()=>resolveWindow({unit:"day",date:"2026-02-30"},NOW));
 });
-test("same cutoff prices, splits, separate event dates, blank baselines, site partial failure and frozen numbers",async()=>{
+test("one website's failed traffic read leaves the others and its own forms intact",async()=>{
   const catalog=catalogWith({tbm:21,top10:30});
   const range=resolveWindow({unit:"day"},NOW).current;
   const l=lead(catalog,{day:range.start,feed:"f1",booked:"b"});
   l.site="vantagehomemovers.com";
-  const b=booking({day:range.start,id:"b",binder:600,deposit:350,allocations:[["a","First",200],["b","Second",400]]});
-  b.lead_id=l.id;
-  const rows=facts(catalog,range,{leads:[l],bookings:[b]});
-  rows.cancellations.push({id:"c",day:range.start,booking_day:"2026-09-01",refund:150,company:l.company,feed:null,agents:[],reason:"fixture"});
-  const s=summarize(catalog,range,rows);
-  assert.deepEqual([s.totals.net,s.totals.refunds,s.totals.conversion,s.reps[0].binder],[0,150,100,400]);
-  assert.equal(s.totals.spend*100,composeSpend([l],range.start,1080,true).today_cents);
   const sites=await siteRows(range,[l],async property=>{if(!property.main)throw Error();return {visits:20,pageviews:24};});
   assert.deepEqual([sites[0].forms,sites[0].visits,sites[1].visits],[1,20,null]);
-  const current={...s,texts:null};
-  const report=freeze({unit:"day",current,prior:current,previous:"2026-10-05",next:null,observed:NOW.toISOString()},{range,rows:sites});
-  current.totals.bookings=55;
-  assert.equal(report.current.totals.bookings,1);
-  b.enteredAt=new Date(+NOW+60000);
-  assert.equal(summarize(catalog,range,rows).totals.converted,0);
-  assert.equal(summarize(catalog,range,facts(catalog,range,{leads:[],bookings:[]})).totals.conversion,null);
 });
 
 test("Speed Insights checks support and keeps project and selected paths separate",async()=>{

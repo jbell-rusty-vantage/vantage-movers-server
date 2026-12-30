@@ -1,12 +1,12 @@
 ---
 type: Reference
 title: Grouped Admin workspace contracts
-description: Signed field verification, registry identities, operational Insights windows, traffic and immutable report totals.
+description: Signed field verification, registry identities and website traffic.
 status: active
 tags: [admin, insights, sheet-sync, operations-registry]
 ---
 
-# Systems, Setup and Insights contracts
+# Systems, Setup and website traffic contracts
 
 All paths below are relative to /api/v1/admin. Preserve the main API secret and signed dashboard actor gates. No new cron, automatic sheet repair or production backfill is required.
 
@@ -24,7 +24,7 @@ All paths below are relative to /api/v1/admin. Preserve the main API secret and 
 
 ## Insights
 
-- Signed Owner and Admin GET insights/window and insights/websites accept unit=day, week, month or year and an optional date (YYYY-MM-DD). [Window logic](../../src/services/insights/workspace.ts) uses America/New_York, Monday weeks and equivalent wall time for partial comparisons. Spring gaps advance to 03:00 and short months clamp the date. Booking and cancellation business dates stay distinct. Intraday activity uses entry time within the effective date. Conversion uses the eligible receipt cohort and linked booking through cutoff. Split credits use each agent's official allocation. Texts use day totals and checked partial-day event coverage. The Owner-only Pulse comparison uses the existing event reader at the same cutoff. Backdated changes can differ from Today activity.
+- Signed Owner and Admin GET insights/websites accepts unit=day, week, month or year and an optional date (YYYY-MM-DD). [Window logic](../../src/services/insights/workspace.ts) uses America/New_York and Monday weeks. The Systems page in Admin reads it.
 - [Website metrics](../../src/services/insights/websites.ts) map internal source_company_site values to main and partner properties. Configure WEB_ANALYTICS_TOKEN, WEB_ANALYTICS_MAIN_PROJECT_ID, WEB_ANALYTICS_PARTNERS_PROJECT_ID and WEB_ANALYTICS_TEAM_ID for the Vantage team. The [Web Analytics aggregate API](https://vercel.com/docs/analytics/web-analytics-api) supplies production visitors and pageviews. Visits are visitors, not sessions. Partner traffic is scoped to the landing path. [Speed Insights](https://vercel.com/docs/cli/metrics) checks the metrics catalog for p75 LCP and the dimensions necessary to distinguish each property. Missing permission, partial data or unsupported dimensions yield unavailable readings. Confirm project mappings and account coverage before relying on live values.
-- Signed Owner POST insights/reports accepts unit, optional date, observed and revision from the window. [Report storage](../../src/services/insights/reports.ts) rechecks the window, refuses stale or changed input and upserts one immutable insight_reports document by digest. Only bounded summary data, period information, labels and ranking numbers are kept. GET insights/reports/:id is Owner-only. Admin renders the PDF and rechecks recipient roles. No PDF or raw traffic history is stored here.
+- The `insights/window` and `insights/reports` routes were removed on December 29, 2026. Admin had already dropped the page that used them. The one report still sent is the daily owner email from `vantage-critical-alerts`, which reads `insights/analytics`. Any old rows stay in the `insight_reports` collection.
 - Before publishing Admin, verify the signed reads and role refusals against the deployed API. Do not create a live report or send email for smoke tests. Roll back Admin before the server and preserve additive data.
