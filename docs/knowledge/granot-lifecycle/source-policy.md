@@ -22,9 +22,9 @@ generated:
   by: process:okf-docs-optimization
   at: 2026-09-02T18:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/granotLifecycle/sourcePolicy.ts`, `src/services/granotLifecycle/sourceLabel.ts`  
-**Domain terms used:** [Source Company](../../../../CONTEXT.md), [Source Granularity](../../../../CONTEXT.md), [Granot Automation Source](../../../../CONTEXT.md), [Granot CRM Source](../../../../CONTEXT.md), [Move Type](../../../../CONTEXT.md), [Ingestion Origin](../../../../CONTEXT.md), [Call Qualification](../../../../CONTEXT.md)
+**Domain terms used:** [Source Company](../../operations/shared-glossary.md), [Source Granularity](../../operations/shared-glossary.md), [Granot Automation Source](../../operations/shared-glossary.md), [Granot CRM Source](../../operations/shared-glossary.md), [Move Type](../../operations/shared-glossary.md), [Ingestion Origin](../../operations/shared-glossary.md), [Call Qualification](../../operations/shared-glossary.md)
 
 # Granot source policy (`granotLifecycle/sourcePolicy`)
 

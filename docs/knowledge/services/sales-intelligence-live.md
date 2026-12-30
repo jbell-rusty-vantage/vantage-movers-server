@@ -22,4 +22,4 @@ SSE carries only `{version:2,reason,as_of,refetch:"all",topics:[]}` under event 
 
 The stream ends after 240 seconds so reconnect reauthorizes. Disconnect, source failure, flag disable and backpressure close the watch and timers. Response headers prevent buffering/transformation. No GET starts workers.
 
-Admin opens one `EventSource` through its streaming BFF; a version-2 change frame invalidates only the query keys its topics can change, and connect/reconnect/clock/`other` resync the Numbers and Accounts tree. The old Attention, Outreach and analysis topics no longer exist ([slimming specification](../../server-admin-slimming/SPECIFICATION.md) §7).
+Admin opens one `EventSource` through its streaming BFF; a version-2 change frame invalidates only the query keys its topics can change, and connect/reconnect/clock/`other` resync the Numbers and Accounts tree. The old Attention, Outreach and analysis topics no longer exist (slimming specification §7).

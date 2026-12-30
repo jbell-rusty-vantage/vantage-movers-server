@@ -25,16 +25,16 @@ generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T06:52:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**Authority:** [Final Granot Lead Lifecycle specification](../../../scripts/prototypes/granot-lead-lifecycle/specs/FINAL-SPECIFICATION-GRANOT-LEAD-LIFECYCLE.md) Sections 28.2 and 33  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
+**Authority:** Final Granot Lead Lifecycle specification Sections 28.2 and 33  
 **Primary code:** `src/services/granotLifecycle/observability.ts`, `src/services/granotLifecycle/metrics.ts`, `src/services/granotLifecycle/alerts.ts`, `src/services/granotLifecycle/healthState.ts`, `src/models/GranotLifecycleHealthState.ts`, `src/services/granotLifecycle/projections.ts` (`projectGranotLifecycleHealth`)  
-**Domain terms used:** [Granot Observation](../../../../CONTEXT.md), [Synchronization Decision](../../../../CONTEXT.md), [Booking Reconciliation](../../../../CONTEXT.md), [Release Reconciliation](../../../../CONTEXT.md)
+**Domain terms used:** [Granot Observation](../../operations/shared-glossary.md), [Synchronization Decision](../../operations/shared-glossary.md), [Booking Reconciliation](../../operations/shared-glossary.md), [Release Reconciliation](../../operations/shared-glossary.md)
 
 # Granot lifecycle operational observability
 
 **Role:** Write PII-safe structured log lines for the lifecycle event catalog, update exact Section 33 metrics, keep the bounded Health counters in `granot_lifecycle_health_state`, project Mongo-backed health, and evaluate the seven initial rollout alerts. None of this is business authority for a Lead, Booking, Cancellation, Record Link, case, or discrepancy.
 
-**Retired store.** Until the 2026-10 server/admin slimming these events were also persisted as Operational Events (`operational_events`, incidents, notification deliveries). That subsystem was deleted (SLIM-04, [slimming specification](../../server-admin-slimming/SPECIFICATION.md) §4). `emitGranotLifecycleEvent` now writes one logger line and feeds the bounded Health state; nothing else is persisted per event.
+**Retired store.** Until the 2026-10 server/admin slimming these events were also persisted as Operational Events (`operational_events`, incidents, notification deliveries). That subsystem was deleted (SLIM-04, slimming specification §4). `emitGranotLifecycleEvent` now writes one logger line and feeds the bounded Health state; nothing else is persisted per event.
 
 ## Event catalog
 

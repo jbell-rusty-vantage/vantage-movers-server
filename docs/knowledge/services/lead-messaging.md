@@ -23,9 +23,9 @@ generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T00:54:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/leadMessaging/leadMessaging.service.ts`, `src/services/leadMessaging/granotCreatedLead.ts`, `src/config/domain/leadMessaging.ts`  
-**Domain terms used:** [Form Lead](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md)
+**Domain terms used:** [Form Lead](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md)
 
 # Lead Messaging
 

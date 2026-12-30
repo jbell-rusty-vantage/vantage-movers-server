@@ -20,7 +20,7 @@ generated:
   at: 2026-10-04T00:00:00Z
 ---
 
-**Status: retired.** Retired by server-admin slimming (2026-10). Contract: [slimming specification](../../server-admin-slimming/SPECIFICATION.md). Execution record: [ledger](../../server-admin-slimming/LEDGER.md). Do not build on this capability; nothing in `src/` implements it any more.
+**Status: retired.** Retired by server-admin slimming (2026-10). Contract: slimming specification. Execution record: ledger. Do not build on this capability; nothing in `src/` implements it any more.
 
 # Sales Intelligence recording discovery and media (CSI-11) (retired)
 
@@ -39,7 +39,7 @@ CSI-11 discovered RingCentral recordings per account, fetched them into private 
 
 ## Stored data
 
-Server-owned audio objects under `conversations/` (keys referenced by `lead_conversations.media.blob_pathname` plus pending deletes recorded on completed `media_fetch` jobs) are in the Blob section of [DELETION-MANIFEST.md](../../server-admin-slimming/DELETION-MANIFEST.md). The purge unsets `recording_discovery` on retained `call_interactions`.
+Server-owned audio objects under `conversations/` (keys referenced by `lead_conversations.media.blob_pathname` plus pending deletes recorded on completed `media_fetch` jobs) are in the Blob section of DELETION-MANIFEST.md. The purge unsets `recording_discovery` on retained `call_interactions`.
 
 ## Previous body
 

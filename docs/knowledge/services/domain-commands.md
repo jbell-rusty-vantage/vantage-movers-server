@@ -38,11 +38,11 @@ generated:
   by: process:docs-keeper
   at: 2026-08-24T18:20:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)
 **Authority:** Final Granot Lead Lifecycle specification, Sections 23.1–23.4, 34.5, 35.1, 38/S07 (`scripts/prototypes/granot-lead-lifecycle/specs/FINAL-SPECIFICATION-GRANOT-LEAD-LIFECYCLE.md`; `scripts/` is local-only, so it is not in a clean checkout)
 **Latest release record:** [2026-11-19 release, "Lead, Booking and Cancellation commands"](../../operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md)
 **Primary code:** `src/services/domainCommands/`, `src/models/DomainCommandExecution.ts`, `src/models/EntityChange.ts`
-**Domain terms used:** [System of Record](../../../../CONTEXT.md), [Sheet Sync](../../../../CONTEXT.md), [Observation Channel](../../../../CONTEXT.md), [Booking](../../../../CONTEXT.md), [Cancellation](../../../../CONTEXT.md), [Entity Change](../../../../CONTEXT.md)
+**Domain terms used:** [System of Record](../../operations/shared-glossary.md), [Sheet Sync](../../operations/shared-glossary.md), [Observation Channel](../../operations/shared-glossary.md), [Booking](../../operations/shared-glossary.md), [Cancellation](../../operations/shared-glossary.md), [Entity Change](../../operations/shared-glossary.md)
 
 # Domain Commands (`domainCommands/`)
 
@@ -229,7 +229,7 @@ Measured baseline:
 
 - Stock, 2026-11-19: 178,766 changes, 215.68 MiB logical, 33.84 MiB allocated data, 35.19 MiB indexes. No change was compacted.
 - November 18: 374 changes, 758,733 BSON bytes, peak 50 at 22:00.
-- An earlier active-traffic study measured 75.8 entity-change reads/second over two minutes ([2026-11-19 study](../../../../storage-capacity-analysis-2026-11-17/post-granot-2026-11-19/REPORT.md)).
+- An earlier active-traffic study measured 75.8 entity-change reads/second over two minutes (2026-11-19 study).
 - The entity-history sample examined 5 keys and 5 documents on `entity_change_entity_applied`. The tail cursor chose `entity_change_applied_scan`.
 - Index access counters on the primary, 2026-11-18T20:50Z to 2026-11-19T23:13Z: `entity_change_granot_observation_ref_v1` 58,127, `entity_change_entity_revision_unique` 26,324, `entity_change_applied_scan` 6,306, `entity_change_granot_receipt_ref_v1` 1,342, `entity_change_granot_decision_ref_v1` 1,342, `entity_change_command_execution_id` 12, `entity_change_entity_applied` 4, `entity_change_changed_paths_applied` 0.
 - On 2026-11-17, `entity_change_changed_paths_applied` was the largest index on the collection (9,461,760 bytes) ([index sizing](../../capacity-review-2026-11-16/evidence/w4-index-sizing-owner-run-2026-11-17.json)).

@@ -44,10 +44,9 @@ generated:
   by: process:docs-keeper
   at: 2026-09-08T20:30:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/bookings/`  
-**Domain terms used:** [Booking](../../../../CONTEXT.md), [Precise Booking Form](../../../../CONTEXT.md), [Exact Job Booking Attach](../../../../CONTEXT.md), [Employee Booking Submission](../../../../CONTEXT.md), [Leadless Booking](../../../../CONTEXT.md), [Booking Lead Reconciliation Case](../../../../CONTEXT.md), [Connect Booking to Lead](../../../../CONTEXT.md), [Referral Booking](../../../../CONTEXT.md), [Unmatched Call Lead](../../../../CONTEXT.md), [Booking Chain](../../../../CONTEXT.md), [Sheet Sync](../../../../CONTEXT.md)
+**Domain terms used:** [Booking](../../operations/shared-glossary.md), [Precise Booking Form](../../operations/shared-glossary.md), [Exact Job Booking Attach](../../operations/shared-glossary.md), [Employee Booking Submission](../../operations/shared-glossary.md), [Leadless Booking](../../operations/shared-glossary.md), [Booking Lead Reconciliation Case](../../operations/shared-glossary.md), [Connect Booking to Lead](../../operations/shared-glossary.md), [Referral Booking](../../operations/shared-glossary.md), [Unmatched Call Lead](../../operations/shared-glossary.md), [Booking Chain](../../operations/shared-glossary.md), [Sheet Sync](../../operations/shared-glossary.md)
 
 # Bookings (`bookings/`)
 
@@ -65,7 +64,7 @@ Public mutating routes go through canonical adapters (`handleCanonicalCreate` / 
 | `bookedLeadFromSource.service.ts` | Form/phone submission bridge → `createBookedLead` |
 | `bookingMirror.service.ts` | Lead ↔ booking state sync + lead-update refresh + employee claim |
 | `referralBooking.service.ts` | Referral bookings (no source lead) |
-| `leadlessBooking.service.ts` | [Leadless Booking](../../../../CONTEXT.md) create; Owner [Precise Booking Form](../../../../CONTEXT.md) pending and Best Relocation import each open a [Booking Lead Reconciliation Case](../../../../CONTEXT.md) |
+| `leadlessBooking.service.ts` | [Leadless Booking](../../operations/shared-glossary.md) create; Owner [Precise Booking Form](../../operations/shared-glossary.md) pending and Best Relocation import each open a [Booking Lead Reconciliation Case](../../operations/shared-glossary.md) |
 | `ownerBackfillBooking.service.ts` | One past sale from the Owner's workbook (no route; only the backfill tool calls it) |
 
 Helpers: `newBookingGuard.ts`, `bookingSourceResolver.ts`, `ownerBookingAttach.ts`, `bookingWarnings.ts`, `bookingIdentity.ts`, `bestRelocationImportGuard.ts`. Agent resolution: [`agent-allocation.md`](./agent-allocation.md).
@@ -84,7 +83,7 @@ Helpers: `newBookingGuard.ts`, `bookingSourceResolver.ts`, `ownerBookingAttach.t
 | `GET /api/v1/admin/bookings/:bookingId/connect-lead-candidates` | Owner-only `listConnectLeadCandidates` |
 | `POST /api/v1/admin/bookings/:bookingId/connect-lead` | Owner-only `connectBookingToLead` |
 
-Public [Employee Booking Submission](../../../../CONTEXT.md) is a separate HTTP path ([`employee-bookings.md`](./employee-bookings.md)) that may book-and-link via `claimAvailableLeadForBooking` or create a [Leadless Booking](../../../../CONTEXT.md) + [Booking Lead Reconciliation Case](../../../../CONTEXT.md). Gated Granot Owner Confirm may also mint an official [Leadless Booking](../../../../CONTEXT.md) — see **5. Granot Owner Confirm / Update** below. Confirm is not `POST /api/v1/leadless-bookings` and does not open a case.
+Public [Employee Booking Submission](../../operations/shared-glossary.md) is a separate HTTP path ([`employee-bookings.md`](./employee-bookings.md)) that may book-and-link via `claimAvailableLeadForBooking` or create a [Leadless Booking](../../operations/shared-glossary.md) + [Booking Lead Reconciliation Case](../../operations/shared-glossary.md). Gated Granot Owner Confirm may also mint an official [Leadless Booking](../../operations/shared-glossary.md) — see **5. Granot Owner Confirm / Update** below. Confirm is not `POST /api/v1/leadless-bookings` and does not open a case.
 
 ## Create paths
 
@@ -106,10 +105,10 @@ linked or Owner pending    input.lead_ref/model      no source lead
 
 `resolveFromSourceAttach` (`bookedLeadFromSource.service.ts`) picks the attach plan.
 
-**Owner [Precise Booking Form](../../../../CONTEXT.md)** (not Best Relocation import):
+**Owner [Precise Booking Form](../../operations/shared-glossary.md)** (not Best Relocation import):
 
 - **Form Lead + Mongo ID:** Owner-selected attach via `resolveBookingSourceLead`. Linked, no case, `booking_origin=owner_booking`.
-- **Call Lead:** [Exact Job Booking Attach](../../../../CONTEXT.md) (`evaluateOwnerCallLeadMatch` → `queryEmployeeBookingCandidates` / `evaluateEmployeeBookingMatch`). No `findBestCallLeadMatchByPhone`. No [Unmatched Call Lead](../../../../CONTEXT.md) mint. Zod requires `call_job_no`; phone is optional. Unique job → linked, no case, `booking_origin=owner_booking`. Miss or ambiguous → [Leadless Booking](../../../../CONTEXT.md) + pending [Booking Lead Reconciliation Case](../../../../CONTEXT.md) `origin=owner_booking`, `booking_origin=owner_booking`, HTTP 201, `data.reconciliation_case_id`.
+- **Call Lead:** [Exact Job Booking Attach](../../operations/shared-glossary.md) (`evaluateOwnerCallLeadMatch` → `queryEmployeeBookingCandidates` / `evaluateEmployeeBookingMatch`). No `findBestCallLeadMatchByPhone`. No [Unmatched Call Lead](../../operations/shared-glossary.md) mint. Zod requires `call_job_no`; phone is optional. Unique job → linked, no case, `booking_origin=owner_booking`. Miss or ambiguous → [Leadless Booking](../../operations/shared-glossary.md) + pending [Booking Lead Reconciliation Case](../../operations/shared-glossary.md) `origin=owner_booking`, `booking_origin=owner_booking`, HTTP 201, `data.reconciliation_case_id`.
 
 **Best Relocation import** (`ingestion_source=best_relocation_sheet`) still uses `resolveBookingSourceLead` for Call Lead: job lookup (**409** if more than one; newest-first, limit 5), else `findBestCallLeadMatchByPhone`, else **409** ("No existing Call Lead matched"). It no longer mints an Unmatched Call Lead. Phone-or-job identity at Zod.
 
@@ -153,7 +152,7 @@ Post-commit: `finalizeSheetSync`; events `booking.created` or `booking.upserted`
 - Sheet job: `resource: "booked_lead"`, `operation: "referral_booking.create"` (not `booking_chain`).
 - Stamps `source_granularity { label: "Referral", basis: "referral" }`.
 - Public **update, cancel and delete are allowed** since December 21, 2026 (#292). An update can't change its source ([`cancelled-lead.md`](./cancelled-lead.md)).
-- No [Booking Lead Reconciliation Case](../../../../CONTEXT.md). No `booking_origin`.
+- No [Booking Lead Reconciliation Case](../../operations/shared-glossary.md). No `booking_origin`.
 - Separately, the gated Granot lifecycle Owner command in `granotLifecycle/referralBooking.ts` creates the same canonical no-Lead shape from an accepted immutable Referral Observation plus explicit official fields. The flag defaults to false in code and is on in production (cases have been filed through it since September 2026).
 
 ### Always save (`lead_type: "Auto"`)
@@ -181,7 +180,7 @@ The response adds `lead_result { linked, reason, lead, suggestions, differences 
 
 - `POST /api/v1/leadless-bookings`. Sets `is_leadless_booking`. **409** if `job_no` already exists.
 - **Source, one of three.** (1) `source_granularity_label`, one of our `crm_label`s ("10best Inbounds"): stores the company slug in `source` plus `source_granularity` with basis `booking_input`; send it alone. (2) `source_company` with an optional `source` label, resolved by `resolveLeadSourceAssignment`; channel is `call` when the label matches `/inbound|call/i`, else `form`; stored `source` is the request label or the assignment snapshot. (3) None: `source: "not_provided"`. A blank source is never resolved to Main Site (`bookings/bookingSource.ts:statedBookingSource`), and Master Booked prints "not provided".
-- **Owner (non-import), including explicit [Precise Booking Form](../../../../CONTEXT.md) Leadless:** always opens a pending [Booking Lead Reconciliation Case](../../../../CONTEXT.md) `origin=owner_booking`, `reason=no_match`, sets `booking_origin=owner_booking`, HTTP 201, `reconciliation_case_id`. Sheet job: `resource: "booked_lead"`, `operation: "owner_booking.create_pending"`.
+- **Owner (non-import), including explicit [Precise Booking Form](../../operations/shared-glossary.md) Leadless:** always opens a pending [Booking Lead Reconciliation Case](../../operations/shared-glossary.md) `origin=owner_booking`, `reason=no_match`, sets `booking_origin=owner_booking`, HTTP 201, `reconciliation_case_id`. Sheet job: `resource: "booked_lead"`, `operation: "owner_booking.create_pending"`.
 - **Best Relocation import** (`ingestion_source=best_relocation_sheet`): case `origin=external_sheet_ingestion`, `status=pending`, `reason=no_match`. Sheet stays `leadless_booking.create`. No `booking_origin`. Unchanged.
 - Employee public submit opens its own cases ([`employee-bookings.md`](./employee-bookings.md)).
 - Best Relocation import may resolve inactive agents.
@@ -192,9 +191,9 @@ The response adds `lead_result { linked, reason, lead, suggestions, differences 
 
 Gated Owner commands in `granotLifecycle/` (`bookingConfirmation.ts`, `confirmAttachment.ts`, `bookingOwnerCommands.ts`). Distinct from `POST /api/v1/leadless-bookings` and from employee submit.
 
-- **Confirm** may attach a Lead or write official `is_leadless_booking: true` (no `lead_ref` / `lead_model`, customer from Observation contact, booking-only Record Link). Attachment resolution is server-owned. Lost attached-path claim fails closed; it does not fall through to Leadless. Confirm does **not** open a [Booking Lead Reconciliation Case](../../../../CONTEXT.md). Missing `booking_origin` is still official Granot Leadless. See [`booking-reconciliation.md`](../granot-lifecycle/booking-reconciliation.md).
+- **Confirm** may attach a Lead or write official `is_leadless_booking: true` (no `lead_ref` / `lead_model`, customer from Observation contact, booking-only Record Link). Attachment resolution is server-owned. Lost attached-path claim fails closed; it does not fall through to Leadless. Confirm does **not** open a [Booking Lead Reconciliation Case](../../operations/shared-glossary.md). Missing `booking_origin` is still official Granot Leadless. See [`booking-reconciliation.md`](../granot-lifecycle/booking-reconciliation.md).
 - **Update Existing Booking** (`updateExistingBooking`) allows a Granot official Leadless Booking: `isGranotOfficialLeadlessBooking` — leadless, not referral, not `booking_origin=employee_booking` or `owner_booking`, no `lead_ref` / `lead_model`. Official fields only; Master Booked sheet. Employee and Precise Form pending rows stay rejected here.
-- **Connect Booking to Lead** (`connectBookingToLead`) is an Owner-only command on a connectable Leadless Booking: `isConnectableLeadlessBooking` = leadless, not referral, not cancelled, no `lead_ref` / `lead_model`, **any** `booking_origin`. It is wider than `isGranotOfficialLeadlessBooking`, which rep metrics and Update Existing Booking keep. A pending [Booking Lead Reconciliation Case](../../../../CONTEXT.md) does not block it: the same transaction sets the case `resolved` with an `attach_existing` history entry and clears its rematch retry. A Lead outside the booking's source needs an override reason unless the booking came from Vantage's own forms (`owner_booking`, `employee_booking`); a booking whose `source` is a label is compared with the Lead's slug and its label snapshots. The Owner picks an eligible unbooked Form or Call Lead from `/bookings` or `/manual` (not `/bookings/reconciliation`). The command claims the Lead, sets `lead_ref` / `lead_model` / `is_leadless_booking: false`, mirrors booked onto the Lead without rewriting official Binder / Agents / Deposit / Merchant / book date or CPL, writes EntityChange for Booking and Lead (and an existing Record Link if one is already there — it does not mint a new link), and queues one coalescible `booking_chain` / `booked_lead.connect_lead`. A booking whose source is `not_provided` takes the Lead's source label; a stated source is kept. Exact same Lead is `already_satisfied`. A different Lead or an already-booked Lead is `IDENTITY_CONFLICT`. Stale booking revision is `DOMAIN_REVISION_CONFLICT`. Flag-off is `422 POLICY_BLOCKED`. Candidate search is `GET /api/v1/admin/bookings/:bookingId/connect-lead-candidates`; empty `q` returns an empty page plus up to three `suggestions`. See [`owner-booking-intake.md`](../granot-lifecycle/owner-booking-intake.md).
+- **Connect Booking to Lead** (`connectBookingToLead`) is an Owner-only command on a connectable Leadless Booking: `isConnectableLeadlessBooking` = leadless, not referral, not cancelled, no `lead_ref` / `lead_model`, **any** `booking_origin`. It is wider than `isGranotOfficialLeadlessBooking`, which rep metrics and Update Existing Booking keep. A pending [Booking Lead Reconciliation Case](../../operations/shared-glossary.md) does not block it: the same transaction sets the case `resolved` with an `attach_existing` history entry and clears its rematch retry. A Lead outside the booking's source needs an override reason unless the booking came from Vantage's own forms (`owner_booking`, `employee_booking`); a booking whose `source` is a label is compared with the Lead's slug and its label snapshots. The Owner picks an eligible unbooked Form or Call Lead from `/bookings` or `/manual` (not `/bookings/reconciliation`). The command claims the Lead, sets `lead_ref` / `lead_model` / `is_leadless_booking: false`, mirrors booked onto the Lead without rewriting official Binder / Agents / Deposit / Merchant / book date or CPL, writes EntityChange for Booking and Lead (and an existing Record Link if one is already there — it does not mint a new link), and queues one coalescible `booking_chain` / `booked_lead.connect_lead`. A booking whose source is `not_provided` takes the Lead's source label; a stated source is kept. Exact same Lead is `already_satisfied`. A different Lead or an already-booked Lead is `IDENTITY_CONFLICT`. Stale booking revision is `DOMAIN_REVISION_CONFLICT`. Flag-off is `422 POLICY_BLOCKED`. Candidate search is `GET /api/v1/admin/bookings/:bookingId/connect-lead-candidates`; empty `q` returns an empty page plus up to three `suggestions`. See [`owner-booking-intake.md`](../granot-lifecycle/owner-booking-intake.md).
 
 ### 6. Owner backfill (`backfillOwnerBooking`)
 
@@ -235,8 +234,8 @@ Referral and leadless **delete** are supported (they skip `clearBookingFromLead`
 
 Booking delete does not delete the Lead. Inside the same delete, before the Booking document is removed, it releases live Granot claims:
 
-- An active [Granot Record Link](../../../../CONTEXT.md) whose `booking_ref` is this Booking: `$unset` `booking_ref` and advance `domain_revision` by 1. The link stays `active`. `lead_ref`, `source_scope`, and `last_observation_id` stay. A superseded link is left alone. The write is `collection.updateOne` compare-and-swap; a lost match aborts the delete. One `GranotRecordLink` EntityChange records the cleared `booking_ref`.
-- An open [Granot Booking Reconciliation Case](../../../../CONTEXT.md) whose `deterministic_booking_id` is this Booking: `$unset` that id and advance `case_revision` by 1. The case stays `open`. Resolved cases keep `deterministic_booking_id` and `resolution.entity_ref`.
+- An active [Granot Record Link](../../operations/shared-glossary.md) whose `booking_ref` is this Booking: `$unset` `booking_ref` and advance `domain_revision` by 1. The link stays `active`. `lead_ref`, `source_scope`, and `last_observation_id` stay. A superseded link is left alone. The write is `collection.updateOne` compare-and-swap; a lost match aborts the delete. One `GranotRecordLink` EntityChange records the cleared `booking_ref`.
+- An open [Granot Booking Reconciliation Case](../../operations/shared-glossary.md) whose `deterministic_booking_id` is this Booking: `$unset` that id and advance `case_revision` by 1. The case stays `open`. Resolved cases keep `deterministic_booking_id` and `resolution.entity_ref`.
 
 Referral and leadless deletes skip `clearBookingFromLead` and still release a matching active `booking_ref`.
 
@@ -313,7 +312,7 @@ The body is `{ ok: false, code: "app.conflict", error, reason, existing_booking_
 
 **Job number collision on any `/api/v1` create path.** A write that hits the unique `normalized_job_no` or `job_digits` index, for example a leadless or referral retry after a lost response, answers **409** `{ code: "app.conflict", reason: "job_number_taken" }` from `sendError` instead of a raw 500. Only BookedLead's own indexes (`booked_lead_normalized_job_no_unique` or `normalized_job_no_1`, and `booked_lead_job_digits_unique`, single key, on `booked_leads`) match, and it logs a warning; Granot compound indexes that include `normalized_job_no` do not.
 
-**Unmatched Call Leads:** no booking path creates one any more; `resolveBookingSourceLead` answers 409 instead. Sheet Sync skips a misleading Calls-tab row for the historical `created_on_unmatched: true` stubs (`jobPlanner.ts`). Distinct from [No-Sync Lead](../../../../CONTEXT.md).
+**Unmatched Call Leads:** no booking path creates one any more; `resolveBookingSourceLead` answers 409 instead. Sheet Sync skips a misleading Calls-tab row for the historical `created_on_unmatched: true` stubs (`jobPlanner.ts`). Distinct from [No-Sync Lead](../../operations/shared-glossary.md).
 
 ## Job Number validation (Owner rule, 2026-11-20)
 
@@ -392,7 +391,7 @@ Everywhere else still uses `jobNumberDigitCore` (`/^[A-Z]*(\d+)$/`), which gives
 
 **Booking Chain** refreshes **Master Booked** (`Booked Deals` tab) and the linked source lead row. The Source cell (`bookedLeadSourceCell`) prints `source_granularity.label` first, then "Referral", then the entered label, then the company's label; never a company slug that maps to a known company. Details: [`google-sheets.md`](./google-sheets.md), [`sheet-sync.md`](./sheet-sync.md).
 
-[Booking Chain](../../../../CONTEXT.md) + ordinary [No-Sync Lead](../../../../CONTEXT.md): Booked Deals still writes the Mongo Lead ID. The matched source Lead must not upsert Forms or Calls — same `planSourceLead` / `syncSourceLead` `noSyncAppliesToNormalTabs` predicate. Duplicate / Bad routing on that Lead is unchanged. Do not gate only `persistSheetSyncIntent`.
+[Booking Chain](../../operations/shared-glossary.md) + ordinary [No-Sync Lead](../../operations/shared-glossary.md): Booked Deals still writes the Mongo Lead ID. The matched source Lead must not upsert Forms or Calls — same `planSourceLead` / `syncSourceLead` `noSyncAppliesToNormalTabs` predicate. Duplicate / Bad routing on that Lead is unchanged. Do not gate only `persistSheetSyncIntent`.
 
 ## Warnings and events
 

@@ -20,7 +20,7 @@ generated:
   at: 2026-10-04T00:00:00Z
 ---
 
-**Status: retired.** Retired by server-admin slimming (2026-10). Contract: [slimming specification](../../server-admin-slimming/SPECIFICATION.md). Execution record: [ledger](../../server-admin-slimming/LEDGER.md). Do not build on this capability; nothing in `src/` implements it any more.
+**Status: retired.** Retired by server-admin slimming (2026-10). Contract: slimming specification. Execution record: ledger. Do not build on this capability; nothing in `src/` implements it any more.
 
 # Lead Conversation (retired)
 
@@ -40,7 +40,7 @@ A Lead Conversation stored a private copy of a call recording, a redacted transc
 
 ## Stored data
 
-`lead_conversations` and the `conversations/` Blob objects are in the exclusive drop manifest ([DELETION-MANIFEST.md](../../server-admin-slimming/DELETION-MANIFEST.md)). They are deleted once, after the slim server is deployed and quiesced, from a verified backup.
+`lead_conversations` and the `conversations/` Blob objects are in the exclusive drop manifest (DELETION-MANIFEST.md). They are deleted once, after the slim server is deployed and quiesced, from a verified backup.
 
 ## Previous body
 

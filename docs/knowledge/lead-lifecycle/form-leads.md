@@ -44,7 +44,7 @@ sources:
 
 # Form Lead minting and lifecycle
 
-This page covers how a [Form Lead](../../../../CONTEXT.md) is minted, normalized, attributed, priced, routed to Master Leads tabs, corrected and deleted. The intake walkthrough and production traces cite their November baseline. Form routing and correction rules below were checked at `95743490`. The pack index is [README.md](README.md). The duplicate rule is in [duplicates-and-form-fill.md](duplicates-and-form-fill.md#form-duplicate-rule). Bad Forms are in [bad-leads.md](bad-leads.md#bad-form-leads). What Granot does to a Form after minting is in [granot-effects.md](granot-effects.md). The full tab and billing table is in [reporting-and-sheets.md](reporting-and-sheets.md).
+This page covers how a [Form Lead](../../operations/shared-glossary.md) is minted, normalized, attributed, priced, routed to Master Leads tabs, corrected and deleted. The intake walkthrough and production traces cite their November baseline. Form routing and correction rules below were checked at `95743490`. The pack index is [README.md](README.md). The duplicate rule is in [duplicates-and-form-fill.md](duplicates-and-form-fill.md#form-duplicate-rule). Bad Forms are in [bad-leads.md](bad-leads.md#bad-form-leads). What Granot does to a Form after minting is in [granot-effects.md](granot-effects.md). The full tab and billing table is in [reporting-and-sheets.md](reporting-and-sheets.md).
 
 Paths below are relative to the server repository root. "NY" means America/New_York.
 
@@ -111,14 +111,14 @@ Fields written at insert (`writeTheFormLead` L428–L463):
 | contact, move, ZIP, state fields | normalized input and step 4 |
 | `local` | step 5 |
 | source fields and snapshots | step 6 |
-| `ref_no` | Trimmed partner reference. Missing references stay empty for the proprietary Top 10 form at `vantagemoves.com/top10`. Other sources default to `"not provided"`. [Tracking Reference](../../../../CONTEXT.md) |
+| `ref_no` | Trimmed partner reference. Missing references stay empty for the proprietary Top 10 form at `vantagemoves.com/top10`. Other sources default to `"not provided"`. [Tracking Reference](../../operations/shared-glossary.md) |
 | `timestamp` | step 7 |
 | `move_date` | client `move_date`, else the transaction `now` |
 | `cpl`, `cpl_rate_period`, `cpl_resolution_status`, `cpl_resolved_at`, `cpl_resolution_version` | step 10 |
 | `duplicate` | step 8 |
 | `post_to_granot` | step 9 |
 | `outreach_automation_suppressed` | `true` only for `best_relocation_sheet`; immutable (`FormLead.ts` L94) |
-| `ingestion_origin`, `job_no` (absent), `normalized_job_no`, `ingested_contact_snapshot`, `ingested_move_snapshot` | `leadIngestionProvenance.ts:formLeadCreationProvenanceFields` L181–L203. Snapshots carry `captured_at = now` and `evidence_status: "captured_at_ingestion"`. They are the immutable [Ingested Contact Snapshot](../../../../CONTEXT.md); `ingested_*`, `ingestion_origin` and the other `PUBLIC_LEAD_FORBIDDEN_LIFECYCLE_FIELDS` can never be patched. |
+| `ingestion_origin`, `job_no` (absent), `normalized_job_no`, `ingested_contact_snapshot`, `ingested_move_snapshot` | `leadIngestionProvenance.ts:formLeadCreationProvenanceFields` L181–L203. Snapshots carry `captured_at = now` and `evidence_status: "captured_at_ingestion"`. They are the immutable [Ingested Contact Snapshot](../../operations/shared-glossary.md); `ingested_*`, `ingestion_origin` and the other `PUBLIC_LEAD_FORBIDDEN_LIFECYCLE_FIELDS` can never be patched. |
 | `no_sync` | `leadIngestionProvenance.ts:noSyncOnCreate` L171–L179: `vantage_admin` → client value, default **`true`**; every other origin → `false` (a client `true` is ignored). |
 | `bad_lead`, `booked`, `cancelled`, `receiver_agent*`, `granot_*`, `form_fill` | not set |
 

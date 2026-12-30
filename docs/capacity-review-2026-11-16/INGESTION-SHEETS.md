@@ -6,7 +6,7 @@ The owner's goal is to stop avoidable daily MongoDB growth while keeping Leads, 
 
 ## Live evidence incorporated
 
-The central read-only [inventory](evidence/inventory.json), captured November 16 at 8:13 p.m. New York (`2026-11-17T01:13:38.244Z`), confirms the following. MB below is decimal; allocated collection storage plus indexes is not the same as immediate reclaimable filesystem bytes.
+The central read-only inventory, captured November 16 at 8:13 p.m. New York (`2026-11-17T01:13:38.244Z`), confirms the following. MB below is decimal; allocated collection storage plus indexes is not the same as immediate reclaimable filesystem bytes.
 
 | Collection | Documents | Allocated storage + indexes | Implication |
 | --- | ---: | ---: | --- |

@@ -37,7 +37,7 @@ generated:
 
 # Call and Sales Intelligence foundation
 
-Shared primitives for the retained Sales Intelligence surface: **Numbers and RingCentral Accounts only**. The 2026-10 server/admin slimming removed recording media, transcription, analysis, Move assessment, the Outreach/Attention planner, the AI budget and the scoped AI-run routes ([slimming specification](../../server-admin-slimming/SPECIFICATION.md) §7). Their Service docs are marked retired. Feature behavior lives in [number-activity-capture.md](./number-activity-capture.md), [number-activity-reads.md](./number-activity-reads.md), [sales-intelligence-attachment.md](./sales-intelligence-attachment.md), [sales-intelligence-rep-identity.md](./sales-intelligence-rep-identity.md), [sales-intelligence-nudges.md](./sales-intelligence-nudges.md) and [sales-intelligence-live.md](./sales-intelligence-live.md).
+Shared primitives for the retained Sales Intelligence surface: **Numbers and RingCentral Accounts only**. The 2026-10 server/admin slimming removed recording media, transcription, analysis, Move assessment, the Outreach/Attention planner, the AI budget and the scoped AI-run routes (slimming specification §7). Their Service docs are marked retired. Feature behavior lives in [number-activity-capture.md](./number-activity-capture.md), [number-activity-reads.md](./number-activity-reads.md), [sales-intelligence-attachment.md](./sales-intelligence-attachment.md), [sales-intelligence-rep-identity.md](./sales-intelligence-rep-identity.md), [sales-intelligence-nudges.md](./sales-intelligence-nudges.md) and [sales-intelligence-live.md](./sales-intelligence-live.md).
 
 ## Flags
 
@@ -155,4 +155,4 @@ The daily cron purges Call activity only. Under its own lease (fenced inside eac
 
 ## Models
 
-`src/models/salesIntelligence/` keeps capture, infrastructure (jobs with the `retired` status), review (owner instructions, review items, contact restrictions) and common schemas. Outreach, follow-up, Attention, overview, intelligence and assessment models were deleted. The Job model no longer has `evidence_fence`, `result_ref`, `owner_reanalysis` or `rep_identity_window`; the purge unsets them on old rows ([DELETION-MANIFEST.md](../../server-admin-slimming/DELETION-MANIFEST.md)).
+`src/models/salesIntelligence/` keeps capture, infrastructure (jobs with the `retired` status), review (owner instructions, review items, contact restrictions) and common schemas. Outreach, follow-up, Attention, overview, intelligence and assessment models were deleted. The Job model no longer has `evidence_fence`, `result_ref`, `owner_reanalysis` or `rep_identity_window`; the purge unsets them on old rows (DELETION-MANIFEST.md).

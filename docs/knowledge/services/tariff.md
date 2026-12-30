@@ -27,10 +27,10 @@ generated:
   by: process:manual
   at: 2026-09-03T19:50:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**Official spec:** [`../../../../docs/tariff-adjustment/tariff-adjustment-specification.md`](../../../../docs/tariff-adjustment/tariff-adjustment-specification.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
+**Official spec:** `../../../../docs/tariff-adjustment/tariff-adjustment-specification.md`  
 **Primary code:** `src/services/tariff/append.ts`  
-**Domain terms used:** [Tariff Adjustment](../../../../CONTEXT.md), [Tariff Adjustment Submit](../../../../CONTEXT.md), [Moving Carrier](../../../../CONTEXT.md), [Granot Carrier Code](../../../../CONTEXT.md), [Reporting Sheets](../../../../CONTEXT.md)
+**Domain terms used:** [Tariff Adjustment](../../operations/shared-glossary.md), [Tariff Adjustment Submit](../../operations/shared-glossary.md), [Moving Carrier](../../operations/shared-glossary.md), [Granot Carrier Code](../../operations/shared-glossary.md), [Reporting Sheets](../../operations/shared-glossary.md)
 
 # Tariff Service
 

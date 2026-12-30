@@ -20,7 +20,7 @@ generated:
   at: 2026-10-04T00:00:00Z
 ---
 
-**Status: retired.** Retired by server-admin slimming (2026-10). Contract: [slimming specification](../../server-admin-slimming/SPECIFICATION.md). Execution record: [ledger](../../server-admin-slimming/LEDGER.md). Do not build on this capability; nothing in `src/` implements it any more.
+**Status: retired.** Retired by server-admin slimming (2026-10). Contract: slimming specification. Execution record: ledger. Do not build on this capability; nothing in `src/` implements it any more.
 
 # What the analysis model steps are shown and what they produce (retired)
 
@@ -39,7 +39,7 @@ This page explained what each model step was shown and what the server did with 
 
 ## Stored data
 
-See [sales-intelligence-analysis.md](./sales-intelligence-analysis.md) for the dropped collections and [DELETION-MANIFEST.md](../../server-admin-slimming/DELETION-MANIFEST.md) for the `contact_numbers` field cleanup.
+See [sales-intelligence-analysis.md](./sales-intelligence-analysis.md) for the dropped collections and DELETION-MANIFEST.md for the `contact_numbers` field cleanup.
 
 ## Previous body
 

@@ -22,10 +22,9 @@ generated:
   by: process:docs-keeper
   at: 2026-10-04T23:30:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/catalog/catalog.service.ts` (facade) + `src/services/operationsRegistry/catalogRegistry.ts` (authority)  
-**Domain terms used:** [Agent](../../../../CONTEXT.md), [Active Agent](../../../../CONTEXT.md), [Merchant](../../../../CONTEXT.md), [Active Merchant](../../../../CONTEXT.md), [Booking](../../../../CONTEXT.md), [Admin Dashboard](../../../../CONTEXT.md)
+**Domain terms used:** [Agent](../../operations/shared-glossary.md), [Active Agent](../../operations/shared-glossary.md), [Merchant](../../operations/shared-glossary.md), [Active Merchant](../../operations/shared-glossary.md), [Booking](../../operations/shared-glossary.md), [Admin Dashboard](../../operations/shared-glossary.md)
 
 # Catalog Service
 

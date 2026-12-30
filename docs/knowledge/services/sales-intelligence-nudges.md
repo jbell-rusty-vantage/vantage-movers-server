@@ -18,7 +18,7 @@ Runtime: `src/services/salesIntelligence/nudges/`. Collection `owner_rep_nudges`
 
 ## What a message is now
 
-The only purpose is `review_context`: the Owner's own text (1–1,000 characters, template `review_context` version 1) to one directory User, by `team_messaging` or `pager`. It names no customer, record, follow-up or phone number and never goes to a customer. The Outreach-scoped call suggestions, customer-context reviews, SMS-to-rep and customer-destination guards were removed with Outreach ([slimming specification](../../server-admin-slimming/SPECIFICATION.md) §7.3). A body that names an Outreach record or carries an Outreach revision fence is rejected (400).
+The only purpose is `review_context`: the Owner's own text (1–1,000 characters, template `review_context` version 1) to one directory User, by `team_messaging` or `pager`. It names no customer, record, follow-up or phone number and never goes to a customer. The Outreach-scoped call suggestions, customer-context reviews, SMS-to-rep and customer-destination guards were removed with Outreach (slimming specification §7.3). A body that names an Outreach record or carries an Outreach revision fence is rejected (400).
 
 ## Eligibility (`eligibility.ts`)
 
@@ -34,4 +34,4 @@ Terminal status is written under the row's revision fence with audit `nudge_sent
 
 ## Repair
 
-`repair.ts` runs from `/api/cron/sales-intelligence-nudge-repair` (every five minutes, `ENABLED` and `NUDGE_ENABLED`), job recovery and the queue's `nudge_repair` dispatch. It examines pending rows older than two minutes, recovers orphan/exhausted intents, and drains a bounded number of jobs with fenced worker leases. It never calls the send command. Before-submission crashes become failed; a submission boundary without an unambiguous receipt becomes unknown. Unknown is terminal and never automatically resent. Flags off preserve pending work and skip repair; re-enablement reconciles only. Delivery-uncertain rows are protected from the purge ([DELETION-MANIFEST.md](../../server-admin-slimming/DELETION-MANIFEST.md)).
+`repair.ts` runs from `/api/cron/sales-intelligence-nudge-repair` (every five minutes, `ENABLED` and `NUDGE_ENABLED`), job recovery and the queue's `nudge_repair` dispatch. It examines pending rows older than two minutes, recovers orphan/exhausted intents, and drains a bounded number of jobs with fenced worker leases. It never calls the send command. Before-submission crashes become failed; a submission boundary without an unambiguous receipt becomes unknown. Unknown is terminal and never automatically resent. Flags off preserve pending work and skip repair; re-enablement reconciles only. Delivery-uncertain rows are protected from the purge (DELETION-MANIFEST.md).

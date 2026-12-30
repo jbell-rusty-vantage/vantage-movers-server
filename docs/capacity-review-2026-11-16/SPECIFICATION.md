@@ -14,7 +14,7 @@ An optional emergency service tradeoff remains available: temporarily return Est
 
 This review supplies a fresh cluster/collection/index baseline, exact recent workload counts, a reproduced logic defect, a measured retention query bottleneck, collection policies, a safe-removal specification and an ordered release plan. It replaces several unsupported assumptions in the earlier brief. Production savings, replica concurrency/load qualification, the exact historical retention-failure causes and the eventual steady-state growth rate remain unproved.
 
-Read with [ACTION-PLAN.md](ACTION-PLAN.md), the full [collection register](COLLECTIONS.md), and the detailed reviews: [Granot and retention](GRANOT-RETENTION.md), [Outreach and RingCentral](OUTREACH-RINGCENTRAL.md), [ingestion and Sheets](INGESTION-SHEETS.md). The original [brief](../capacity-2026-11-16-team-brief.md) remains historical context; the corrections below govern this proposed mission.
+Read with [ACTION-PLAN.md](ACTION-PLAN.md), the full [collection register](COLLECTIONS.md), and the detailed reviews: [Granot and retention](GRANOT-RETENTION.md), [Outreach and RingCentral](OUTREACH-RINGCENTRAL.md), [ingestion and Sheets](INGESTION-SHEETS.md). The original brief remains historical context; the corrections below govern this proposed mission.
 
 ## 1. Measured baseline
 
@@ -220,10 +220,10 @@ Use real before/after workload-normalized bytes and rows per capture and per act
 
 ## 8. Evidence and remaining proof
 
-- [Inventory](evidence/inventory.json): all collection options/index definitions, sizes, policy/counters, job states and daily history. Stats were sequential, not one transactional snapshot.
-- [Atlas](evidence/atlas.json), [summary](evidence/summary.json): settings, alerts, hourly process/disk measurements and sanitized Advisor statistics. Query examples and credentials are excluded.
-- [Workload probes](evidence/probes.json), [logic probes](evidence/logic-probes.json), [derived figures](evidence/derived.json): aggregate-only business evidence; no customer payloads.
-- [Archive bucket](evidence/archive-bucket.json): actual lifecycle/storage metadata; not an object inventory.
+- Inventory: all collection options/index definitions, sizes, policy/counters, job states and daily history. Stats were sequential, not one transactional snapshot.
+- Atlas, summary: settings, alerts, hourly process/disk measurements and sanitized Advisor statistics. Query examples and credentials are excluded.
+- Workload probes, logic probes, derived figures: aggregate-only business evidence; no customer payloads.
+- Archive bucket: actual lifecycle/storage metadata; not an object inventory.
 - [Planner reproduction](evidence/move-date-planner-repro.json): synthetic current-code demonstration, not an end-to-end or production fix.
 
 Remaining: deployed-revision attestation; exact original failure logs; full indexed/chunked backlog partition and archive reachability/cost census; per-member reclaim estimates and database-role check; replica regression/concurrency/load/restore proof; controlled release and measured steady state. These are explicit tasks in the action plan, not reasons to defer the confirmed correctness work.
