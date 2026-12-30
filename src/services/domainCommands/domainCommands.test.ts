@@ -47,7 +47,7 @@ test("[AC-21] four origins validate exactly; Granot and RingCentral identities c
   );
   await assert.rejects(
     execute({
-      command_name: "adoptRingCentralCall",
+      command_name: "createCallLead",
       context: ringcentralContext("b".repeat(64)),
       operation: async () => ({ entity_refs: [] }),
     }),

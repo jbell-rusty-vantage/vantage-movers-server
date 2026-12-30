@@ -11,6 +11,7 @@ import { getRingCentralInboundRouteModel } from "../../models/RingCentralInbound
 import { getRingCentralInboundRouteAssignmentModel } from "../../models/RingCentralInboundRouteAssignment";
 import { SheetSyncJob } from "../../models/SheetSyncJob";
 import { runRingCentralCallLogSync } from "./call-log-sync.service";
+import { ingestRingCentralQualifiedCall, type RingCentralQualifiedCall } from "./ringcentral-call-lead-ingest.service";
 import {
   createCallLogSyncLeaseOwner,
   getCallLogSyncState,
@@ -99,8 +100,7 @@ before(async () => {
     .catch((error: { codeName?: string }) => {
       if (error.codeName !== "NamespaceExists") throw error;
     });
-  // Unit 21 proves overlap safety around real Lead creation; adoption stays at
-  // its checked-in default so no Unit 20 gate is widened here.
+  // Unit 21 proves overlap safety around real Lead creation.
   process.env.RINGCENTRAL_CREATE_CALL_LEADS = "true";
   await cleanup();
 
@@ -224,6 +224,29 @@ test("[AC-17] Unit 21 replica lease, cursor, overlap, and rescan proof", async (
     t.skip("Replica-set proof is opt-in via GRANOT_LIFECYCLE_REPLICA_TESTS=true.");
     return;
   }
+
+  await t.test("workers racing on one call bill one Lead, with or without a session ID", async () => {
+    for (const telephonySessionId of [`${CALL_PREFIX}race`, null]) {
+      await resetRunState();
+      const startTime = new Date(Date.now() - 10 * 60 * 1000);
+      const call: RingCentralQualifiedCall = {
+        ingestionSource: "call_log_sync", telephonySessionId, sessionId: null, partyId: null, callLogId: `${CALL_PREFIX}race-log`,
+        sourceCompany: SOURCE_SLUG, sourceLabel: "Unit 21 Synthetic Calls",
+        routeResolution: {
+          route_id: String(ROUTE_ID), assignment_id: String(ASSIGNMENT_ID), normalized_target_number: TARGET_PHONE,
+          company_id: String(COMPANY_ID), company_slug: SOURCE_SLUG, company_label_snapshot: "Unit 21 Synthetic",
+          granularity_id: String(GRANULARITY_ID), granularity_key: "unit21_synthetic_calls",
+          granularity_label_snapshot: "Unit 21 Synthetic Calls", crm_label_snapshot: "Unit 21 Synthetic Calls",
+        },
+        callerPhoneNumber: CALLER_PHONE, callerName: null, targetPhoneNumber: TARGET_PHONE, targetName: null,
+        answeredAt: startTime, terminalAt: new Date(+startTime + 300_000), startTime, durationSeconds: 300,
+        qualificationReason: "call_log_inbound_target_elapsed_at_least_120s",
+      };
+      const results = await Promise.all(Array.from({ length: 5 }, () => ingestRingCentralQualifiedCall(call)));
+      assert.deepEqual(results.map((result) => result.action).sort(), ["lead_created", ...Array(4).fill("skipped_already_processed")]);
+      assert.equal(await getCallLeadModel().countDocuments({ source_granularity_id: GRANULARITY_ID }), 1);
+    }
+  });
 
   await t.test(
     "two concurrent invocations produce one winner and one bounded skip",

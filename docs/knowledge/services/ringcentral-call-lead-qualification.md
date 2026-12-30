@@ -77,7 +77,7 @@ Each run:
 5. **Vet:** `vetRingCentralCallLogRecord` per record — shared final elapsed/completion rule; exposes `rejectionReasons[]`.
 6. **Ingest:** Qualified rows → `RingCentralQualifiedCall` with `ingestionSource: "call_log_sync"`, `qualificationReason: "call_log_inbound_target_elapsed_at_least_120s"`, `answeredAt = null`, `terminalAt = start + precise elapsed`.
 7. **Renew:** The lease is renewed to `now + 5m` before the long pagination/ingest phase and while work remains. Every renewal and terminal write is fenced by `{ key, lease_owner, leased_until: { $gt: now } }`. A zero-document renewal means the lease was lost: the run stops starting new pages/records and writes no success, error, counter, or cursor as the former owner. Already committed effects stay valid and are idempotent on the next rescan.
-8. **Cursor:** `lastSyncFrom`/`lastSyncTo` advance **only** in the fenced full-success update after every page and qualified record completes. Pagination failure, unrecovered throttling, vetting/route failure, adoption/conflict/ledger failure, normal-ingest failure, lease loss, or terminal-write fence loss all leave the cursor untouched, so the next run retries the same range. Re-scans are safe — ingest idempotency skips already-processed sessions/logs.
+8. **Cursor:** `lastSyncFrom`/`lastSyncTo` advance **only** in the fenced full-success update after every page and qualified record completes. Pagination failure, unrecovered throttling, vetting/route failure, ledger failure, normal-ingest failure, lease loss, or terminal-write fence loss all leave the cursor untouched, so the next run retries the same range. Re-scans are safe — ingest idempotency skips already-processed sessions/logs.
 
 **Lease and telemetry state** (`ringcentral_call_log_sync_state(_test)`, one `key: "account"` row):
 
@@ -85,75 +85,49 @@ Each run:
 |-------|---------|
 | `lease_owner`, `leased_until`, `lease_acquired_at` | Five-minute renewable run lease. Absent means claimable; expiry is the only recovery (a terminated process needs no cleanup). |
 | `last_runtime_ms` | Whole nonnegative run milliseconds. |
-| `last_adopted_count`, `last_adoption_conflict_count` | Bounded Unit 20 adoption outcomes observed by the run. |
+| `last_adopted_count`, `last_adoption_conflict_count` | No longer written. Old values stay until the row is replaced. |
 | `last_throttled_count` | Provider throttles observed by the client; `0` when none. |
 | `lastError` | A bounded code from a closed set (`route_snapshot_failed`, `provider_request_failed`, `provider_throttled`, `ingest_failed`, `state_write_failed`, `lease_lost`, `unknown_error`) — never a provider body or caller value. |
 
 The singleton needs the unique `{ key: 1 }` index `ringcentral_call_log_sync_state_key_unique`; it is what makes a first-run race yield one winner instead of two rows. Runtime never creates it and **fails closed when it is absent**. If it is missing, recreate it with Owner approval; the original script is in git history ([retired commands](../../operations/README.md#retired-commands)). // pragma: allowlist secret
 
-**Metrics (final-spec Section 33):** `ringcentral_call_log_runtime_ms`, `ringcentral_adoptions_total{outcome}` (`adopted|conflict|not_found|ineligible|disabled`), `ringcentral_call_log_lease_contention_total`. **Events:** `started`, `completed`, `failed`, `lease_contended`, `lease_recovered`, `lease_lost` — masked owner hash, window timestamps, duration, counts, and error code only. No caller phone/name, raw call payload, provider body, credential, token, or header ever enters state, metrics, logs, or events.
+**Metrics (final-spec Section 33):** `ringcentral_call_log_runtime_ms`, `ringcentral_call_log_lease_contention_total`. **Events:** `started`, `completed`, `failed`, `lease_contended`, `lease_recovered`, `lease_lost` — masked owner hash, window timestamps, duration, counts, and error code only. No caller phone/name, raw call payload, provider body, credential, token, or header ever enters state, metrics, logs, or events.
 
-**Cadence and rollback:** `vercel.json` runs `/api/cron/ringcentral-call-log-sync` at `*/30 * * * *`. Roll back by restoring `0 */2 * * *` first, then `RINGCENTRAL_CALL_LOG_SYNC_ENABLED=false`, then (only if adoption is unsafe) `RINGCENTRAL_GRANOT_ADOPTION_ENABLED=false`. Keep the additive lease/telemetry fields and the unique safety index. Do not rewind a successful cursor without a reviewed recovery plan.
+**Cadence and rollback:** `vercel.json` runs `/api/cron/ringcentral-call-log-sync` at `*/30 * * * *`. Roll back by restoring `0 */2 * * *` first, then `RINGCENTRAL_CALL_LOG_SYNC_ENABLED=false`. Keep the additive lease/telemetry fields and the unique safety index. Do not rewind a successful cursor without a reviewed recovery plan.
 
 **Local script:** `node --env-file=.env ./node_modules/tsx/dist/cli.mjs scripts/dev_ops/ringcentral/ringcentral-call-log-sync-run.ts` (local untracked tooling: this runner is not tracked at `9955430d`; tracked `scripts/` holds only `okf-progress.mjs`, `okf-query.mjs` and `dev_ops/seed-oi-team-fixture.ts`).
 
 ## 4. Shared ingest (`ringcentral-call-lead-ingest.service.ts`) — promotion gate
 
-`ingestRingCentralQualifiedCall(call)` — **the only** RingCentral path that may adopt a Granot-created Call Lead, create a RingCentral-origin `call_leads` row, write a shadow row, or record a dry-run result.
+`ingestRingCentralQualifiedCall(call)` — **the only** RingCentral path that may create a RingCentral-origin `call_leads` row, write a shadow row, or record a dry-run result.
 
 ### Order of operations
 
 ```
 1. findProcessedCall(telephonySessionId | sessionId | callLogId)
-   └─ any terminal create/adopt/shadow result → skipped_already_processed
+   └─ any terminal result → skipped_already_processed
    └─ in create mode, a saved Lead first gets any newer final Call Log result (persistRingCentralFinalCallLogResult)
 
-2. attemptRingCentralCallLeadConvergence
-   └─ only when RINGCENTRAL_GRANOT_ADOPTION_ENABLED=true
-   └─ mutates only in create write mode
+2. classifyRingCentralCallLeadDuplicate
 
-3. classifyRingCentralCallLeadDuplicate
-   └─ for adoption, exclude the adopted Lead and same physical call
-   └─ otherwise classify the normal non-adoption path
+3. create, or shadow/dry-run per write mode
+   └─ create mode first requires both unique ledger indexes (assertProcessedCallIdentityIndexes)
+   └─ the create transaction reads the ledger again before it writes the Lead
 
-4. create only when adoption did not succeed, or shadow/dry-run per write mode
-
-5. persist the processed-call ledger result
+4. persist the processed-call ledger result (inside the create transaction)
 ```
 
-### Exact Granot-created adoption candidate
+### One call, one Lead
 
-`callLeadConvergence.service.ts` owns candidate selection. A qualified call is adoptable only when it has a valid `startTime` and normalized caller phone and the query returns exactly one row satisfying every condition:
+Several workers can process the same call at once: a webhook, the cron and a retry. The create transaction reads the ledger again before it writes the Lead. **Keep that second read.** MongoDB retries a transaction that loses a race, and without the read the retry bills a second Lead when the call has no telephony session ID (only the ledger is unique on the Call Log ID). `call-log-sync-lease.replica.test.ts` races five workers on one call and expects one Lead.
 
-- exact active-route `source_granularity_id`;
-- exact normalized caller phone against immutable `ingested_contact_snapshot.normalized_phone_number`;
-- `ingestion_origin:"granot_lead_created"` and `ringcentral_convergence.state:"pending"`;
-- no nonempty `ringcentral.telephony_session_id`, `session_id`, or `call_log_id`; and
-- Lead `createdAt` inclusively between call start minus 12 hours and call start plus 12 hours.
-
-The post-load phone equality check is defensive; deterministic sorting never chooses among multiple rows. Missing call start/phone and zero rows do not mutate an existing Lead. A Job-number-only / `not_applicable` Lead has no immutable phone and is never a candidate.
-
-Exactly one candidate is adopted through the canonical `adoptRingCentralCall` command after the transaction revalidates the candidate, revision, active route assignment, source scope, phone, window, and candidate count. Adoption atomically:
-
-- preserves `ingestion_origin:"granot_lead_created"`, the Granot contact snapshot, source scope, CPL provenance, and originating Observation reference;
-- attaches complete verified RingCentral identity, route, timing, qualification, target, and source-label evidence;
-- stores immutable `ringcentral.original_caller` (`phone_number`, normalized phone, capture time), separate from mutable top-level contact facts;
-- sets convergence to `adopted`, performs business duplicate classification, records one revision/Entity Change and `call_lead.update` outbox intent; and
-- writes the processed-call ledger in the same Mongo transaction.
-
-Granot Call creation and RingCentral ingest share a hashed Source Granularity + normalized-phone scope fence in `ringcentral_convergence_locks`. Owner language uses [Caller Match Key](../../operations/shared-glossary.md); the locked implementation key is exact Source Granularity + normalized phone — never Source Company alone. The lock contains no raw phone.
-
-Granot Call creation is now refused before this fence (`createLeadFromGranot` throws `policy` for `CallLead`, `granotLifecycle/createLeadFromGranot.ts` L163), so the Granot side no longer runs for Calls. Historically, the Granot fence was **always on** when the Observation had a normalized phone: `ensureRingCentralConvergenceScopeLock` before the create transaction and `acquireRingCentralConvergenceScopeLock` + `findPreCreationRingCentralConvergenceCandidates` inside it. `RINGCENTRAL_GRANOT_ADOPTION_ENABLED` does **not** gate those Granot sites. Job-only Observations skip both sites (residual hole; do not invent a phone).
-
-The ingest-side lock in `ringcentral-call-lead-ingest.service.ts` still runs **only** when `RINGCENTRAL_GRANOT_ADOPTION_ENABLED` is true. [RingCentral Call Adoption](../../operations/shared-glossary.md) mutations stay flagged. Do not describe the ingest lock as always on. Concurrent one-Lead safety is required with adoption on and RingCentral write mode `create`; adoption off plus a later qualifying create can mint a twin. Mapped inbound Granot CRM Sources stay `link_only`; ordinary Granot Call `create_if_missing` is rejected. The bounded final Best Relocation command was a separate source-admission path and did not relax these capture gates; it was removed with the external ingestion in `226dba24` (2026-11-18).
-
-More than one candidate is never guessed. `markRingCentralConvergenceConflict` atomically revalidates the full candidate set, sets every still-eligible row to `conflict` with reason `multiple_adoption_candidates` and a bounded call-identity hash, records canonical Change/outbox evidence, then allows the qualified call to continue through normal ingest. A failed conflict transaction is a technical failure, not a silent fallback. Zero/ineligible candidates also continue through normal create/shadow/dry-run behavior without mutating an existing Lead.
+**Adoption is retired (December 29, 2026).** RingCentral used to attach a qualified call to a waiting Granot-created Call Lead. It happened five times, all on September 2, 2026, and Granot can no longer create Call Leads (`createLeadFromGranot` throws `policy` for `CallLead`). Old Leads keep `ringcentral_convergence`, old ledger rows keep `lead_adopted` and `lead_adopted_duplicate`, and both statuses stay terminal. The `RINGCENTRAL_GRANOT_ADOPTION_ENABLED` setting does nothing.
 
 ### Duplicate correctness
 
 The existing business rule remains exact Source Granularity + normalized phone + a different non-duplicate Call Lead in the earlier-only 90-day window: timestamp is `>= call time - 90 days` and `< call time`. The lower 90-day boundary is inclusive; future/same-time rows are not prior Leads. Source Company alone is never the boundary. Call Log sync therefore ingests a run oldest-first so a same-batch callback can see the earlier Lead. A later call that arrives first on the webhook path, then an earlier call on a later cron run, can still miss; that residual is outside this sort.
 
-For adoption, the guard excludes the adopted Lead ID and the current telephony session. It also excludes unresolved `granot_lead_created` rows in `pending` or `conflict` when no RingCentral session/call-log identity is attached; those rows alone cannot cause a false duplicate. An adopted Granot-created Lead from another physical call and reporting-eligible legacy/current Call Leads remain ordinary prior candidates. The duplicate guard uses `reportingEligibleCallLeadFilter`, so a fixed historical Best Relocation record or trusted final admission may be prior-call evidence without becoming RingCentral qualification. A true duplicate retains the existing `duplicate:true` and zero-CPL behavior.
+The guard excludes the current telephony session. It also excludes old unresolved `granot_lead_created` rows in `pending` or `conflict` when no RingCentral session/call-log identity is attached; those rows alone cannot cause a false duplicate. An adopted Granot-created Lead from another physical call and reporting-eligible legacy/current Call Leads remain ordinary prior candidates. The duplicate guard uses `reportingEligibleCallLeadFilter`, so a fixed historical Best Relocation record or trusted final admission may be prior-call evidence without becoming RingCentral qualification. A true duplicate retains the existing `duplicate:true` and zero-CPL behavior.
 
 ### Write modes (env priority: `create` > `shadow` > `dry_run`)
 
@@ -169,8 +143,6 @@ For adoption, the guard excludes the adopted Lead ID and the current telephony s
 |----------|---------|
 | `lead_created` | New non-duplicate call lead |
 | `lead_created_duplicate` | Call Lead created with Duplicate Lead flag, `cpl: 0` |
-| `lead_adopted` | Qualified call atomically adopted into one Granot-created Call Lead |
-| `lead_adopted_duplicate` | Adopted Lead also matched a different prior qualifying Call Lead |
 | `shadow_recorded` | Shadow collection write |
 | `dry_run` | Ledger recorded, no lead |
 | `skipped_already_processed` | Idempotent skip |
@@ -184,20 +156,13 @@ For adoption, the guard excludes the adopted Lead ID and the current telephony s
 
 Duplicate Call Leads still persist and **Sheet Sync** to `Duplicate Calls` tab (see [`call-lead.md`](./call-lead.md)).
 
-### Adoption rollout, rollback, and processed-ledger index
+### Processed-ledger indexes
 
-- `RINGCENTRAL_GRANOT_ADOPTION_ENABLED=false` is the checked-in fail-closed default. False skips candidate/conflict mutation and preserves the prior qualified-call path.
-- Enabling the flag attempts convergence before duplicate classification, but Lead adoption/conflict mutations still require RingCentral write mode `create`. Shadow/dry-run may evaluate the bounded outcome and then continue their normal non-mutating path.
-- Roll out separately only after the unique sparse `callLogId` processed-ledger index is verified and focused/replica proofs pass. Keep the existing `RINGCENTRAL_CREATE_CALL_LEADS` / shadow posture independent.
-- Roll back first by setting the adoption flag false. Never detach committed RingCentral evidence, reset convergence, rewrite Granot origin/snapshots, delete conflicts/ledger/Command/Change/outbox evidence, decrement revisions, or automatically reverse duplicate classification.
-
-`lead_adopted` and `lead_adopted_duplicate` are terminal ledger statuses. Adoption requires both unique processed-ledger race fences: sparse unique `telephonySessionId` and sparse unique `callLogId`. Runtime index bootstrap does not create the call-log index inside an adoption transaction; adoption fails closed if either fence is missing.
-
-`migration:ringcentral:processed-call-indexes -- --report|--apply|--verify` (retired command) owns the call-log refinement. Report is default and emits only collision counts, hashes, masked IDs, and null/empty sparse-placeholder counts. Apply refuses collisions, unsets non-identifying call-log/session placeholders, and requires the standard explicit database/apply authorization plus matching `RINGCENTRAL_COLLECTION_MODE`; verify fails when collisions/placeholders remain or the required index is absent. Unit 20 added the migration but did **not** authorize or perform a production apply. // pragma: allowlist secret
+Creating a Lead requires two unique sparse indexes on `ringcentral_processed_calls`: `telephonySessionId` and `callLogId`. Runtime does not create the Call Log one. If either is missing, creation fails closed.
 
 ### Structured log events
 
-Logger `msg` keys and Section 33 metrics only; nothing is persisted (the Operational Events ledger was retired in the 2026-10 server/admin slimming). Adoption outcomes also log through the Granot lifecycle catalog (`ringcentral.granot_adoption.*`).
+Logger `msg` keys and Section 33 metrics only; nothing is persisted (the Operational Events ledger was retired in the 2026-10 server/admin slimming).
 
 | Event | When |
 |-------|------|

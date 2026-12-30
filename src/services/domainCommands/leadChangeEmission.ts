@@ -319,9 +319,7 @@ export function ownerLeadChangeContext(input: {
 }
 
 /**
- * RingCentral-origin context for a Call Lead created by the call ingest, built
- * the same way as `buildRingCentralCommandContext` in
- * `ringcentral/callLeadConvergence.service.ts`.
+ * RingCentral-origin context for a Call Lead created by the call ingest.
  */
 export function ringCentralCallLeadCreateContext(input: {
   lead_id: string;

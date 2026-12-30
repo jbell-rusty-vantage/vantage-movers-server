@@ -29,7 +29,6 @@ import {
   type RingCentralQualifiedCall,
 } from "./ringcentral-call-lead-ingest.service";
 import {
-  incrementRingCentralAdoptionsTotal,
   incrementRingCentralCallLogLeaseContentionTotal,
   recordRingCentralCallLogRuntimeMs,
 } from "./ringcentral-metrics";
@@ -58,7 +57,7 @@ import {
  * remains. Every renewal and terminal write is fenced by the owning lease, so
  * a stale owner can neither finalize nor clear a successor's state. The cursor
  * advances only in the fenced update that follows a complete successful run:
- * pagination, vetting, route observation, adoption/conflict persistence,
+ * pagination, vetting, route observation, persistence,
  * normal ingest, ledger persistence, and lease ownership must all have
  * succeeded. Any failure, throttle, or lease loss leaves the window intact so
  * the next run retries the same range.
@@ -91,8 +90,6 @@ export type RingCentralCallLogSyncSummary = {
   candidateRecords: number;
   qualifiedRecords: number;
   ingestActions: Record<RingCentralIngestAction, number>;
-  adoptedRecords: number;
-  adoptionConflicts: number;
   throttledResponses: number;
   leadsCreated: number;
   duplicatesFlagged: number;
@@ -185,14 +182,10 @@ export async function runRingCentralCallLogSync(
     ingestActions: {
       lead_created: 0,
       lead_created_duplicate: 0,
-      lead_adopted: 0,
-      lead_adopted_duplicate: 0,
       shadow_recorded: 0,
       dry_run: 0,
       skipped_already_processed: 0,
     },
-    adoptedRecords: 0,
-    adoptionConflicts: 0,
     throttledResponses: 0,
     leadsCreated: 0,
     duplicatesFlagged: 0,
@@ -331,8 +324,6 @@ export async function runRingCentralCallLogSync(
       leadActionCount: summary.leadsCreated,
       telemetry: {
         runtimeMs: summary.runtimeMs,
-        adoptedCount: summary.adoptedRecords,
-        adoptionConflictCount: summary.adoptionConflicts,
         throttledCount: summary.throttledResponses,
       },
       now: completedAt,
@@ -375,8 +366,6 @@ export async function runRingCentralCallLogSync(
         errorCode,
         telemetry: {
           runtimeMs: summary.runtimeMs,
-          adoptedCount: summary.adoptedRecords,
-          adoptionConflictCount: summary.adoptionConflicts,
           throttledCount: summary.throttledResponses,
         },
         now: deps.now(),
@@ -486,15 +475,6 @@ async function processRecord(
   summary.ingestActions[result.action] += 1;
   if (result.action === "lead_created" || result.action === "lead_created_duplicate") {
     summary.leadsCreated += 1;
-  }
-  if (result.action === "lead_adopted" || result.action === "lead_adopted_duplicate") {
-    summary.adoptedRecords += 1;
-  }
-  if (result.convergenceOutcome === "conflict") {
-    summary.adoptionConflicts += 1;
-  }
-  if (result.convergenceOutcome) {
-    incrementRingCentralAdoptionsTotal(result.convergenceOutcome);
   }
   if (result.duplicate) {
     summary.duplicatesFlagged += 1;
