@@ -61,7 +61,6 @@ Public v1 mutating routes derive trusted context via `existingWriteContextFromRe
 | `confirmGranotBooking`, `updateBooking`, `createReferralBooking`, Owner Booking No Action | `granotLifecycle/bookingConfirmation.ts`, `bookingOwnerCommands.ts`, `referralBooking.ts` |
 | `connectBookingToLead` | `granotLifecycle/connectBookingToLead.ts` |
 | `reEvaluateGranotDiscrepancy` / `correctGranotRecordLink` / `resolveGranotDiscrepancyNoAction` | `granotLifecycle/discrepancyOwnerCommands.ts` |
-| `adoptRingCentralCall` / `markRingCentralConvergenceConflict` | `ringcentral/callLeadConvergence.service.ts` |
 | `recordRingCentralFinalCallLogResult` | `ringcentralFinalResult.ts` |
 
 ## Executor sequence

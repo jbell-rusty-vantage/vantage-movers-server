@@ -236,7 +236,7 @@ export function processedCallIdentityKey(input: {
       : null;
 }
 
-export async function assertProcessedCallAdoptionIndexes(): Promise<void> {
+export async function assertProcessedCallIdentityIndexes(): Promise<void> {
   const collection = await getCollection();
   const indexes = await collection.indexes();
   const hasUniqueSession = indexes.some(
@@ -255,7 +255,7 @@ export async function assertProcessedCallAdoptionIndexes(): Promise<void> {
   );
   if (!hasUniqueSession || !hasUniqueCallLog) {
     throw new Error(
-      "RingCentral adoption requires unique processed-call session and call-log identity indexes.",
+      "RingCentral lead creation requires unique processed-call session and call-log identity indexes.",
     );
   }
 }

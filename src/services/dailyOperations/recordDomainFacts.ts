@@ -617,28 +617,3 @@ export async function recordSheetSyncDailyOperationsFact(input: {
     metric_touches: buildMetricTouches(kind),
   });
 }
-
-export async function recordAdoptionConflictDailyOperationsFact(input: {
-  telephonySessionId: string;
-  source_company?: string | null;
-  detail?: string;
-}): Promise<void> {
-  await recordDailyOperationsFact({
-    kind: "exception.adoption_conflict",
-    dedupe_key: `exception:adoption_conflict:ringcentral:${input.telephonySessionId}`,
-    title: titleForKind("exception.adoption_conflict"),
-    source_company: input.source_company ?? null,
-    lead_kind: "call",
-    entity_type: "RingCentralCall",
-    entity_id: input.telephonySessionId,
-    card: {
-      exception: {
-        code: "adoption_conflict",
-        detail:
-          input.detail ??
-          "Qualified RingCentral call found multiple Granot Call Lead convergence candidates.",
-      },
-    },
-    metric_touches: buildMetricTouches("exception.adoption_conflict"),
-  });
-}

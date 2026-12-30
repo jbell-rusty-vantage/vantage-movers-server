@@ -94,64 +94,6 @@ test("quiet hours at 02:14 ET record text.deferred with 8:00 AM send_at and no m
   );
 });
 
-test("RingCentral adoption conflict records exception.adoption_conflict and not a Call Lead create", async () => {
-  await ingestRingCentralQualifiedCall(
-    {
-      ingestionSource: "webhook",
-      telephonySessionId: "u20-session",
-      sessionId: "u20-session",
-      partyId: "u20-party",
-      callLogId: null,
-      sourceCompany: "main_site",
-      sourceLabel: "Synthetic Calls",
-      routeResolution: {
-        route_id: "507f1f77bcf86cd799439001",
-        assignment_id: "507f1f77bcf86cd799439002",
-        normalized_target_number: "+15550000001",
-        company_id: "507f1f77bcf86cd799439003",
-        company_slug: "main_site",
-        company_label_snapshot: "Synthetic Company",
-        granularity_id: "507f1f77bcf86cd799439004",
-        granularity_key: "synthetic_calls",
-        granularity_label_snapshot: "Synthetic Calls",
-        crm_label_snapshot: "Synthetic Calls",
-      },
-      callerPhoneNumber: "5550002001",
-      callerName: "Synthetic Caller",
-      targetPhoneNumber: "+15550000001",
-      targetName: "Synthetic Queue",
-      answeredAt: new Date("2026-08-18T16:00:01.000Z"),
-      terminalAt: new Date("2026-08-18T16:03:01.000Z"),
-      startTime: new Date("2026-08-18T16:00:00.000Z"),
-      durationSeconds: 180,
-      qualificationReason: "synthetic_qualified",
-    },
-    new Date(),
-    {
-      findProcessedCall: async () => null,
-      adoptionEnabled: () => true,
-      assertAdoptionIndexes: async () => undefined,
-      resolveWriteMode: () => "dry_run",
-      attemptConvergence: async () => ({ outcome: "conflict" }),
-      classifyDuplicate: async () => ({
-        isDuplicate: false,
-        reason: "unique",
-        existingLeadId: null,
-        windowDays: 90,
-        matchCount: 0,
-      }),
-      upsertProcessedCall: async () => undefined,
-      recordEvent: async () => null,
-    },
-  );
-  assert.deepEqual(capturedKinds(), ["exception.adoption_conflict"]);
-  assert.equal(
-    capturedOf("exception.adoption_conflict")[0]?.input.dedupe_key,
-    "exception:adoption_conflict:ringcentral:u20-session",
-  );
-  assert.equal(capturedOf("call_lead.created").length, 0);
-});
-
 test("employee pending booking increments employee_pending and not a kind bucket", async () => {
   await recordBookingDailyOperationsFact({
     bookingId: "booking-pending",
