@@ -12,12 +12,14 @@ When these files â€” or the code their `globs` / `Primary code` links point at â
 
 | Change | Update |
 |--------|--------|
-| New or renamed domain term | `docs/operations/shared-glossary.md` |
-| Hard-to-reverse decision or Owner rule | `docs/operations/owner-directives.md` |
+| New or renamed domain term | The workspace glossary (`CONTEXT.md`), then refresh the snapshot (below) |
+| Hard-to-reverse decision or Owner rule | The workspace `AGENTS.md`, then refresh the snapshot (below) |
 | Service invariants, routing, side-effect order | Matching `docs/knowledge/**/*.md` |
 | Folder ownership, process mechanics, auth, env | The `.mdc` whose `globs` already match the path |
 | Owner-facing specs / runbooks | Matching file under `docs/` (Granot lifecycle: `docs/granot-lead-lifecycle/`; Job timeline enhancement: `docs/job-number-timeline/`) |
 | New Service file or rule | `docs/index.md` row |
+
+`docs/operations/shared-glossary.md` and `docs/operations/owner-directives.md` are exact copies of files outside this repository. Read them here, but never edit or repair them here: the next refresh would overwrite the change. Change the workspace file, then replace the copy (and `shared-glossary.provenance.json` with the glossary). If you can't reach the workspace file, put the rule in the matching Service document and say that the copy still needs refreshing.
 
 Link glossary terms; do not redefine them. Do not copy owner policy into software-logic rules.
 
