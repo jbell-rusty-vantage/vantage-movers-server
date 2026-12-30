@@ -130,10 +130,6 @@ GET    /api/v1/cancelled-leads
 POST   /api/v1/cancelled-leads
 PATCH  /api/v1/cancelled-leads/:id
 DELETE /api/v1/cancelled-leads/:id
-GET    /api/v1/customers
-POST   /api/v1/customers
-PATCH  /api/v1/customers/:id
-DELETE /api/v1/customers/:id
 GET    /api/v1/testimonials
 GET    /api/v1/moving-carriers
 GET    /api/v1/granot-crm/csv/sources
@@ -219,7 +215,6 @@ GET    /api/v1/admin/sheet-sync/jobs
 GET    /api/v1/admin/sheet-sync/runs
 GET    /api/v1/admin/sheet-sync/runs/:id
 POST   /api/v1/admin/sheet-sync/retry
-GET    /api/v1/admin/google-maps/geocoding-health
 POST   /api/v1/admin/google-drive/oauth/authorize
 GET    /api/v1/admin/google-drive/status
 POST   /api/v1/admin/google-drive/picker/bootstrap
@@ -227,9 +222,6 @@ POST   /api/v1/admin/google-drive/picker/selections/verify
 POST   /api/v1/admin/google-drive/folders
 DELETE /api/v1/admin/google-drive/connection
 POST   /api/v1/admin/google-drive/test-spreadsheet
-GET    /api/v1/admin/lead-messages
-GET    /api/v1/admin/lead-messages/:id
-POST   /api/v1/admin/lead-messages/:id/retry
 GET    /api/v1/admin/booking-lead-reconciliations
 GET    /api/v1/admin/booking-lead-reconciliations/:id
 POST   /api/v1/admin/booking-lead-reconciliations/:id/candidates/search

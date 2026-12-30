@@ -30,9 +30,3 @@ export {
   findAllCancelledLeads,
 } from "./cancellations";
 
-export {
-  createCustomer,
-  deleteCustomer,
-  findAllCustomers,
-  updateCustomer,
-} from "./customers";

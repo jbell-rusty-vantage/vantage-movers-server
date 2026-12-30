@@ -3,7 +3,6 @@ import { type ClientSession } from "mongoose";
 import {
   LEAD_MESSAGING_DRAIN_LIMIT,
   LEAD_MESSAGING_LEASE_MS,
-  LEAD_MESSAGING_MAX_MANUAL_RETRIES,
   LEAD_MESSAGING_MAX_ATTEMPTS,
   getLeadMessagingAllowedCountryPrefixes,
   getLeadMessagingDestinationCooldownMs,
@@ -34,7 +33,6 @@ import {
   recordLeadMessageAfterTwilioAccept,
   recordLeadMessageSkipped,
 } from "../dailyOperations/recordDomainFacts";
-import { ConflictError, NotFoundError } from "../errors";
 import { toObjectId } from "../../utils/objectId";
 import {
   LEAD_CONFIRMATION_MESSAGE_KEY,
@@ -709,90 +707,6 @@ export async function applyTwilioStatusCallback(input: {
     updateResult.modifiedCount === 1,
   );
   return true;
-}
-
-export async function listLeadMessages(input: {
-  page: number;
-  limit: number;
-  status?: string;
-  formLeadId?: string;
-  phone?: string;
-}) {
-  const LeadMessage = getLeadMessageModel();
-  const filter: Record<string, unknown> = {};
-  if (input.status) filter.status = input.status;
-  if (input.formLeadId) filter.form_lead = input.formLeadId;
-  if (input.phone) filter.to = input.phone;
-  const [items, total] = await Promise.all([
-    LeadMessage.find(filter)
-      .select("-body -attempts -status_history -last_error_more_info")
-      .sort({ createdAt: -1 })
-      .skip((input.page - 1) * input.limit)
-      .limit(input.limit)
-      .lean(),
-    LeadMessage.countDocuments(filter),
-  ]);
-  return { items, page: input.page, limit: input.limit, total };
-}
-
-export async function getLeadMessage(id: string) {
-  const message = await getLeadMessageModel().findById(id).lean();
-  if (!message) throw new NotFoundError("Lead message not found");
-  return message;
-}
-
-export async function requestLeadMessageRetry(
-  id: string,
-  requestedBy: string,
-): Promise<LeadMessagingOutcome> {
-  const LeadMessage = getLeadMessageModel();
-  const message = await LeadMessage.findOneAndUpdate(
-    {
-      _id: id,
-      status: { $in: ["failed", "undelivered"] },
-      manual_retry_count: { $lt: LEAD_MESSAGING_MAX_MANUAL_RETRIES },
-      twilio_message_sid: null,
-      twilio_message_sids: { $size: 0 },
-    },
-    {
-      $set: {
-        status: "queued",
-        next_attempt_at: new Date(),
-        leased_until: null,
-        lease_owner: null,
-        manual_retry_requested_by: requestedBy,
-      },
-      $inc: { manual_retry_count: 1 },
-    },
-    { returnDocument: "after" },
-  );
-  if (!message) {
-    const existing = await LeadMessage.findById(id)
-      .select("status manual_retry_count twilio_message_sid twilio_message_sids")
-      .lean();
-    if (!existing) throw new NotFoundError("Lead message not found");
-    if (
-      existing.twilio_message_sid ||
-      (existing.twilio_message_sids?.length ?? 0) > 0
-    ) {
-      throw new ConflictError(
-        "Lead message has a provider SID and must be reconciled instead of retried",
-      );
-    }
-    if (
-      existing.manual_retry_count >= LEAD_MESSAGING_MAX_MANUAL_RETRIES
-    ) {
-      throw new ConflictError("Lead message manual retry limit reached");
-    }
-    throw new ConflictError(
-      `Lead message cannot be retried from ${existing.status}`,
-    );
-  }
-  await publishLeadMessagingWakeup(
-    "manual_retry",
-    `lead-message-manual-${message._id}-${message.manual_retry_count}`,
-  );
-  return { message_id: message._id.toString(), status: "queued" };
 }
 
 function normalizeAcceptedStatus(status: string): LeadMessageStatus {

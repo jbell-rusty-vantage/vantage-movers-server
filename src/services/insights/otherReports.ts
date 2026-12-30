@@ -1,13 +1,13 @@
 import { isBillableLeadFact, isBadCallLeadFact } from "./facts";
 /**
- * The smaller Insights reads: Reviews (doc 09 tab 5), the Outreach Desk's lead allocation cost per rep, the live
+ * The smaller Insights reads: the Outreach Desk's lead allocation cost per rep, the live
  * Daily Operations lead spend, and Today's Money tab (`GET /admin/money/spend`, SERVER-WORK T1). All price leads
  * with the live lead cost (`pricing.ts`).
  */
 import { companyLabel, currentFeedRate, type InsightsCatalog } from "./catalog";
 import type { BookingFact, LeadFact } from "./facts";
-import { metric, ratio, round2 } from "./metrics";
-import { addDays, inRange } from "./period";
+import { ratio, round2 } from "./metrics";
+import { addDays } from "./period";
 import { rateLabel } from "./pricing";
 import type {
   InsightsAllocationRep,
@@ -16,86 +16,8 @@ import type {
   InsightsLeadSpendDay,
   InsightsMoneyRange,
   InsightsPeriod,
-  InsightsReviewCard,
-  InsightsReviewsReport,
 } from "./types";
 
-// ---------------------------------------------------------------- Reviews
-
-export type ReviewFact = {
-  id: string;
-  day: string;
-  rating: number;
-  reviewer_name: string;
-  text: string;
-  responded: boolean;
-  source: string;
-  created_at: Date | null;
-};
-
-const REVIEW_STALE_DAYS = 14;
-
-function reviewStats(rows: readonly ReviewFact[]) {
-  const count = rows.length;
-  const average = count ? rows.reduce((sum, row) => sum + row.rating, 0) / count : null;
-  const responded = count ? rows.filter((row) => row.responded).length / count : null;
-  return { count, average, responded };
-}
-
-export function buildReviewsReport(input: {
-  all: readonly ReviewFact[];
-  period: InsightsPeriod;
-  comparison: InsightsComparison | null;
-  now?: Date;
-}): InsightsReviewsReport {
-  const now = input.now ?? new Date();
-  const inPeriod = input.all.filter((row) => inRange(row.day, input.period));
-  const inComparison = input.comparison ? input.all.filter((row) => inRange(row.day, input.comparison!)) : [];
-  const a = reviewStats(inPeriod);
-  const b = input.comparison ? reviewStats(inComparison) : null;
-  const all = reviewStats(input.all);
-  const newest: InsightsReviewCard[] = [...input.all]
-    .sort((x, y) => y.day.localeCompare(x.day))
-    .slice(0, 3)
-    .map((row) => ({
-      id: row.id,
-      reviewer_name: row.reviewer_name,
-      rating: row.rating,
-      review_date: row.day,
-      excerpt: row.text.length > 220 ? `${row.text.slice(0, 217).trimEnd()}…` : row.text,
-      responded: row.responded,
-      source: row.source,
-    }));
-  const months = new Map<string, ReviewFact[]>();
-  for (const row of input.all) {
-    const month = row.day.slice(0, 7);
-    months.set(month, [...(months.get(month) ?? []), row]);
-  }
-  const monthly = [...months.entries()]
-    .sort(([x], [y]) => x.localeCompare(y))
-    .slice(-12)
-    .map(([month, rows]) => ({ month, count: rows.length, average_rating: reviewStats(rows).average }));
-  const lastIngested = input.all.reduce<Date | null>((latest, row) => (row.created_at && (!latest || row.created_at > latest) ? row.created_at : latest), null);
-  return {
-    generated_at: now.toISOString(),
-    period: input.period,
-    comparison: input.comparison,
-    average_rating: metric(a.average, b ? b.average : null, "ratio", "up", { base: a.count, comparisonBase: b?.count }),
-    new_reviews: metric(a.count, b ? b.count : null, "count", "up"),
-    response_rate: metric(a.responded, b ? b.responded : null, "rate", "up", { base: a.count, comparisonBase: b?.count }),
-    all_time: { count: all.count, average_rating: all.average, response_rate: all.responded },
-    stars: [5, 4, 3, 2, 1].map((stars) => ({
-      stars,
-      all_time: input.all.filter((row) => row.rating === stars).length,
-      period: inPeriod.filter((row) => row.rating === stars).length,
-      comparison: inComparison.filter((row) => row.rating === stars).length,
-    })),
-    newest,
-    monthly,
-    last_ingested_at: lastIngested ? lastIngested.toISOString() : null,
-    stale: !lastIngested || now.getTime() - lastIngested.getTime() > REVIEW_STALE_DAYS * 86_400_000,
-  };
-}
 
 // ---------------------------------------------------------------- Allocation cost per rep (Outreach Desk)
 

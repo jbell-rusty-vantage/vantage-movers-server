@@ -88,12 +88,6 @@ export {
   type UpdateCancelledLeadInput,
 } from "./v1/cancellations.validation";
 
-export {
-  createCustomerSchema,
-  updateCustomerSchema,
-  type CreateCustomerInput,
-  type UpdateCustomerInput,
-} from "./v1/customers.validation";
 
 export {
   callLeadEnrichmentBatchSchema,
@@ -189,12 +183,6 @@ export {
   type MovingCarrierUpdateInput,
 } from "./v1/movingCarriers.validation";
 
-
-export {
-  leadMessagesQuerySchema,
-  leadMessageRetrySchema,
-  type LeadMessagesQuery,
-} from "./v1/leadMessaging.validation";
 
 export {
   registryChangesQuerySchema,

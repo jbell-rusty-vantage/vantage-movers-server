@@ -107,7 +107,7 @@ type CreateBookedLeadServiceInput = Omit<CreateBookedLeadInput, "job_no"> & {
 /**
  * Lead EntityChange recorder for the compatibility (non-canonical) Booking
  * writes in this file: `createBookedLead`, `updateBookedLead` and
- * `deleteBookedLead` (still reached by the customer-delete cascade and the
+ * `deleteBookedLead` (still reached by the
  * compatibility Lead removal). The canonical `*InTransaction` variants do not
  * use it because their commands already emit the Lead change.
  */
