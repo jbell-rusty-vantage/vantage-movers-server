@@ -263,8 +263,3 @@ export async function assertProcessedCallAdoptionIndexes(): Promise<void> {
     );
   }
 }
-
-export async function listProcessedCalls(limit: number) {
-  const collection = await getCollection();
-  return collection.find({}).sort({ updatedAt: -1 }).limit(limit).toArray();
-}

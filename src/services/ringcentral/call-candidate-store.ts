@@ -122,20 +122,6 @@ export async function storeRingCentralCallCandidateDecision(
   await collection.insertOne(document);
 }
 
-export async function listRingCentralCallCandidates(limit: number) {
-  const collection = await getCallCandidatesCollection();
-  return collection
-    .find({}, { projection: { rawLatestParty: 0 } })
-    .sort({ updatedAt: -1 })
-    .limit(limit)
-    .toArray();
-}
-
-export async function listRingCentralCallCandidateDecisions(limit: number) {
-  const collection = await getCallCandidateDecisionsCollection();
-  return collection.find({}).sort({ createdAt: -1 }).limit(limit).toArray();
-}
-
 export async function findRingCentralCallCandidatesByTelephonySessionId(
   telephonySessionId: string,
 ) {

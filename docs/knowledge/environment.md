@@ -99,17 +99,13 @@ The network POST lands on `mp~netlogonret`. The user POST lands on `mp~loginret`
 | `RINGCENTRAL_ACCOUNT_ID` | empty | no | Configured account: capture fallback, Accounts messages. |
 | `RINGCENTRAL_WEBHOOK_URL` | none | no | Public webhook URL for subscription create/renew. |
 | `RINGCENTRAL_NGROK_WEBHOOK_URL` | none | no | Local tunnel URL, only when the caller allows it. |
-| `RINGCENTRAL_DEV_DEBUG_TOKEN` | none | yes | Debug gate on the local webhook route. |
 | `RINGCENTRAL_WEBHOOK_ENABLED` | `true` | no | Run qualification on telephony webhooks. |
 | `RINGCENTRAL_CALL_LOG_SYNC_ENABLED` | `false` | no | Qualified-call Call Log sync cron. |
 | `RINGCENTRAL_ANALYTICS_RECONCILE_ENABLED` | `false` | no | Analytics reconcile cron (count-only). |
 | `RINGCENTRAL_CREATE_CALL_LEADS` | `false` | no | Insert real `call_leads`. |
 | `RINGCENTRAL_SHADOW_CALL_LEADS` | `false` | no | Write the shadow collection instead. |
 | `RINGCENTRAL_GRANOT_ADOPTION_ENABLED` | `false` | no | Adopt qualified calls onto Granot-created Call Leads. |
-| `RINGCENTRAL_WEBHOOK_CALL_LOG_VALIDATE` | `false` | no | Legacy diagnostic flag; finished Call Log confirmation is mandatory regardless of its value. |
 | `RINGCENTRAL_COLLECTION_MODE` | `test` | no | `production` or test-suffixed collections. |
-| `RINGCENTRAL_WEBHOOK_FILTER_MODE` | `account` | no | `per-number` or `account`. |
-| `RINGCENTRAL_DUPLICATE_WINDOW_HOURS` | `24` | no | Duplicate Lead window. |
 | `RINGCENTRAL_CALL_LOG_SYNC_LOOKBACK_MINUTES` / `_OVERLAP_MINUTES` / `_ROLLING_LOOKBACK_MINUTES` | `30` / `15` / `720` | no | Qualified-call sync window. |
 | `RINGCENTRAL_ANALYTICS_END_BUFFER_MINUTES` | `2` | no | Trims Analytics `timeTo`. |
 | `RINGCENTRAL_ROUTE_VALIDATION_MAX_AGE_MS` | `86400000` | no | Freshness of a validated inbound route. |

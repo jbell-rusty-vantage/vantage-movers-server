@@ -185,8 +185,6 @@ For adoption, the guard excludes the adopted Lead ID and the current telephony s
 
 Duplicate Call Leads still persist and **Sheet Sync** to `Duplicate Calls` tab (see [`call-lead.md`](./call-lead.md)).
 
-**Config note:** `duplicateWindowHours` in `ringcentral-config.ts` (`RINGCENTRAL_DUPLICATE_WINDOW_HOURS`, default 24) is debug metadata only — not used by the duplicate guard (hardcoded 90 days).
-
 ### Adoption rollout, rollback, and processed-ledger index
 
 - `RINGCENTRAL_GRANOT_ADOPTION_ENABLED=false` is the checked-in fail-closed default. False skips candidate/conflict mutation and preserves the prior qualified-call path.
@@ -226,7 +224,6 @@ Logger `msg` keys and Section 33 metrics only; nothing is persisted (the Operati
 
 | Tool | Purpose |
 |------|---------|
-| `GET /api/dev/ringcentral/*` | Candidates, sessions, decisions, processed calls, config |
 | `pnpm ringcentral:webhook:monitor` | Live webhook inspection |
 | `pnpm ringcentral:workflow:test` | End-to-end qualification scenarios |
 | `scripts/dev_ops/ringcentral/ringcentral-call-log-sync-run.ts` (via `tsx`; untracked local tooling at `9955430d`) | Manual cron run + artifact JSON, including masked lease owner, runtime, and cursor-advanced |
