@@ -12,6 +12,7 @@ import { MONGO_DATABASE_NAME } from "./config/domain";
 import { connectMongo } from "./db";
 import { logger } from "./logger";
 import { httpLogger } from "./middleware/httpLogger";
+import { securityHeaders } from "./middleware/securityHeaders";
 import bookingReconciliationCronRoutes from "./routes/booking-reconciliation-cron.routes";
 import ringCentralCronRoutes from "./routes/ringcentral-cron.routes";
 import ringCentralWebhookRoutes from "./routes/ringcentral-webhook.routes";
@@ -53,6 +54,7 @@ type RequestWithLogger = Request & {
 };
 
 app.use(httpLogger);
+app.use(securityHeaders);
 app.use(cors(corsOptions));
 app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ extended: true, limit: "5mb" }));
