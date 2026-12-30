@@ -6,7 +6,7 @@ import { test } from "node:test";
 /**
  * Server-admin slimming SPECIFICATION §7.1/§7.2: no runnable server code calls an AI vendor, stores
  * call media or reads the dropped AI collections. This checks the deployed source tree (`src`, `api`)
- * without tests; the purge tooling under `ops/slimming` names the dropped collections on purpose.
+ * without tests.
  */
 const root = process.cwd();
 function sources(dir: string): string[] {
