@@ -62,7 +62,6 @@ Public v1 mutating routes derive trusted context via `existingWriteContextFromRe
 | Owner Release commands | `granotLifecycle/releaseOwnerCommands.ts` |
 | `connectBookingToLead` | `granotLifecycle/connectBookingToLead.ts` |
 | `reEvaluateGranotDiscrepancy` / `correctGranotRecordLink` / `resolveGranotDiscrepancyNoAction` | `granotLifecycle/discrepancyOwnerCommands.ts` |
-| `adoptRingCentralCall` / `markRingCentralConvergenceConflict` | `ringcentral/callLeadConvergence.service.ts` |
 | `recordRingCentralFinalCallLogResult` | `ringcentralFinalResult.ts` |
 | `repairCallFormFillForReporting` | `callFormFillBackfill.ts` |
 

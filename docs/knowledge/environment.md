@@ -104,7 +104,6 @@ The network POST lands on `mp~netlogonret`. The user POST lands on `mp~loginret`
 | `RINGCENTRAL_ANALYTICS_RECONCILE_ENABLED` | `false` | no | Analytics reconcile cron (count-only). |
 | `RINGCENTRAL_CREATE_CALL_LEADS` | `false` | no | Insert real `call_leads`. |
 | `RINGCENTRAL_SHADOW_CALL_LEADS` | `false` | no | Write the shadow collection instead. |
-| `RINGCENTRAL_GRANOT_ADOPTION_ENABLED` | `false` | no | Adopt qualified calls onto Granot-created Call Leads. |
 | `RINGCENTRAL_COLLECTION_MODE` | `test` | no | `production` or test-suffixed collections. |
 | `RINGCENTRAL_CALL_LOG_SYNC_LOOKBACK_MINUTES` / `_OVERLAP_MINUTES` / `_ROLLING_LOOKBACK_MINUTES` | `30` / `15` / `720` | no | Qualified-call sync window. |
 | `RINGCENTRAL_ANALYTICS_END_BUFFER_MINUTES` | `2` | no | Trims Analytics `timeTo`. |
