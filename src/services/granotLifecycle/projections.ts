@@ -489,7 +489,7 @@ export function projectBookingIntakeCapabilities(input: {
 
 export type GranotLifecycleHealthProjection = {
   generated_at: string;
-  flags: Record<(typeof GRANOT_LIFECYCLE_FLAG_NAMES)[number], boolean>;
+  flags: ReturnType<typeof flagsToNamedBooleans>;
   activation: {
     present: boolean;
     id?: string;
@@ -1905,9 +1905,15 @@ function stringOrUndefined(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value : undefined;
 }
 
+/** Retired December 29, 2026. Admin's health page refuses a response without them, so they stay as `false`. */
+const RETIRED_FLAGS = {
+  GRANOT_LIFECYCLE_RELEASE_CASES_ENABLED: false,
+  GRANOT_LIFECYCLE_RELEASE_COMMANDS_ENABLED: false,
+};
+
 export function flagsToNamedBooleans(
   flags: GranotLifecycleFlags,
-): Record<(typeof GRANOT_LIFECYCLE_FLAG_NAMES)[number], boolean> {
+): Record<(typeof GRANOT_LIFECYCLE_FLAG_NAMES)[number] | keyof typeof RETIRED_FLAGS, boolean> {
   return {
     GRANOT_LIFECYCLE_PROCESSING_ENABLED: flags.processing_enabled,
     GRANOT_LIFECYCLE_SHADOW_MODE: flags.shadow_mode,
@@ -1917,6 +1923,7 @@ export function flagsToNamedBooleans(
     GRANOT_LIFECYCLE_BOOKING_COMMANDS_ENABLED: flags.booking_commands_enabled,
     GRANOT_LIFECYCLE_REFERRAL_BOOKING_ENABLED: flags.referral_booking_enabled,
     GRANOT_LIFECYCLE_EMAIL_ENABLED: flags.email_enabled,
+    ...RETIRED_FLAGS,
   };
 }
 

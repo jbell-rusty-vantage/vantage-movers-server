@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { GRANOT_LIFECYCLE_FLAG_DEFAULTS } from "../../config/domain/granotLifecycle";
 import {
   assertProjectionSafe,
   collectForbiddenProjectionKeys,
+  flagsToNamedBooleans,
   projectBookingIntakeCapabilities,
   projectOwnerVisibleContact,
 } from "./projections";
@@ -21,6 +23,11 @@ test("intake case detail hands the Owner the whole contact, not an initial and f
   });
   assert.equal(projectOwnerVisibleContact({}), undefined);
   assert.equal(projectOwnerVisibleContact(undefined), undefined);
+});
+
+test("the health read still reports the retired Release settings, because Admin rejects a response without them", () => {
+  const flags = flagsToNamedBooleans(GRANOT_LIFECYCLE_FLAG_DEFAULTS);
+  assert.deepEqual([flags.GRANOT_LIFECYCLE_RELEASE_CASES_ENABLED, flags.GRANOT_LIFECYCLE_RELEASE_COMMANDS_ENABLED], [false, false]);
 });
 
 test("[AC-35] lifecycle DTO recursive guard rejects raw transport and credentials", () => {
