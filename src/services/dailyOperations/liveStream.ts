@@ -1,9 +1,12 @@
 import { RETIRED_WEBHOOK_CARD_KINDS } from "./kinds";
+import type { Types } from "mongoose";
 import {
   getDailyOperationsRedis,
   getDailyOperationsStreamKey,
 } from "../../config/domain/dailyOperations";
 import { isTestMode, isVantageTestRunner } from "../../config/domain/runtime";
+import { DAILY_OPERATIONS_LIVE_KIND, getDailyOperationsEventModel } from "../../models/DailyOperationsEvent";
+import { isObjectIdString, toObjectId } from "../../utils/objectId";
 import { easternDayKey, easternInstantBounds } from "./dayDocument";
 import {
   decodeDailyOperationsEventCursor,
@@ -213,6 +216,59 @@ export async function runDailyOperationsLiveSse(
   }
 }
 
+export async function defaultFindDailyOperationsEventById(
+  eventId: string,
+): Promise<DailyOperationsLiveEventRow | null> {
+  if (!isObjectIdString(eventId)) {
+    return null;
+  }
+  const row = await getDailyOperationsEventModel()
+    .findOne({ _id: eventId, kind: DAILY_OPERATIONS_LIVE_KIND })
+    .lean()
+    .exec();
+  return (row as DailyOperationsLiveEventRow | null) ?? null;
+}
+
+export async function defaultListDailyOperationsEventsAfter(
+  cursor: DailyOperationsEventCursor,
+  day: string,
+): Promise<DailyOperationsLiveEventRow[]> {
+  const since = new Date(cursor.occurred_at);
+  if (Number.isNaN(since.getTime())) {
+    return [];
+  }
+  const afterId = asObjectId(cursor.event_id);
+  const filter: Record<string, unknown> = {
+    day,
+    kind: { ...DAILY_OPERATIONS_LIVE_KIND, $nin: RETIRED_WEBHOOK_CARD_KINDS },
+    ...(afterId
+      ? {
+          $or: [
+            { occurred_at: { $gt: since } },
+            { occurred_at: since, _id: { $gt: afterId } },
+          ],
+        }
+      : { occurred_at: { $gt: since } }),
+  };
+  return getDailyOperationsEventModel()
+    .find(filter)
+    .sort({ occurred_at: 1, _id: 1 })
+    .limit(LIVE_DAILY_OPERATIONS_XREAD_COUNT)
+    .lean()
+    .exec() as Promise<DailyOperationsLiveEventRow[]>;
+}
+
+export async function defaultListNewestDailyOperationsEvent(
+  day: string,
+): Promise<DailyOperationsLiveEventRow | null> {
+  const row = await getDailyOperationsEventModel()
+    .findOne({ day, kind: { ...DAILY_OPERATIONS_LIVE_KIND, $nin: RETIRED_WEBHOOK_CARD_KINDS } })
+    .sort({ occurred_at: -1, _id: -1 })
+    .lean()
+    .exec();
+  return (row as DailyOperationsLiveEventRow | null) ?? null;
+}
+
 function startOfDayCursor(day: string): DailyOperationsEventCursor {
   return {
     occurred_at: easternInstantBounds(day).start.toISOString(),
@@ -327,4 +383,11 @@ function fieldsToRecord(fields: unknown): Record<string, string> {
     }
   }
   return out;
+}
+
+function asObjectId(id: string): Types.ObjectId | null {
+  if (!/^[a-fA-F0-9]{24}$/.test(id)) {
+    return null;
+  }
+  return toObjectId(id);
 }
