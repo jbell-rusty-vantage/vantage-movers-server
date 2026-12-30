@@ -249,7 +249,7 @@ Who emits:
 - `createFormLead`: `completeFormLeadIngestion` (`src/services/leads/formLead.service.ts` L235–L312, call at L309).
 - `createLeadFromGranot`: `granot.minted`, then the Form fact (`src/services/granotLifecycle/createLeadFromGranot.ts:createLeadFromGranot`, calls at L193 and L204).
 - `createCallLead`: `completeCallLeadIngestion` (`src/services/leads/callLead.service.ts` L130–L145, call at L143).
-- RingCentral adoption conflict: `exception.adoption_conflict` (`src/services/ringcentral/ringcentral-call-lead-ingest.service.ts` L269).
+- `exception.adoption_conflict`: no longer recorded (adoption was retired December 29, 2026). Old cards keep the kind.
 
 No fact is recorded when a Lead later becomes or stops being a duplicate, gets Form Fill, becomes bad, or is deleted.
 

@@ -119,11 +119,11 @@ A **Duplicate Lead** on the Call side is a qualified Call from the same caller t
 | **Eligible predecessor** | Passes `reportingEligibleCallLeadFilter()` (RingCentral-qualified, Best Relocation historical inventory, or trusted final admission; [call-leads.md](call-leads.md#5-reporting-admission-what-is-an-admitted-call)) **and** `duplicate !== true`. Not excluded: `form_fill`, external bad review, overnight Missed, `booked`, `cancelled`, `no_sync`, `created_on_unmatched`. Excluded: the same physical call (same telephony session, session or Call Log id), the adopted Lead itself (`callLeadIdToExclude`), and a still-pending or conflicted Granot-created Call with no RingCentral identity. |
 | **Window** | `timestamp ≥ t − 90 days` and `timestamp < t` (L128–L131, L89). Lower bound inclusive, current instant exclusive: earlier-only. `RINGCENTRAL_CALL_LEAD_DUPLICATE_WINDOW_DAYS = 90` is hard-coded (L8). `RINGCENTRAL_DUPLICATE_WINDOW_HOURS` (default 24) is display metadata only (`ringcentral-config.ts` L156–L158). |
 | **Clock** | `t = toFloridaTimestamp(call start)`: the New York wall-clock of the call start, stored as if UTC, compared with the same-shaped stored `timestamp` of earlier Calls. 90 days are 90 × 24 h on that axis. |
-| **Precedence** | Runs after the idempotency skip and after adoption, before create (ingest L277–L287). For adoption it runs again inside the transaction with the adopted Lead excluded (`callLeadConvergence.service.ts` L500–L511). Call Log sync ingests oldest-first so a same-run earlier call is seen. A later call that arrives by webhook before an earlier call reaches the cron can still miss its predecessor. |
+| **Precedence** | Runs after the idempotency skip, before create (ingest L277–L287).service.ts` L500–L511). Call Log sync ingests oldest-first so a same-run earlier call is seen. A later call that arrives by webhook before an earlier call reaches the cron can still miss its predecessor. |
 | **Chaining** | Duplicates never serve as predecessors. The clock runs from the latest **non-duplicate** eligible Call, not from the latest call. Example: calls on day 0, 60 and 120 → day 60 is a duplicate; day 120 has no non-duplicate predecessor in [day 30, day 120) and is new and billable. |
 | **Idempotency** | Pure read; the result is stored on the Call (`duplicate`) and on the processed-call ledger (`duplicate`, `duplicateReason`). |
 | **Effects** | Create stores `duplicate: true`, `cpl: 0`, `cpl_resolution_status: "duplicate_zero"` (base period kept). Ledger status `lead_created_duplicate` or `lead_adopted_duplicate`. Log `ringcentral.call_lead.duplicate_created`. Daily Operations kind `call_lead.duplicate` (`recordDomainFacts.ts` L238–L243). Sheet: Duplicate Calls. Billing: not billable. |
-| **Ways out** | None automatic. The guard runs once, at create or adoption; it is never re-run. PATCH `duplicate: false` (manual) clears it and reprices (`callLead.service.ts` L570–L594); PATCH `duplicate: true` sets it, except on a booked Call (L494–L508). Production: one manual `duplicate` change (`updateSourceOwnedLead`, 2026-09-03). |
+| **Ways out** | None automatic. The guard runs once, at create; it is never re-run. PATCH `duplicate: false` (manual) clears it and reprices (`callLead.service.ts` L570–L594); PATCH `duplicate: true` sets it, except on a booked Call (L494–L508). Production: one manual `duplicate` change (`updateSourceOwnedLead`, 2026-09-03). |
 
 Production, read 2026-11-20 17:48 UTC: 320 Calls with `duplicate: true`; the ledger shows 243 `same_source_phone_within_window` and 1,551 `unique`.
 
@@ -272,7 +272,6 @@ What it shows:
 | Rule | Tests | Kind |
 |---|---|---|
 | 90-day window boundaries, scope, adopted/unresolved exclusions | `ringcentral/ringcentral-duplicate-guard.test.ts` | unit |
-| Adoption before duplicate | `ringcentral/ringcentral-call-lead-ingest.service.test.ts`, `ringcentral/callLeadConvergence.test.ts` | unit |
 | Form Fill flip shares one execution and session | `leads/duplicateLead.service.test.ts` | unit |
 | Duplicate wins, keeps bad reasons | `leads/callLeadReportingDisposition.test.ts` | unit |
 | `hasFormFillForCallLead` at create, both directions, drain, company scope | `ops/call-billing-review/replica.ts` | replica (not run) |
