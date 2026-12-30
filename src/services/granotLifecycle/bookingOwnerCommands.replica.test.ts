@@ -608,8 +608,6 @@ test("[AC-R9] Confirm Cancellation succeeds only for AC-R3 posture and replays",
   const flags = {
     ...GRANOT_LIFECYCLE_FLAG_DEFAULTS,
     booking_commands_enabled: true,
-    release_commands_enabled: false,
-    release_cases_enabled: false,
   };
   const command = cancelCommand(fixture.caseId, "ok");
   const result = await confirmCancellation(command, { flags });
@@ -636,6 +634,27 @@ test("[AC-R9] Confirm Cancellation succeeds only for AC-R3 posture and replays",
   assert.equal(replay.outcome, "cancellation_created");
   assert.equal(replay.command_execution_id, result.command_execution_id);
   assert.equal(await CancelledLead.countDocuments({ booked_lead: fixture.bookingId }), 1);
+});
+
+test("[AC-32] Cancellation rolls back after every write boundary", async (t) => {
+  if (!(await replicaReady(t))) return;
+  const flags = { ...GRANOT_LIFECYCLE_FLAG_DEFAULTS, booking_commands_enabled: true };
+  for (const failure of ["booking", "cancellation", "lead", "changes", "case", "outbox"] as const) {
+    const fixture = await seedBookingCase({ mode: "review_existing_booking", latestAction: "release" });
+    await assert.rejects(
+      confirmCancellation(cancelCommand(fixture.caseId, `rollback-${failure}`), { flags, test_fail_after: failure }),
+      new RegExp(`INJECTED_FAILURE_AFTER_${failure.toUpperCase()}`),
+    );
+    const [booking, lead, caseRow] = await Promise.all([
+      BookedLead.findById(fixture.bookingId).lean().exec(),
+      getFormLeadModel().findById(fixture.leadId).lean().exec(),
+      getGranotBookingReconciliationCaseModel().findById(fixture.caseId).lean().exec(),
+    ]);
+    assert.deepEqual([booking?.cancelled, lead?.cancelled, caseRow?.state], [undefined, undefined, "open"], failure);
+    assert.equal(await CancelledLead.countDocuments({ booked_lead: fixture.bookingId }), 0, failure);
+    assert.equal(await DomainCommandExecution.countDocuments({ "provenance.case_id": String(fixture.caseId) }), 0, failure);
+    assert.equal(await getEntityChangeModel().countDocuments({ "provenance.case_id": fixture.caseId }), 0, failure);
+  }
 });
 
 test("[AC-R9] create-missing + latest Release writes no Cancellation", async (t) => {

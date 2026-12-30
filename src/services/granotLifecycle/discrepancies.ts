@@ -27,11 +27,9 @@ import { canonicalJson } from "../durableWork/checksum";
 import {
   classifyBookingReconciliation,
   createMongoBookingReconciliationStore,
+  releaseDiscrepancyReason,
+  type BookingReconciliationCurrentContext,
 } from "./bookingReconciliation";
-import {
-  classifyReleaseReconciliation,
-  createMongoReleaseReconciliationStore,
-} from "./releaseReconciliation";
 import type { EvaluatedGate } from "./sourcePolicy";
 import type {
   EntityRef,
@@ -347,51 +345,14 @@ export function createMongoDiscrepancyStore(): DiscrepancyPersistenceStore {
   return {
     withTransaction,
     async loadCurrentContext(kind, observationId, session) {
-      if (kind === "booking") {
-        const current = await createMongoBookingReconciliationStore()
-          .loadCurrentContext(observationId, session);
-        const classification = classifyBookingReconciliation(current);
-        const target = current.identity.target;
-        const cancellation = current.booking?.officially_cancelled && current.booking.id
-          ? await CancelledLead.findOne({ booked_lead: toObjectId(current.booking.id) })
-              .session(session)
-              .select({ _id: 1 })
-              .lean()
-              .exec()
-          : null;
-        return {
-          observation_id: current.observation_id,
-          receipt_id: current.receipt_id,
-          normalized_job_no: current.normalized_job_no ?? "",
-          captured_at: current.captured_at,
-          action: current.booking_action === "booked" ? "booked" : "priority_5",
-          classified_reason_code:
-            classification.kind === "booking_discrepancy_required"
-              ? classification.reason_code
-              : undefined,
-          record_link_id: current.record_link_id,
-          lead_ref:
-            target && (target.model === "FormLead" || target.model === "CallLead")
-              ? { model: target.model, id: target.id }
-              : undefined,
-          booking_id: current.booking?.id,
-          cancellation_id: cancellation ? String(cancellation._id) : undefined,
-        };
-      }
-      const current = await createMongoReleaseReconciliationStore()
+      const current = await createMongoBookingReconciliationStore()
         .loadCurrentContext(observationId, session);
-      const classification = classifyReleaseReconciliation(current);
       const target = current.identity.target;
-      return {
+      const snapshot = {
         observation_id: current.observation_id,
         receipt_id: current.receipt_id,
         normalized_job_no: current.normalized_job_no ?? "",
         captured_at: current.captured_at,
-        action: "release",
-        classified_reason_code:
-          classification.kind === "release_discrepancy_required"
-            ? classification.reason_code
-            : undefined,
         record_link_id: current.record_link_id,
         lead_ref:
           target && (target.model === "FormLead" || target.model === "CallLead")
@@ -399,6 +360,18 @@ export function createMongoDiscrepancyStore(): DiscrepancyPersistenceStore {
             : undefined,
         booking_id: current.booking?.id,
         cancellation_id: current.booking?.cancellation_id,
+      };
+      if (kind === "release") {
+        return { ...snapshot, action: "release", classified_reason_code: classifyReleaseDiscrepancy(current) };
+      }
+      const classification = classifyBookingReconciliation(current);
+      return {
+        ...snapshot,
+        action: current.booking_action === "booked" ? "booked" : "priority_5",
+        classified_reason_code:
+          classification.kind === "booking_discrepancy_required"
+            ? classification.reason_code
+            : undefined,
       };
     },
     async findOpen(kind, fingerprint, session) {
@@ -449,6 +422,16 @@ export function createMongoDiscrepancyStore(): DiscrepancyPersistenceStore {
       await pointReceiptToDecision(receiptId, decision._id, session);
     },
   };
+}
+
+/** What still conflicts for a Release. A cancelled booking, or a booking with a clear identity, does not. */
+function classifyReleaseDiscrepancy(
+  context: BookingReconciliationCurrentContext,
+): GranotDiscrepancyReasonCode | undefined {
+  if (!context.normalized_job_no || context.booking_action !== "release") return undefined;
+  if (context.booking?.officially_cancelled) return undefined;
+  if (context.identity.outcome === "conflict") return releaseDiscrepancyReason(context.identity.reason_code);
+  return context.booking ? undefined : "release_without_vantage_booking";
 }
 
 function discrepancyModel(kind: "booking" | "release") {

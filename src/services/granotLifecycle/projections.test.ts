@@ -43,7 +43,6 @@ test("[AC-R3] capabilities matrix follows spec §7 and hides Confirm Cancellatio
     latest_action: "release",
     booking_commands_enabled: true,
     referral_booking_enabled: false,
-    release_commands_enabled: false,
   });
   assert.equal(reviewRelease.commands, true);
   assert.equal(reviewRelease.confirm_cancellation, true);
@@ -55,7 +54,6 @@ test("[AC-R3] capabilities matrix follows spec §7 and hides Confirm Cancellatio
     latest_action: "booked",
     booking_commands_enabled: true,
     referral_booking_enabled: false,
-    release_commands_enabled: false,
   });
   assert.equal(reviewBooked.commands, true);
   assert.equal(reviewBooked.confirm_cancellation, false);
@@ -67,7 +65,6 @@ test("[AC-R3] capabilities matrix follows spec §7 and hides Confirm Cancellatio
     latest_action: "release",
     booking_commands_enabled: true,
     referral_booking_enabled: false,
-    release_commands_enabled: false,
   });
   assert.equal(createMissingRelease.commands, true);
   assert.equal(createMissingRelease.confirm_cancellation, false);
@@ -79,7 +76,6 @@ test("[AC-R3] capabilities matrix follows spec §7 and hides Confirm Cancellatio
     latest_action: "release",
     booking_commands_enabled: true,
     referral_booking_enabled: true,
-    release_commands_enabled: false,
   });
   assert.equal(createReferralRelease.commands, true);
   assert.equal(createReferralRelease.confirm_cancellation, false);
@@ -91,7 +87,6 @@ test("[AC-R3] capabilities matrix follows spec §7 and hides Confirm Cancellatio
     latest_action: "release",
     booking_commands_enabled: false,
     referral_booking_enabled: false,
-    release_commands_enabled: true,
   });
   assert.equal(commandsOff.commands, false);
   assert.equal(commandsOff.confirm_cancellation, false);
@@ -103,7 +98,6 @@ test("[AC-R3] capabilities matrix follows spec §7 and hides Confirm Cancellatio
     latest_action: "release",
     booking_commands_enabled: true,
     referral_booking_enabled: false,
-    release_commands_enabled: false,
   });
   assert.equal(resolved.commands, false);
   assert.equal(resolved.confirm_cancellation, false);
@@ -115,7 +109,6 @@ test("[AC-R3] capabilities matrix follows spec §7 and hides Confirm Cancellatio
     latest_action: "priority_5",
     booking_commands_enabled: true,
     referral_booking_enabled: false,
-    release_commands_enabled: false,
   });
   assert.equal(historicalPriority.commands, true);
   assert.equal(historicalPriority.confirm_cancellation, false);
