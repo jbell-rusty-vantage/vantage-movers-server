@@ -20,7 +20,7 @@ generated:
   at: 2026-10-04T00:00:00Z
 ---
 
-**Status: retired.** Retired by server-admin slimming (2026-10). Contract: [slimming specification](../../server-admin-slimming/SPECIFICATION.md). Execution record: [ledger](../../server-admin-slimming/LEDGER.md). Do not build on this capability; nothing in `src/` implements it any more.
+**Status: retired.** Retired by server-admin slimming (2026-10). Contract: slimming specification. Execution record: ledger. Do not build on this capability; nothing in `src/` implements it any more.
 
 # Move assessment step, projection, reads and presentation (retired)
 
@@ -37,7 +37,7 @@ Move assessment scored a move from call evidence and exposed current/versioned a
 
 ## Stored data
 
-`intelligence_owner_assessments` and `move_assessment_artifacts` are in the exclusive drop manifest ([DELETION-MANIFEST.md](../../server-admin-slimming/DELETION-MANIFEST.md)).
+`intelligence_owner_assessments` and `move_assessment_artifacts` are in the exclusive drop manifest (DELETION-MANIFEST.md).
 
 ## Previous body
 

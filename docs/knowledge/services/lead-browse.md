@@ -25,10 +25,9 @@ generated:
   by: process:docs-keeper
   at: 2026-09-04T20:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/search/formLeadBrowse.service.ts`, `callLeadBrowse.service.ts`, `leadBrowseShared.ts`  
-**Domain terms used:** [Form Lead](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [Lead ID](../../../../CONTEXT.md), [Admin Dashboard (extension search workspace)](../../../../CONTEXT.md)
+**Domain terms used:** [Form Lead](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [Lead ID](../../operations/shared-glossary.md), [Admin Dashboard (extension search workspace)](../../operations/shared-glossary.md)
 
 # Lead Browse
 

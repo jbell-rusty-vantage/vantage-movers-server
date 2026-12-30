@@ -24,14 +24,14 @@ generated:
   by: process:docs-keeper
   at: 2026-09-01T18:20:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Authority (owner surface retired):** [`release-into-booking-intake.md`](./release-into-booking-intake.md). New Release evidence is booking-case work in [`booking-reconciliation.md`](./booking-reconciliation.md). FINAL SPEC still wins on identity-conflict discrepancy reasons.  
 **Primary code:** `src/services/granotLifecycle/releaseReconciliation.ts`, `src/models/GranotReleaseReconciliationCase.ts`, `src/services/granotLifecycle/releaseOwnerCommands.ts`, `scripts/migrations/granot-lifecycle-release-cases-into-booking-intake.ts`  
-**Domain terms used:** [Granot Release Reconciliation Case](../../../../CONTEXT.md), [Granot Booking Reconciliation Case](../../../../CONTEXT.md), [Confirm Granot Cancellation](../../../../CONTEXT.md), [Synchronization Decision](../../../../CONTEXT.md), [Granot Observation](../../../../CONTEXT.md)
+**Domain terms used:** [Granot Release Reconciliation Case](../../operations/shared-glossary.md), [Granot Booking Reconciliation Case](../../operations/shared-glossary.md), [Confirm Granot Cancellation](../../operations/shared-glossary.md), [Synchronization Decision](../../operations/shared-glossary.md), [Granot Observation](../../operations/shared-glossary.md)
 
 # Granot Release reconciliation
 
-**Role:** Historical only. A [Granot Release Reconciliation Case](../../../../CONTEXT.md) is a retired owner work item. The processor no longer opens or refreshes these cases. New Release Granot Observations land on the [Granot Booking Reconciliation Case](../../../../CONTEXT.md). Existing rows stay readable for audit. They are not a Cancellation and never auto-cancelled. Conflict classifications for identity still persist as [Granot Release Discrepancy](../../../../CONTEXT.md) rows through the processor (`discrepancies.ts`), not through this module.
+**Role:** Historical only. A [Granot Release Reconciliation Case](../../operations/shared-glossary.md) is a retired owner work item. The processor no longer opens or refreshes these cases. New Release Granot Observations land on the [Granot Booking Reconciliation Case](../../operations/shared-glossary.md). Existing rows stay readable for audit. They are not a Cancellation and never auto-cancelled. Conflict classifications for identity still persist as [Granot Release Discrepancy](../../operations/shared-glossary.md) rows through the processor (`discrepancies.ts`), not through this module.
 
 ## Owner surface retired
 

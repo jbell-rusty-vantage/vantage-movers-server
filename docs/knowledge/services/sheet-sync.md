@@ -44,10 +44,9 @@ generated:
   by: process:docs-keeper
   at: 2026-11-19T23:30:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/sheetSync/`  
-**Domain terms used:** [Sheet Sync](../../../../CONTEXT.md), [Booking Chain](../../../../CONTEXT.md), [Cancellation Chain](../../../../CONTEXT.md), [No-Sync Lead](../../../../CONTEXT.md), [Unmatched Call Lead](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md), [Reporting Sheets](../../../../CONTEXT.md), [Master Sheets](../../../../CONTEXT.md)
+**Domain terms used:** [Sheet Sync](../../operations/shared-glossary.md), [Booking Chain](../../operations/shared-glossary.md), [Cancellation Chain](../../operations/shared-glossary.md), [No-Sync Lead](../../operations/shared-glossary.md), [Unmatched Call Lead](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md), [Reporting Sheets](../../operations/shared-glossary.md), [Master Sheets](../../operations/shared-glossary.md)
 
 # Sheet Sync (`sheetSync/`)
 

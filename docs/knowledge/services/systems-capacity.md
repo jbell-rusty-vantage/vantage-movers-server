@@ -36,7 +36,7 @@ generated:
   by: agent:claude-code
   at: 2026-10-07T18:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)
 **Design:** workspace `dashboard-redesign-proposal/11b-systems-and-health-reduced.md` (Owner request 2026-10-07; its
 own sidebar tab at `/systems`, not a Setup section).
 **Related:** [sheet-sync.md](./sheet-sync.md) (the queue whose stuck jobs turn a sheet card red),

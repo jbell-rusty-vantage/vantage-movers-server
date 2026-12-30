@@ -26,10 +26,9 @@ generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T02:54:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/cancellations/cancelledLead.service.ts`, `cancellationResolver.ts`, `cancellationCorrelationSnapshots.ts`  
-**Domain terms used:** [Cancellation](../../../../CONTEXT.md), [Booking](../../../../CONTEXT.md), [Cancellation Chain](../../../../CONTEXT.md), [Sheet Sync](../../../../CONTEXT.md), [Referral Booking](../../../../CONTEXT.md), [Agent](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md)
+**Domain terms used:** [Cancellation](../../operations/shared-glossary.md), [Booking](../../operations/shared-glossary.md), [Cancellation Chain](../../operations/shared-glossary.md), [Sheet Sync](../../operations/shared-glossary.md), [Referral Booking](../../operations/shared-glossary.md), [Agent](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md)
 
 # Cancelled Lead Service
 

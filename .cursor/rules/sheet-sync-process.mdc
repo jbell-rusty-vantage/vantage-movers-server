@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Google Sheets Sync Process
 
-Owner invariants (tabs, projections, outbox, drain): [`sheet-sync.md`](../../docs/knowledge/services/sheet-sync.md), [`google-sheets.md`](../../docs/knowledge/services/google-sheets.md). Canonical commands: [`domain-commands.md`](../../docs/knowledge/services/domain-commands.md). Ordinary [No-Sync Lead](../../../CONTEXT.md) (`noSyncAppliesToNormalTabs` in `src/services/sheetSync/noSyncLead.ts`) suppresses ordinary lead upserts; ordinary Forms delete normal Forms rows, while ordinary Calls clean Calls, Duplicate Calls and Bad Call Leads; effective duplicate/bad exceptions still project. [Unmatched Call Lead](../../../CONTEXT.md) stays a separate empty-plan skip (`created_on_unmatched`). Call disposition is shared through `leads/callLeadReportingDisposition.ts`, and direct facade entry points enforce qualification.
+Owner invariants (tabs, projections, outbox, drain): [`sheet-sync.md`](../../docs/knowledge/services/sheet-sync.md), [`google-sheets.md`](../../docs/knowledge/services/google-sheets.md). Canonical commands: [`domain-commands.md`](../../docs/knowledge/services/domain-commands.md). Ordinary [No-Sync Lead](../../docs/operations/shared-glossary.md) (`noSyncAppliesToNormalTabs` in `src/services/sheetSync/noSyncLead.ts`) suppresses ordinary lead upserts; ordinary Forms delete normal Forms rows, while ordinary Calls clean Calls, Duplicate Calls and Bad Call Leads; effective duplicate/bad exceptions still project. [Unmatched Call Lead](../../docs/operations/shared-glossary.md) stays a separate empty-plan skip (`created_on_unmatched`). Call disposition is shared through `leads/callLeadReportingDisposition.ts`, and direct facade entry points enforce qualification.
 
 ## Env, modes, quotas
 

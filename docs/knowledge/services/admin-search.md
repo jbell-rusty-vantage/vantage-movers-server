@@ -26,10 +26,9 @@ generated:
   by: process:docs-keeper
   at: 2026-09-04T21:50:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/admin/adminSearch.service.ts`  
-**Domain terms used:** [Admin Dashboard](../../../../CONTEXT.md), [Lead ID](../../../../CONTEXT.md), [Form Lead](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [No-Sync Lead](../../../../CONTEXT.md), [Booking](../../../../CONTEXT.md), [Cancellation](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md)
+**Domain terms used:** [Admin Dashboard](../../operations/shared-glossary.md), [Lead ID](../../operations/shared-glossary.md), [Form Lead](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [No-Sync Lead](../../operations/shared-glossary.md), [Booking](../../operations/shared-glossary.md), [Cancellation](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md)
 
 # Admin Search Service
 

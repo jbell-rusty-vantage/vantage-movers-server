@@ -23,9 +23,9 @@ generated:
   by: process:docs-keeper
   at: 2026-09-04T20:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/granotLifecycle/extensionApply.ts`, `src/services/granotLifecycle/capture.ts`, `src/routes/extension-granot-apply.routes.ts`, `src/validation/v1/granotLifecycle.validation.ts`  
-**Domain terms used:** [Granot Observation Receipt](../../../../CONTEXT.md), [Observation Channel](../../../../CONTEXT.md), [Synchronization Decision](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md)
+**Domain terms used:** [Granot Observation Receipt](../../operations/shared-glossary.md), [Observation Channel](../../operations/shared-glossary.md), [Synchronization Decision](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md)
 
 # Browser-extension receipt apply (`granotLifecycle/extensionApply`)
 

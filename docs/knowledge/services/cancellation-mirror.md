@@ -23,10 +23,9 @@ generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T02:54:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/cancellations/cancellationMirror.service.ts`  
-**Domain terms used:** [Cancellation](../../../../CONTEXT.md), [Booking](../../../../CONTEXT.md), [Form Lead](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [Sheet Sync](../../../../CONTEXT.md)
+**Domain terms used:** [Cancellation](../../operations/shared-glossary.md), [Booking](../../operations/shared-glossary.md), [Form Lead](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [Sheet Sync](../../operations/shared-glossary.md)
 
 # Cancellation Mirror Service
 

@@ -27,18 +27,17 @@ generated:
   by: process:docs-keeper
   at: 2026-09-04T21:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/extensionUsers/extensionUsers.service.ts`  
-**Domain terms used:** [Extension User](../../../../CONTEXT.md), [Owner](../../../../CONTEXT.md), [Sales](../../../../CONTEXT.md), [Customer Service](../../../../CONTEXT.md), [Employee](../../../../CONTEXT.md), [Enrichment](../../../../CONTEXT.md), [Binding Estimate Fee](../../../../CONTEXT.md), [Tariff Adjustment](../../../../CONTEXT.md), [Admin Dashboard](../../../../CONTEXT.md)
+**Domain terms used:** [Extension User](../../operations/shared-glossary.md), [Owner](../../operations/shared-glossary.md), [Sales](../../operations/shared-glossary.md), [Customer Service](../../operations/shared-glossary.md), [Employee](../../operations/shared-glossary.md), [Enrichment](../../operations/shared-glossary.md), [Binding Estimate Fee](../../operations/shared-glossary.md), [Tariff Adjustment](../../operations/shared-glossary.md), [Admin Dashboard](../../operations/shared-glossary.md)
 
 # Extension Users
 
 **System of record:** MongoDB `extension_users`.
 
-**Role:** [Admin Dashboard](../../../../CONTEXT.md) create, list, edit, and delete of [Extension User](../../../../CONTEXT.md) logins. Does not authenticate the Granot browser extension (`POST /api/v1/extension/auth/login`). Does not create an Agent. Does not run [Enrichment](../../../../CONTEXT.md), [Binding Estimate Fee](../../../../CONTEXT.md), or [Tariff Adjustment](../../../../CONTEXT.md).
+**Role:** [Admin Dashboard](../../operations/shared-glossary.md) create, list, edit, and delete of [Extension User](../../operations/shared-glossary.md) logins. Does not authenticate the Granot browser extension (`POST /api/v1/extension/auth/login`). Does not create an Agent. Does not run [Enrichment](../../operations/shared-glossary.md), [Binding Estimate Fee](../../operations/shared-glossary.md), or [Tariff Adjustment](../../operations/shared-glossary.md).
 
-Stored field is `roles: Array<"owner" | "sales" | "customer_service">`. At least one. Unique values. Canonical persist order: owner, sales, customer_service. Writes never store `employee`. Dual-read leftover singular `role`: leftover [Employee](../../../../CONTEXT.md) → `["sales", "customer_service"]`; leftover current role → `[role]`. Access is the union of held roles — meanings stay in the glossary: [Owner](../../../../CONTEXT.md), [Sales](../../../../CONTEXT.md), [Customer Service](../../../../CONTEXT.md), [Employee](../../../../CONTEXT.md) (retired).
+Stored field is `roles: Array<"owner" | "sales" | "customer_service">`. At least one. Unique values. Canonical persist order: owner, sales, customer_service. Writes never store `employee`. Dual-read leftover singular `role`: leftover [Employee](../../operations/shared-glossary.md) → `["sales", "customer_service"]`; leftover current role → `[role]`. Access is the union of held roles — meanings stay in the glossary: [Owner](../../operations/shared-glossary.md), [Sales](../../operations/shared-glossary.md), [Customer Service](../../operations/shared-glossary.md), [Employee](../../operations/shared-glossary.md) (retired).
 
 ## HTTP
 

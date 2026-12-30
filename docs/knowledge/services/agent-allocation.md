@@ -24,10 +24,9 @@ generated:
   by: process:docs-keeper
   at: 2026-08-24T18:20:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/agents/agentAllocation.service.ts`  
-**Domain terms used:** [Agent Allocation](../../../../CONTEXT.md), [Agent](../../../../CONTEXT.md), [Active Agent](../../../../CONTEXT.md), [Binder](../../../../CONTEXT.md), [Booking](../../../../CONTEXT.md), [Cancellation](../../../../CONTEXT.md)
+**Domain terms used:** [Agent Allocation](../../operations/shared-glossary.md), [Agent](../../operations/shared-glossary.md), [Active Agent](../../operations/shared-glossary.md), [Binder](../../operations/shared-glossary.md), [Booking](../../operations/shared-glossary.md), [Cancellation](../../operations/shared-glossary.md)
 
 # Agent Allocation Service
 

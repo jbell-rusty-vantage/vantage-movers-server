@@ -29,10 +29,9 @@ generated:
   by: process:docs-keeper
   at: 2026-09-04T20:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/leads/callLead.service.ts`, `src/services/leads/leadIngestionProvenance.ts`, `src/services/leads/leadCplResolution.ts`  
-**Domain terms used:** [Call Lead](../../../../CONTEXT.md), [Call Lead Ingestion](../../../../CONTEXT.md), [Call Qualification](../../../../CONTEXT.md), [Duplicate Lead](../../../../CONTEXT.md), [No-Sync Lead](../../../../CONTEXT.md), [Unmatched Call Lead](../../../../CONTEXT.md), [Form Fill](../../../../CONTEXT.md), [CPL](../../../../CONTEXT.md), [Sheet Sync](../../../../CONTEXT.md), [Caller Match Key](../../../../CONTEXT.md), [Lead ID](../../../../CONTEXT.md), [Source Granularity](../../../../CONTEXT.md), [RingCentral Call Adoption](../../../../CONTEXT.md), [Ingestion Origin](../../../../CONTEXT.md)
+**Domain terms used:** [Call Lead](../../operations/shared-glossary.md), [Call Lead Ingestion](../../operations/shared-glossary.md), [Call Qualification](../../operations/shared-glossary.md), [Duplicate Lead](../../operations/shared-glossary.md), [No-Sync Lead](../../operations/shared-glossary.md), [Unmatched Call Lead](../../operations/shared-glossary.md), [Form Fill](../../operations/shared-glossary.md), [CPL](../../operations/shared-glossary.md), [Sheet Sync](../../operations/shared-glossary.md), [Caller Match Key](../../operations/shared-glossary.md), [Lead ID](../../operations/shared-glossary.md), [Source Granularity](../../operations/shared-glossary.md), [RingCentral Call Adoption](../../operations/shared-glossary.md), [Ingestion Origin](../../operations/shared-glossary.md)
 
 # Call Lead Service
 

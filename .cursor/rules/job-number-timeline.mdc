@@ -15,7 +15,7 @@ Service doc:
 ## Workspace
 
 Enhancement work is the delivery pack
-[`docs/job-number-timeline/README.md`](../../docs/job-number-timeline/README.md).
+`docs/job-number-timeline/README.md`.
 Start there → `AGENT-PROTOCOL.md` → `PROGRESS.md`. There is no
 `ready` issue. Specification wins on additive behavior; the prototype
 spec wins on event truth, correlation, and masking.

@@ -1,6 +1,6 @@
 # Live collection configuration register
 
-Read-only inventory at 2026-11-17T01:13:38.244Z (November 16, New York). Allocation is compressed collection + indexes, not logical BSON or guaranteed reclaim. All 127 collections and 610 indexes are recorded in [inventory.json](evidence/inventory.json). Proposed policies below are recommendations, not applied configuration. Four validators belong to Operations pricing; the shared database is not exclusively main-server-owned.
+Read-only inventory at 2026-11-17T01:13:38.244Z (November 16, New York). Allocation is compressed collection + indexes, not logical BSON or guaranteed reclaim. All 127 collections and 610 indexes are recorded in inventory.json. Proposed policies below are recommendations, not applied configuration. Four validators belong to Operations pricing; the shared database is not exclusively main-server-owned.
 
 | Collection | Documents | Allocated MB | Index MB | Live TTL field / seconds | Proposed treatment |
 |---|---:|---:|---:|---|---|

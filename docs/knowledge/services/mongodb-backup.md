@@ -29,10 +29,9 @@ generated:
   by: process:docs-keeper
   at: 2026-09-01T18:40:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `ops/cloud/mongodb-backup/backup.mjs`  
-**Domain terms used:** [System of Record](../../../../CONTEXT.md)  
+**Domain terms used:** [System of Record](../../operations/shared-glossary.md)  
 **Operator playbook:** [`../../mongodb-backup-automation/README.md`](../../mongodb-backup-automation/README.md)  
 **Related rule:** [`mongodb-backup.mdc`](../../../.cursor/rules/mongodb-backup.mdc)
 
@@ -48,7 +47,7 @@ generated:
 >
 > **Deleted:** the Cloud Scheduler job, the Cloud Run job, the 2 Cloud Monitoring alert policies and their email channel. The bucket `gs://vantage-mongodb-backups-496816` stays, because it holds document-retirement archives (`history/`, `service-retirement/`). To restore, use Atlas: Backup → Restore or Download, or `atlas backups restores start`. Never restore into production.
 
-**Role:** Protect the production [System of Record](../../../../CONTEXT.md) (`vantagemovers`) with a daily logical `mongodump`. Archives live in **Google Cloud Storage** in project `vantage-sheets-496816`. This is not AWS S3, not Vercel Blob, and not the existing Sheets bucket `gs://vantage-sheets-496816/`.
+**Role:** Protect the production [System of Record](../../operations/shared-glossary.md) (`vantagemovers`) with a daily logical `mongodump`. Archives live in **Google Cloud Storage** in project `vantage-sheets-496816`. This is not AWS S3, not Vercel Blob, and not the existing Sheets bucket `gs://vantage-sheets-496816/`.
 
 Atlas may run on AWS. That is MongoDB Atlas hosting. Backup objects are `gs://vantage-mongodb-backups-496816/...`.
 
@@ -97,5 +96,5 @@ Local package tests: `cd ops/cloud/mongodb-backup && npm test` (fakes only).
 ## Not this service
 
 - Application Mongo writes, Sheet Sync, Reporting, or Granot lifecycle
-- `testvantagemovers` dumps. The historical database `vantagemovershistorical` no longer exists: the server/admin slimming purge dropped it on 2026-10-04 after its own verified backup ([DATA-AND-STORAGE.md](../../server-admin-slimming/DATA-AND-STORAGE.md), [LEDGER.md](../../server-admin-slimming/LEDGER.md) Cutover). // pragma: allowlist secret
+- `testvantagemovers` dumps. The historical database `vantagemovershistorical` no longer exists: the server/admin slimming purge dropped it on 2026-10-04 after its own verified backup (DATA-AND-STORAGE.md, LEDGER.md Cutover). // pragma: allowlist secret
 - Widening the Atlas IP allowlist or adding VPC/NAT (owner approval; changes cost)
