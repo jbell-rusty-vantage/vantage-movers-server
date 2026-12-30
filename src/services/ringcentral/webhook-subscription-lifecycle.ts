@@ -292,16 +292,6 @@ export function parseSubscriptionRecord(raw: unknown, now: Date): SubscriptionRe
 // Validation echo (pure)
 // ---------------------------------------------------------------------------
 
-/**
- * RingCentral validates a webhook address by sending `Validation-Token`; the
- * receiver must echo it back on a 200 within a few seconds. The route already
- * does this; this helper is the testable statement of that rule.
- */
-export function validationEchoHeaders(validationToken: string | null | undefined): Record<string, string> {
-  const token = validationToken?.trim();
-  return token ? { "Validation-Token": token } : {};
-}
-
 // ---------------------------------------------------------------------------
 // Classification and plan (pure over provided records)
 // ---------------------------------------------------------------------------

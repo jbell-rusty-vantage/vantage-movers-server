@@ -1,4 +1,4 @@
-import type { DurableCheckpoint, LeaseToken } from "./types";
+import type { DurableCheckpoint } from "./types";
 
 export class NonMonotonicCheckpointError extends Error {
   readonly code = "NON_MONOTONIC_CHECKPOINT";
@@ -36,40 +36,6 @@ export function assertCheckpointAdvance(
       "Checkpoint completed_units cannot decrease.",
     );
   }
-}
-
-export function buildCheckpointCompareAndSet(input: {
-  run_id: string;
-  lease: LeaseToken;
-  current_version: number | null;
-  next: DurableCheckpoint;
-  now: Date;
-}): {
-  filter: Record<string, unknown>;
-  update: Record<string, unknown>;
-} {
-  const expectedVersion =
-    input.current_version === null
-      ? { $in: [null, 0] }
-      : input.current_version;
-  if (
-    input.current_version !== null &&
-    input.next.version <= input.current_version
-  ) {
-    throw new NonMonotonicCheckpointError(
-      "Checkpoint version must strictly increase.",
-    );
-  }
-  return {
-    filter: {
-      _id: input.run_id,
-      lease_owner: input.lease.owner,
-      lease_epoch: input.lease.epoch,
-      leased_until: { $gt: input.now },
-      "checkpoint.version": expectedVersion,
-    },
-    update: { $set: { checkpoint: input.next } },
-  };
 }
 
 export function assertMonotonicCounters(

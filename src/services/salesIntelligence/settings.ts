@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { CSI_FLAGS, csiFlag } from "../../config/domain/salesIntelligence";
 import { getSalesIntelligencePolicyPointerModel } from "../../models/SalesIntelligencePolicyPointer";
 import { getSalesIntelligencePolicyVersionModel } from "../../models/SalesIntelligencePolicyVersion";
@@ -6,10 +6,6 @@ import { csiSettingsCommandSchema, csiStoredPolicySchema } from "../../validatio
 import { CsiError, type CsiActor } from "./auth";
 import { csiSettingsReadDtoSchema, type CsiSettingsReadDto } from "./dto";
 import { defaultCsiPolicy, initializeCsiPolicy, updateCsiPolicy } from "./policy";
-
-export function nextPolicyVersion(now = new Date()) {
-  return `csi-policy-${now.toISOString()}-${randomBytes(4).toString("hex")}`;
-}
 
 /** Stable per Idempotency-Key so a lost-response retry does not rewrite the payload hash. */
 export function policyVersionForCommand(idempotency_key: string) {

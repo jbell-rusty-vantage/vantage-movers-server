@@ -5,7 +5,6 @@ import {
   readGranotLifecycleAlertRows,
 } from "./healthState";
 import {
-  GRANOT_LIFECYCLE_ALERT_CODES,
   emitGranotLifecycleEvent,
   type GranotLifecycleAlertCode,
 } from "./observability";
@@ -264,8 +263,4 @@ export async function persistGranotLifecycleAlertTransitions(
   } catch {
     // Alert persistence is best-effort and cannot pause capture/processing.
   }
-}
-
-export function alertCatalogFrozen(): readonly GranotLifecycleAlertCode[] {
-  return GRANOT_LIFECYCLE_ALERT_CODES;
 }

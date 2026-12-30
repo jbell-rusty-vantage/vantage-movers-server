@@ -15,8 +15,6 @@ import { toNudgeDto, type NudgeRow } from "./reads";
 
 export type NudgeCommandInput = { actor: CsiActor; idempotency_key: string; body: unknown };
 export type NudgeDependencies = { adapter?: NudgeAdapter };
-export type NudgePreviewDto = Awaited<ReturnType<typeof previewNudge>>["data"];
-export type NudgeSendDto = Awaited<ReturnType<typeof sendNudge>>;
 function validateInput(input: NudgeCommandInput) {
   assertTrustedActor(input.actor, "owner");
   if (!input.idempotency_key.trim() || input.idempotency_key.length > 200) throw new CsiError("INVALID_INPUT");

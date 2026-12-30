@@ -1,5 +1,5 @@
 import type { RegistryActorContext } from "../operationsRegistry/types";
-import type { DurableActor, DurableAuditEnvelope } from "./types";
+import type { DurableActor } from "./types";
 
 const SENSITIVE_KEY =
   /authorization|cookie|credential|password|secret|token|api[_-]?key|refresh|raw[_-]?row|report[_-]?row/i;
@@ -84,24 +84,6 @@ export function createRingCentralCallIngestActor(
     actor_role: "system",
     request_id: requestId,
     origin: "ringcentral",
-  };
-}
-
-export function createDurableAuditEnvelope(input: {
-  actor: DurableActor;
-  initiator: DurableActor;
-  run_id?: string | null;
-  command_id?: string | null;
-  source_receipt_id?: string | null;
-  occurred_at: Date;
-}): DurableAuditEnvelope {
-  return {
-    actor: input.actor,
-    initiator: input.initiator,
-    run_id: input.run_id ?? null,
-    command_id: input.command_id ?? null,
-    source_receipt_id: input.source_receipt_id ?? null,
-    occurred_at: input.occurred_at,
   };
 }
 

@@ -32,4 +32,4 @@ export {
   type VerifiedAccessToken,
   type VerifiedRefreshToken,
 } from "./tokens";
-export type { AuthTokens, ExtensionRole, PublicExtensionUser } from "./types";
+export type { AuthTokens, PublicExtensionUser } from "./types";

@@ -45,8 +45,6 @@ export const CRM_SOURCE_LABELS = [
   "Paid Overflow",
 ] as const;
 
-export type CrmSourceLabel = (typeof CRM_SOURCE_LABELS)[number];
-
 export const SOURCE_LABEL_TO_COMPANY = {
   "Main Site Forms": "main_site",
   "Main Site Inbounds": "main_site",
@@ -269,12 +267,4 @@ export function getCallLeadSourceCompanyLabel(sourceCompany: SourceCompany | str
     default:
       return sourceCompany;
   }
-}
-
-/** Granot CRM `label` for a saved form lead (source company + local move type). */
-export function getCrmFormLeadSourceCompanyLabel(
-  sourceCompany: SourceCompany,
-  local: LocalType,
-): CrmSourceLabel {
-  return getFormLeadSourceCompanyLabel(sourceCompany, local) as CrmSourceLabel;
 }

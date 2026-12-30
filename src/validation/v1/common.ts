@@ -15,7 +15,6 @@ import { parseFloridaCalendarDate } from "../../utils/easternTime";
 export const nonEmptyString = z.string().trim().min(1);
 export const optionalString = z.string().trim().optional();
 export const optionalDate = z.coerce.date().optional();
-export const requiredDate = z.coerce.date();
 export const optionalFloridaCalendarDate = z.preprocess((value) => {
   if (value === undefined || value === null || value === "") {
     return undefined;

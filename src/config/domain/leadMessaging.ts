@@ -19,15 +19,6 @@ export const LEAD_MESSAGE_STATUSES = [
 ] as const;
 export type LeadMessageStatus = (typeof LEAD_MESSAGE_STATUSES)[number];
 
-/** Lead Message statuses that count as a successful confirmation text. */
-export const SUCCESSFUL_LEAD_MESSAGE_STATUSES = [
-  "accepted",
-  "sent",
-  "delivered",
-] as const;
-export type SuccessfulLeadMessageStatus =
-  (typeof SUCCESSFUL_LEAD_MESSAGE_STATUSES)[number];
-
 export const LEAD_MESSAGE_PURPOSES = [
   "quote_request_confirmation",
   "granot_lead_created_confirmation",
@@ -45,25 +36,6 @@ export const OUTBOUND_SMS_CONSENT_BASES = [
 export type OutboundSmsConsentBasis = (typeof OUTBOUND_SMS_CONSENT_BASES)[number];
 
 export const OUTBOUND_SMS_TRIGGERS = ["granot_lead_created"] as const;
-export type OutboundSmsTrigger = (typeof OUTBOUND_SMS_TRIGGERS)[number];
-
-export const LEAD_MESSAGE_PROVIDER_STATUSES = [
-  "accepted",
-  "scheduled",
-  "queued",
-  "sending",
-  "sent",
-  "receiving",
-  "received",
-  "delivered",
-  "undelivered",
-  "failed",
-  "read",
-  "canceled",
-] as const;
-export type LeadMessageProviderStatus =
-  (typeof LEAD_MESSAGE_PROVIDER_STATUSES)[number];
-
 export function getLeadMessagingMode(): LeadMessagingMode {
   const raw = process.env.LEAD_MESSAGING_MODE?.trim().toLowerCase();
   return LEAD_MESSAGING_MODES.includes(raw as LeadMessagingMode)

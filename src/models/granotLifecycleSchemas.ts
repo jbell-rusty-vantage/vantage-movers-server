@@ -359,24 +359,6 @@ export const RECEIVER_AGENT_SOURCES = [
   "ringcentral_rep_call",
 ] as const;
 
-export const LEAD_PROVENANCE_FIELD_NAMES = [
-  "ingestion_origin",
-  "job_no",
-  "normalized_job_no",
-  "granot_priority",
-  "granot_move_size",
-  "granot_service_type",
-  "ingested_contact_snapshot",
-  "granot_contact_snapshot",
-  "ingested_move_snapshot",
-  "current_contact_provenance",
-  "current_move_provenance",
-  "last_accepted_granot_observation",
-  "granot_contact_revision",
-  "last_granot_contact_change",
-  "ringcentral_convergence",
-] as const;
-
 export const PUBLIC_LEAD_FORBIDDEN_LIFECYCLE_FIELDS = [
   "ingestion_origin",
   "external_sheet_review",

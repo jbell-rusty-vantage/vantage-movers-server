@@ -20,11 +20,9 @@ import type {
 } from "./rows.js";
 import {
   JOB_TIMELINE_TYPE_PRIORITY,
-  SUCCESSFUL_LEAD_MESSAGE_STATUSES,
   type JobTimelineAssembleResult,
   type JobTimelineEvent,
   type JobTimelineEventKind,
-  type JobTimelineLeadModel,
   type JobTimelinePage,
   type JobTimelineProofShape,
   type JobTimelineResolvedScope,
@@ -1060,12 +1058,4 @@ export function assembleJobNumberTimeline(
       cancellationViaSnapshot: selectedCancellations.viaSnapshot,
     }),
   };
-}
-
-export function hasSuccessfulLeadMessage(events: JobTimelineEvent[]): boolean {
-  return events.some((row) => {
-    if (row.kind !== "lead_message") return false;
-    const status = String(row.data.status ?? "");
-    return (SUCCESSFUL_LEAD_MESSAGE_STATUSES as readonly string[]).includes(status);
-  });
 }

@@ -86,8 +86,6 @@ export const SHEET_SYNC_RUN_STATUSES = [
   "partial_failure",
   "failed",
 ] as const;
-export type SheetSyncRunStatus = (typeof SHEET_SYNC_RUN_STATUSES)[number];
-
 export const SHEET_SYNC_ATTEMPT_ACTIONS = [
   "lookup",
   "update",
@@ -98,32 +96,7 @@ export const SHEET_SYNC_ATTEMPT_ACTIONS = [
 export type SheetSyncAttemptAction = (typeof SHEET_SYNC_ATTEMPT_ACTIONS)[number];
 
 export const SHEET_SYNC_ATTEMPT_STATUSES = ["synced", "failed", "deferred"] as const;
-export type SheetSyncAttemptStatus = (typeof SHEET_SYNC_ATTEMPT_STATUSES)[number];
-
 export type SheetSyncQuotaOpClass = "read" | "write";
-
-/**
- * Documented Google Sheets API limits (per the published limits page).
- * Service-account calls all count against a single user/service-account, so
- * the per-user budget is the binding constraint for this app. These are the
- * hard ceilings; operational budgets below always stay under them.
- */
-export const GOOGLE_SHEETS_LIMITS = {
-  projectReadsPerMinute: 300,
-  projectWritesPerMinute: 300,
-  userReadsPerMinute: 60,
-  userWritesPerMinute: 60,
-  recommendedMaxPayloadBytes: 2_000_000,
-  maxRequestProcessingSeconds: 180,
-} as const;
-
-function envFlag(name: string, defaultValue: boolean): boolean {
-  const raw = process.env[name]?.trim().toLowerCase();
-  if (raw === undefined || raw === "") {
-    return defaultValue;
-  }
-  return raw === "true" || raw === "1" || raw === "yes" || raw === "on";
-}
 
 function envInt(name: string, defaultValue: number): number {
   const raw = process.env[name]?.trim();
@@ -152,14 +125,6 @@ export function getSheetSyncMode(): SheetSyncMode {
     return raw;
   }
   return "legacy";
-}
-
-export function isSheetSyncQueuedMode(): boolean {
-  return getSheetSyncMode() === "queued";
-}
-
-export function isSheetSyncDisabledMode(): boolean {
-  return getSheetSyncMode() === "disabled";
 }
 
 /**
@@ -192,15 +157,6 @@ export function getSheetSyncQueueTopic(): string {
     return explicit;
   }
   return isProductionVercelEnv() ? "sheet-sync-events" : "sheet-sync-events-dev";
-}
-
-/**
- * The consumer group name for the drainer consumer. A single group keeps one
- * logical worker stream; extra groups would each receive a copy and compete
- * for the same Google quota.
- */
-export function getSheetSyncConsumerGroup(): string {
-  return process.env.SHEET_SYNC_CONSUMER_GROUP?.trim() || "sheet-sync-drainer";
 }
 
 export type SheetSyncBudgets = {

@@ -104,17 +104,6 @@ export const SALES_OUTREACH_CHANNEL_STATUSES = [
   "pending",
   "completed",
 ] as const;
-export const SALES_OUTREACH_STATUS_FLAGS = [
-  "needs_contact",
-  "overdue",
-  "blocked",
-  "pending",
-  "move_date_passed",
-  "move_date_unknown",
-  "job_pending",
-  "advisory_cooldown",
-] as const;
-
 export const SALES_OUTREACH_GOAL_STATES = ["goal", "no_goal_today", "not_on_roster"] as const;
 /**
  * FAST-01 M1 counts every verified outbound external attempt by a reviewed rep; once M2 enrollment
@@ -186,8 +175,6 @@ export const SALES_OUTREACH_COMMAND_KINDS = {
   restriction_confirm: "sales_outreach_restriction_confirm",
   restriction_lift: "sales_outreach_restriction_lift",
 } as const;
-export type SalesOutreachCommandKind = (typeof SALES_OUTREACH_COMMAND_KINDS)[keyof typeof SALES_OUTREACH_COMMAND_KINDS];
-
 /**
  * How the cadence projection is exposed (IMPLEMENTATION-PLAN §6.2): `shadow` computes the full result but
  * reads must not show enforcement labels (overdue/missed); `enforcement` exposes them. Both controls off =
@@ -195,9 +182,6 @@ export type SalesOutreachCommandKind = (typeof SALES_OUTREACH_COMMAND_KINDS)[key
  */
 export const SALES_OUTREACH_CADENCE_EXPOSURES = ["shadow", "enforcement"] as const;
 export type SalesOutreachCadenceExposure = (typeof SALES_OUTREACH_CADENCE_EXPOSURES)[number];
-
-/** Desk restriction channels (the stored CSI restriction uses `text` for SMS). */
-export const SALES_OUTREACH_RESTRICTION_CHANNELS = ["call", "sms"] as const;
 
 /** Queue `state` filter (CONTRACTS "GET /queue"); `needs_contact` is the default. */
 export const SALES_OUTREACH_QUEUE_STATES = ["needs_contact", "all_active", "blocked", "pending"] as const;

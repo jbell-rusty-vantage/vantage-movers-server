@@ -3,7 +3,6 @@ import { getMongoDatabaseName } from "../config/domain/runtime";
 import {
   createGranotDiscrepancyModel,
   type GranotDiscrepancyDocument,
-  type GranotDiscrepancyEvidence,
 } from "./granotDiscrepancyModel";
 
 export const BOOKING_DISCREPANCY_REASON_CODES = [
@@ -14,11 +13,7 @@ export const BOOKING_DISCREPANCY_REASON_CODES = [
   "booked_after_official_cancellation",
 ] as const;
 
-export type GranotBookingDiscrepancyReasonCode =
-  (typeof BOOKING_DISCREPANCY_REASON_CODES)[number];
 export type GranotBookingDiscrepancyDocument = GranotDiscrepancyDocument;
-export type GranotBookingDiscrepancyEvidence = GranotDiscrepancyEvidence;
-
 export const GRANOT_BOOKING_DISCREPANCY_COLLECTION =
   "granot_booking_discrepancies";
 export const GRANOT_BOOKING_DISCREPANCY_MODEL_NAME =

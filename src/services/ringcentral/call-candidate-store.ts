@@ -132,20 +132,6 @@ export async function findRingCentralCallCandidatesByTelephonySessionId(
     .toArray();
 }
 
-/**
- * Pure folder: applies a normalized party event onto the existing per-party
- * candidate (or builds a fresh one). Exported so offline tooling (the
- * workflow test harness) can replay webhook payloads into candidates without
- * a database.
- */
-export function buildRingCentralCandidateDocument(
-  existing: RingCentralCallCandidateDocument | null,
-  event: NormalizedRingCentralPartyEvent,
-  now: Date = new Date(),
-): RingCentralCallCandidateDocument {
-  return buildCandidateDocument(existing, event, now);
-}
-
 function buildCandidateDocument(
   existing: RingCentralCallCandidateDocument | null,
   event: NormalizedRingCentralPartyEvent,

@@ -57,5 +57,3 @@ export const overviewQuerySchema = z
     database_scope: adminDatabaseScopeSchema,
   })
   .strip();
-
-export type OverviewQuery = z.infer<typeof overviewQuerySchema>;

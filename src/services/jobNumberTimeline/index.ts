@@ -10,7 +10,6 @@ export type {
   EnhancedJobTimelinePage,
   EvidenceLevel,
   JobTimelineAssembleResult,
-  JobTimelineAssembleStatus,
   JobTimelineCoverageFlag,
   JobTimelineEvent,
   JobTimelineEventKind,

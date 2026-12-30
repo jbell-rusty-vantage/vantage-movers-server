@@ -40,16 +40,6 @@ export class ValidationError extends AppError {
   }
 }
 
-export class UnauthorizedError extends AppError {
-  constructor(message: string, options: SubclassOptions = {}) {
-    super(message, {
-      ...options,
-      code: ERROR_CODES.UNAUTHORIZED,
-      statusCode: options.statusCode ?? 401,
-    });
-  }
-}
-
 export class NotFoundError extends AppError {
   constructor(message: string, options: SubclassOptions = {}) {
     super(message, {
@@ -66,16 +56,6 @@ export class ConflictError extends AppError {
       ...options,
       code: ERROR_CODES.CONFLICT,
       statusCode: options.statusCode ?? 409,
-    });
-  }
-}
-
-export class IntegrationError extends AppError {
-  constructor(message: string, options: SubclassOptions = {}) {
-    super(message, {
-      ...options,
-      code: ERROR_CODES.INTEGRATION,
-      statusCode: options.statusCode ?? 502,
     });
   }
 }

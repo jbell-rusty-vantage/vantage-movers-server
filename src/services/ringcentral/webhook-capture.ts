@@ -6,9 +6,6 @@ import type { RingCentralWebhookEventDocument } from "./call-candidate-types";
 import { getRingCentralCollectionName } from "./ringcentral-config";
 import { valueToNumber, valueToString } from "./webhook-event-normalizer";
 
-export const RINGCENTRAL_TELEPHONY_SESSIONS_EVENT_FILTER =
-  "/restapi/v1.0/account/~/telephony/sessions";
-
 /**
  * Name of the raw webhook-capture collection currently in use. Resolved from
  * `ringcentral-config` at import time: `_test`-suffixed in test collection
