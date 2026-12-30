@@ -12,7 +12,7 @@ import { createGranotWebhookRouter } from "./granot-webhook.routes";
 
 const SYNTHETIC_SECRET = "synthetic-expected-secret";
 const captures: CaptureGranotLifecycleWebhookInput[] = [];
-const storedBookings: CaptureGranotLifecycleWebhookInput[] = [];
+const storedOnly: CaptureGranotLifecycleWebhookInput[] = [];
 const published: Array<{ receipt_id: string }> = [];
 let captureShouldFail = false;
 let publishShouldFail = false;
@@ -28,10 +28,10 @@ app.use(
       captures.push(input);
       return { receipt_id: `receipt-${captures.length}` };
     },
-    storeBooking: async (input) => {
+    store: async (input) => {
       if (captureShouldFail) throw new Error("bucket unavailable");
-      storedBookings.push(input);
-      return { receipt_id: `stored-${storedBookings.length}` };
+      storedOnly.push(input);
+      return { receipt_id: `stored-${storedOnly.length}` };
     },
     publish: async (message) => {
       if (publishShouldThrow) {
@@ -67,7 +67,7 @@ after(async () => {
 
 afterEach(() => {
   captures.length = 0;
-  storedBookings.length = 0;
+  storedOnly.length = 0;
   published.length = 0;
   captureShouldFail = false;
   publishShouldFail = false;
@@ -155,7 +155,7 @@ test("[AC-01][AC-35] JSON body, form body, and header secrets authenticate and s
     ok: true,
     accepted: true,
     event_type: "lead_created",
-    receipt_id: "receipt-1",
+    receipt_id: "stored-1",
   });
 
   const jsonBody = await fetch(`${baseUrl}/api/webhooks/granot/priority-updated`, {
@@ -171,7 +171,7 @@ test("[AC-01][AC-35] JSON body, form body, and header secrets authenticate and s
     ok: true,
     accepted: true,
     event_type: "priority_updated",
-    receipt_id: "receipt-2",
+    receipt_id: "receipt-1",
   });
 
   const form = await fetch(`${baseUrl}/api/webhooks/granot/booking-status-changed`, {
@@ -188,32 +188,32 @@ test("[AC-01][AC-35] JSON body, form body, and header secrets authenticate and s
     ok: true,
     accepted: true,
     event_type: "booking_status_changed",
-    receipt_id: "stored-1",
+    receipt_id: "stored-2",
   });
 
-  assert.equal(captures.length, 2);
+  assert.equal(captures.length, 1);
   assert.deepEqual(
-    [...captures, ...storedBookings].map((capture) => capture.authentication_method),
-    ["header_secret", "body_secret", "body_secret"],
+    [...captures, ...storedOnly].map((capture) => capture.authentication_method),
+    ["body_secret", "header_secret", "body_secret"],
   );
-  assert.deepEqual(captures[0]?.payload, { job_no: "567632" });
-  assert.deepEqual(captures[1]?.payload, { priority: "1" });
-  assert.deepEqual(storedBookings[0]?.payload, {
+  assert.deepEqual(captures[0]?.payload, { priority: "1" });
+  assert.deepEqual(storedOnly[0]?.payload, { job_no: "567632" });
+  assert.deepEqual(storedOnly[1]?.payload, {
     event_type: "booked",
     job_no: "567632",
   });
-  assert.equal(JSON.stringify([captures, storedBookings]).includes(SYNTHETIC_SECRET), false);
+  assert.equal(JSON.stringify([captures, storedOnly]).includes(SYNTHETIC_SECRET), false);
   assert.equal(
-    JSON.stringify([...captures, ...storedBookings].map((capture) => capture.headers)).includes("x-api-secret"),
+    JSON.stringify([...captures, ...storedOnly].map((capture) => capture.headers)).includes("x-api-secret"),
     false,
   );
   assert.deepEqual(
     published.map((message) => message.receipt_id),
-    ["receipt-1", "receipt-2"],
+    ["receipt-1"],
   );
 });
 
-test("[AC-02] each route is stored before 202 under its own class, and a booking event never reaches MongoDB or the queue", async () => {
+test("[AC-02] each route is stored before 202 under its own class, and only priority_updated reaches MongoDB and the queue", async () => {
   process.env.GRANOT_WEBHOOK_SECRET = SYNTHETIC_SECRET;
   const cases = [
     ["lead-created", "lead_created", { unfamiliar: { nested: [1, "two", null] } }],
@@ -235,15 +235,15 @@ test("[AC-02] each route is stored before 202 under its own class, and a booking
       event_type: eventType,
       receipt_id: body.receipt_id,
     });
-    assert.match(body.receipt_id, eventType === "booking_status_changed" ? /^stored-/ : /^receipt-/);
+    assert.match(body.receipt_id, eventType === "priority_updated" ? /^receipt-/ : /^stored-/);
   }
 
   assert.deepEqual(
     captures.map((capture) => capture.route_event_class),
-    ["lead_created", "priority_updated"],
+    ["priority_updated"],
   );
-  assert.deepEqual(storedBookings.map((stored) => stored.route_event_class), ["booking_status_changed"]);
-  assert.equal(published.length, 2);
+  assert.deepEqual(storedOnly.map((stored) => stored.route_event_class), ["lead_created", "booking_status_changed"]);
+  assert.equal(published.length, 1);
 });
 
 test("[AC-01] capture failure returns safe 503, creates no publish, and stays distinct from queue failure", async (t) => {
@@ -251,7 +251,7 @@ test("[AC-01] capture failure returns safe 503, creates no publish, and stays di
   captureShouldFail = true;
   const logs = captureGranotLifecycleLogs();
   t.after(() => logs.restore());
-  for (const [path, payload] of [["priority-updated", { priority: 7 }], ["booking-status-changed", { event_type: "booked" }]] as const) {
+  for (const [path, payload] of [["priority-updated", { priority: 7 }], ["lead-created", { job_no: "567632" }], ["booking-status-changed", { event_type: "booked" }]] as const) {
     const response = await post(path, payload, SYNTHETIC_SECRET);
     assert.equal(response.status, 503);
     assert.deepEqual(await response.json(), {
@@ -259,35 +259,35 @@ test("[AC-01] capture failure returns safe 503, creates no publish, and stays di
       error: "Webhook receipt could not be stored",
     });
   }
-  assert.equal(captures.length + storedBookings.length, 0);
+  assert.equal(captures.length + storedOnly.length, 0);
   assert.equal(published.length, 0);
-  assert.equal(getGranotLifecycleCaptureFailures(), 2);
+  assert.equal(getGranotLifecycleCaptureFailures(), 3);
   // One structured log line per failure; the same emit feeds the Health capture_unavailable counter.
-  assert.deepEqual(logs.keys(), ["granot_lifecycle.capture.failed", "granot_lifecycle.capture.failed"]);
+  assert.deepEqual(logs.keys(), Array(3).fill("granot_lifecycle.capture.failed"));
   assert.equal(logs.find("granot_lifecycle.queue.publish_failed"), undefined);
 });
 
 test("[AC-02] publish failure cannot change 202 or the accepted receipt", async () => {
   process.env.GRANOT_WEBHOOK_SECRET = SYNTHETIC_SECRET;
   publishShouldFail = true;
-  const failed = await post("lead-created", { job_no: "567632" }, SYNTHETIC_SECRET);
+  const failed = await post("priority-updated", { priority: "1" }, SYNTHETIC_SECRET);
   assert.equal(failed.status, 202);
   assert.deepEqual(await failed.json(), {
     ok: true,
     accepted: true,
-    event_type: "lead_created",
+    event_type: "priority_updated",
     receipt_id: "receipt-1",
   });
   assert.equal(captures.length, 1);
 
   publishShouldFail = false;
   publishShouldThrow = true;
-  const leaked = await post("lead-created", { job_no: "567632" }, SYNTHETIC_SECRET);
+  const leaked = await post("priority-updated", { priority: "1" }, SYNTHETIC_SECRET);
   assert.equal(leaked.status, 202);
   assert.deepEqual(await leaked.json(), {
     ok: true,
     accepted: true,
-    event_type: "lead_created",
+    event_type: "priority_updated",
     receipt_id: "receipt-2",
   });
 });
