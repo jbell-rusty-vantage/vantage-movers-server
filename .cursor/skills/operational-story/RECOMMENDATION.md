@@ -2,7 +2,7 @@
 
 Write `.cursor/story-refactor-workspace/recommendations/<service>-<module>.md` (e.g. `leads-call-lead.md`). The quality bar file stays `form-lead.md`. Copy the headings below in this order. Do not add extra top-level sections.
 
-The quality bar is [../../story-refactor-workspace/recommendations/form-lead.md](../../story-refactor-workspace/recommendations/form-lead.md).
+The quality bar is ../../story-refactor-workspace/recommendations/form-lead.md.
 
 ```markdown
 # <Module> — operational story

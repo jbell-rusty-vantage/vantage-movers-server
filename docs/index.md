@@ -102,7 +102,7 @@ Canonical bodies live under `docs/knowledge/`.
 | [projections.md](knowledge/granot-lifecycle/projections.md) | Masked Admin case/job/lead reads plus Owner-only creating-observation; reads never invoke mutations. |
 | [observability.md](knowledge/granot-lifecycle/observability.md) | Lifecycle events as structured logs, closed metric labels, bounded `granot_lifecycle_health_state` counters and the health projection. |
 | [cloud-storage.md](knowledge/services/cloud-storage.md) | One contract for every Google Cloud Storage interaction: create-only `put` with read-back (generation plus SHA-256), `readVerified`, named holds, conditional expiry, `deleteIfGeneration`, `list`; Mongo runtime configuration; call-site inventory and migration order. Module only, no caller migrated yet. |
-| [mongodb-backup.md](knowledge/services/mongodb-backup.md) | Daily logical mongodump of `vantagemovers` to GCS in project `vantage-sheets-496816`. |
+| [mongodb-backup.md](knowledge/services/mongodb-backup.md) | Atlas backs up the database. Restore proof and how to restore. |
 
 ## Retired Service
 
@@ -201,7 +201,7 @@ Workspace ADRs are outside this repo. This standalone checkout does not contain 
 | [operational-surfaces-specification.md](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/0a3095a8e2d76646230de34646be78b7654976bd/docs/operational-surfaces/operational-surfaces-specification.md) | Shipped (OSE-01–05). Admin presentation: tabbed operational detail panel, row action cluster, grouped filters. Shared `OperationalResourcePage` shell. No main-server invariant changes. |
 | [lead-costs-owner-editing-specification.md](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/becf8de02ed46aa6a4625e8188c299af6caa98ba/docs/lead-costs-owner-editing/lead-costs-owner-editing-specification.md) | Operations Registry Lead Costs: Owner From / Through / Amount on one Feed. New `set_range` command. Schedule edits still never rewrite stamped Lead CPL. |
 | [granot-lifecycle-surfaces-specification.md](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/0a3095a8e2d76646230de34646be78b7654976bd/docs/granot-lifecycle-surfaces/granot-lifecycle-surfaces-specification.md) | Ingestion cleanup, Granot Lifecycle System tab (Health + searchable webhook-channel Granot Observation Receipts). Job Timeline stays Records. The receipt search/list, Receipts tab and Live Events SSE were retired in the 2026-10 slimming; Health remains. |
-| [mongodb-backup-automation/README.md](mongodb-backup-automation/README.md) | Operator playbook: list, trigger, inspect, and restore-drill GCS backups. Invariants stay in the Service. |
+| [mongodb-backup-automation/README.md](mongodb-backup-automation/README.md) | Historical: the retired Google Cloud backup job. |
 | [quality-checkpoints.md](quality-checkpoints.md) | Local quality checkpoints for Claude Code, Cursor and Codex: turn-end hooks, git gate, model triage, clean-code/docs passes, auto-apply, retention. Operator rule: `.cursor/rules/quality-inspect-and-run.mdc`. |
 
 ## Delivery packs

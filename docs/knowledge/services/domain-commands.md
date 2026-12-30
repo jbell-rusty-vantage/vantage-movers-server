@@ -63,7 +63,6 @@ Public v1 mutating routes derive trusted context via `existingWriteContextFromRe
 | `reEvaluateGranotDiscrepancy` / `correctGranotRecordLink` / `resolveGranotDiscrepancyNoAction` | `granotLifecycle/discrepancyOwnerCommands.ts` |
 | `adoptRingCentralCall` / `markRingCentralConvergenceConflict` | `ringcentral/callLeadConvergence.service.ts` |
 | `recordRingCentralFinalCallLogResult` | `ringcentralFinalResult.ts` |
-| `repairCallFormFillForReporting` | `callFormFillBackfill.ts` |
 
 ## Executor sequence
 

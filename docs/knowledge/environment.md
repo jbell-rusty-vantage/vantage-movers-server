@@ -247,7 +247,6 @@ Read under `ops/` or the gitignored `scripts/`, never by the API process. Do not
   - OS variables such as `LOCALAPPDATA`.
 
   `ANTHROPIC_API_KEY` is deliberately never passed to children. This is developer tooling, not a server AI pipeline.
-- `ops/cloud/mongodb-backup/`: `CLOUD_RUN_EXECUTION` and its own job configuration ([mongodb-backup.md](services/mongodb-backup.md)).
 - `ops/dev-server.ts`: `PORT`.
 
 ## Retired by slimming

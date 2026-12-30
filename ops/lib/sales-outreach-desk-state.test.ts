@@ -66,10 +66,12 @@ test("the driver guard lets read commands through and exits before any write or 
   const send = (commandName: string, command: Document = {}) => client.emit("commandStarted", { commandName, command, databaseName: "testvantagemovers" });
   for (const name of ["find", "aggregate", "count", "getMore", "listCollections", "hello", "endSessions"]) send(name, { pipeline: [] });
   assert.deepEqual(exits, []);
-  send("aggregate", { pipeline: [{ $merge: { into: "x" } }] });
+  for (const stage of [{ $merge: { into: "x" } }, { $facet: { a: [{ $out: "x" }] } }, { $lookup: { from: "y", pipeline: [{ $merge: "z" }], as: "w" } }]) {
+    send("aggregate", { pipeline: [{ $match: {} }, stage] });
+  }
   for (const name of ["insert", "update", "delete", "createIndexes", "drop", "findAndModify", "create"]) send(name);
-  assert.deepEqual(exits, Array(8).fill(READ_GUARD_EXIT_CODE));
-  assert.match(reports[1] ?? "", /refused command 'insert'/);
+  assert.deepEqual(exits, Array(10).fill(READ_GUARD_EXIT_CODE));
+  assert.match(reports[3] ?? "", /refused command 'insert'/);
 });
 
 test("wave 2 acceptance through the collector: served overdue rule, design count, sweep-predicate waits, closed snapshot and its comparison", async () => {
