@@ -65,6 +65,23 @@ describe("P04c allowed dates (fixture p04c-quoted-allowed-dates.json)", () => {
       assert.equal(r.obligations.some((o) => o.kind === "quoted" && o.business_date === TODAY && o.deadline_missed), c.retrospective_miss_created);
     });
   }
+  test("a past date, a closed date and today after 19:30 are refused, never shifted; a future working date opens at 8:00", () => {
+    const closed = "2026-10-09";
+    const holidayCal = new BusinessCalendar(policyWith({ holidays: [closed] }).calendar);
+    const reasons = { today_1931: "after_same_day_cutoff", future_closed_date: "closed_date", past_date: "past_date" } as const;
+    const selected = { today_1931: TODAY, future_working_date: "2026-10-08", future_closed_date: closed, past_date: "2026-10-05" } as const;
+    for (const id of ["today_1931", "future_working_date", "future_closed_date", "past_date"] as const) {
+      const c = byId[id] as { command_minute?: number; allowed: boolean; activation_minute?: number; due_minute?: number };
+      const command = Date.parse(nyMinute(TODAY, c.command_minute ?? 600));
+      assert.deepEqual(
+        validateQuotedSelection(holidayCal, POLICY, command, selected[id]),
+        id === "future_working_date"
+          ? { allowed: c.allowed, activation_at_ms: Date.parse(nyMinute(selected[id], c.activation_minute!)), due_at_ms: Date.parse(nyMinute(selected[id], c.due_minute!)) }
+          : { allowed: c.allowed, reason: reasons[id] },
+        id,
+      );
+    }
+  });
   test("selected_date_later_closed", () => {
     const c = byId.selected_date_later_closed as { selected_date_preserved: boolean; quota_waived: boolean; miss_created_from_closure: boolean; next_working_date_ordinary_calls: number };
     const plans = [quotedPlan("p", "q1", "2026-10-09", nyMinute(TODAY, 600))];
