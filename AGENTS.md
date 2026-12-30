@@ -8,6 +8,7 @@ The Vantage main server: an Express API on Vercel and the system of record for l
 - **Run it safely:** [local and cloud setup](CLOUD_AGENTS.md). No private `.env` is needed. Use `pnpm dev`, and check `pnpm dev:identity` before any local write. In a cloud session, also read [Cloud sessions](docs/operations/CLOUD-SESSIONS.md).
 - **Rules the Owner has set:** [owner directives](docs/operations/owner-directives.md). Words we use: [glossary](docs/operations/shared-glossary.md).
 - **Deploy, or roll back a bad deploy:** [deploy skill](.agents/skills/deploy-to-vercel/SKILL.md).
+- **Check your work:** `pnpm typecheck`, `pnpm lint`, `pnpm test`. One test file: `node --import tsx --import ./ops/test-setup.ts --test <file>`. `*.replica.*` tests need a local Mongo replica, and CI never runs them.
 - **Something is broken:** pick the symptom in [Operate the server](docs/operations/README.md).
 
 ## Find it fast
