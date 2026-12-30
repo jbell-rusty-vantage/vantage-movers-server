@@ -62,7 +62,6 @@ test("processed replay captures final evidence before returning without creating
       order.push("capture");
       return id!;
     },
-    attemptConvergence: async () => { throw new Error("replay cannot adopt"); },
     createLead: async () => { throw new Error("replay cannot create"); },
     recordEvent: noEvent,
   });
@@ -77,8 +76,7 @@ test("new lead receives final parent result and original RingCentral arrival", a
   };
   const result = await ingestRingCentralQualifiedCall(descriptor, new Date(), {
     findProcessedCall: async () => null,
-    resolveWriteMode: () => "create", adoptionEnabled: () => false,
-    attemptConvergence: async () => ({ outcome: "disabled" }),
+    resolveWriteMode: () => "create", assertIdentityIndexes: async () => undefined,
     classifyDuplicate: async () => ({ isDuplicate: false, reason: "unique", existingLeadId: null, windowDays: 90, matchCount: 0 }),
     createLead: async (input) => {
       assert.equal(input.ringcentral.start_time, descriptor.startTime);
@@ -92,93 +90,23 @@ test("new lead receives final parent result and original RingCentral arrival", a
   assert.equal(result.action, "lead_created");
 });
 
-test("[AC-14][AC-15] adoption occurs before duplicate classification and suppresses create", async () => {
-  const order: string[] = [];
-  let createCalls = 0;
-  const result = await ingestRingCentralQualifiedCall(call(), new Date(), {
-    findProcessedCall: async () => null,
-    adoptionEnabled: () => true,
-    assertAdoptionIndexes: async () => undefined,
-    resolveWriteMode: () => "create",
-    attemptConvergence: async () => {
-      order.push("adopt");
-      return {
-        outcome: "adopted",
-        callLeadId: "507f1f77bcf86cd799439011",
-        duplicate: false,
-        duplicateReason: "unique",
-      };
-    },
-    classifyDuplicate: async () => {
-      order.push("duplicate");
-      throw new Error("duplicate classification must be inside adoption");
-    },
-    createLead: async (input) => {
-      createCalls += 1;
-      throw new Error(`unexpected create for ${input.phone_number}`);
-    },
-    recordEvent: noEvent,
-  });
-  assert.equal(result.action, "lead_adopted");
-  assert.deepEqual(order, ["adopt"]);
-  assert.equal(createCalls, 0);
-});
-
-test("[AC-14] call-log-only create fails closed before candidate or Lead work without indexes", async () => {
-  const descriptor = {
-    ...call("call_log_sync"),
-    telephonySessionId: null,
-  };
-  let convergenceCalls = 0;
+test("no billable Lead is created without the ledger's unique call identity indexes", async () => {
+  let creates = 0;
   await assert.rejects(
     () =>
-      ingestRingCentralQualifiedCall(descriptor, new Date(), {
+      ingestRingCentralQualifiedCall(call(), new Date(), {
         findProcessedCall: async () => null,
-        adoptionEnabled: () => false,
         resolveWriteMode: () => "create",
-        assertAdoptionIndexes: async () => {
+        assertIdentityIndexes: async () => {
           throw new Error("missing identity fence");
         },
-        attemptConvergence: async () => {
-          convergenceCalls += 1;
-          return { outcome: "not_found" };
+        createLead: async () => {
+          creates += 1;
+          return { _id: { toString: () => "507f1f77bcf86cd799439011" } };
         },
         recordEvent: noEvent,
       }),
     /missing identity fence/,
   );
-  assert.equal(convergenceCalls, 0);
-});
-
-test("adoption off still creates a RingCentral-origin Call Lead (documented Race B twin)", async () => {
-  let createCalls = 0;
-  let convergenceEnabled: boolean | undefined;
-  const result = await ingestRingCentralQualifiedCall(call(), new Date(), {
-    findProcessedCall: async () => null,
-    adoptionEnabled: () => false,
-    assertAdoptionIndexes: async () => undefined,
-    resolveWriteMode: () => "create",
-    attemptConvergence: async ({ enabled }) => {
-      convergenceEnabled = enabled;
-      return { outcome: "disabled" };
-    },
-    classifyDuplicate: async () => ({
-      isDuplicate: false,
-      reason: "unique",
-      existingLeadId: null,
-      windowDays: 90,
-      matchCount: 0,
-    }),
-    createLead: async (input) => {
-      createCalls += 1;
-      assert.equal(input.phone_number, "5550002001");
-      return { _id: { toString: () => "507f1f77bcf86cd799439099" } };
-    },
-    upsertProcessedCall: async () => undefined,
-    recordEvent: noEvent,
-  });
-  assert.equal(convergenceEnabled, false);
-  assert.equal(createCalls, 1);
-  assert.equal(result.action, "lead_created");
-  assert.equal(result.callLeadId, "507f1f77bcf86cd799439099");
+  assert.equal(creates, 0);
 });

@@ -1,6 +1,5 @@
 import { logger } from "../../logger";
 import { withTransaction } from "../../db";
-import { recordAdoptionConflictDailyOperationsFact } from "../dailyOperations/recordDomainFacts";
 import {
   beginRingCentralCallLeadIngestion,
   completeCallLeadIngestion,
@@ -10,25 +9,15 @@ import {
 import type { RingCentralRouteResolution } from "../operationsRegistry";
 import type { SourceCompany } from "../../config/domain";
 import { classifyRingCentralCallLeadDuplicate } from "./ringcentral-duplicate-guard";
-import {
-  isRingCentralGranotAdoptionEnabled,
-  resolveRingCentralLeadWriteMode,
-} from "./ringcentral-config";
-import {
-  acquireRingCentralConvergenceScopeLock,
-  attemptRingCentralCallLeadConvergence,
-  RingCentralConvergenceScopeRaceError,
-  selectRingCentralConvergenceCandidates,
-} from "./callLeadConvergence.service";
+import { resolveRingCentralLeadWriteMode } from "./ringcentral-config";
 import {
   findProcessedCall,
-  assertProcessedCallAdoptionIndexes,
+  assertProcessedCallIdentityIndexes,
   RINGCENTRAL_PROCESSED_CALL_TERMINAL_STATUSES,
   upsertProcessedCall,
   type RingCentralProcessedCallStatus,
 } from "./processed-calls-store";
 import { insertShadowCallLead } from "./shadow-call-leads-store";
-import type { RingCentralAdoptionOutcome } from "./ringcentral-metrics";
 import { persistRingCentralFinalCallLogResult } from "../domainCommands/ringcentralFinalResult";
 
 /**
@@ -68,8 +57,6 @@ export type RingCentralQualifiedCall = {
 export type RingCentralIngestAction =
   | "lead_created"
   | "lead_created_duplicate"
-  | "lead_adopted"
-  | "lead_adopted_duplicate"
   | "shadow_recorded"
   | "dry_run"
   | "skipped_already_processed";
@@ -81,24 +68,14 @@ export type RingCentralIngestResult = {
   callLeadId: string | null;
   telephonySessionId: string | null;
   callLogId: string | null;
-  /**
-   * Read-only report of the Unit 20 convergence attempt for bounded caller
-   * telemetry (Section 33 `ringcentral_adoptions_total{outcome}`). It reports
-   * what convergence already decided and never changes candidate selection,
-   * transaction, or duplicate rules. `null` means convergence was not reached
-   * because the call was already terminal in the processed-call ledger.
-   */
-  convergenceOutcome: RingCentralAdoptionOutcome | null;
 };
 
 export type RingCentralIngestDependencies = {
   findProcessedCall: typeof findProcessedCall;
   persistFinalResult: typeof persistRingCentralFinalCallLogResult;
-  attemptConvergence: typeof attemptRingCentralCallLeadConvergence;
   classifyDuplicate: typeof classifyRingCentralCallLeadDuplicate;
   resolveWriteMode: typeof resolveRingCentralLeadWriteMode;
-  adoptionEnabled: typeof isRingCentralGranotAdoptionEnabled;
-  assertAdoptionIndexes: typeof assertProcessedCallAdoptionIndexes;
+  assertIdentityIndexes: typeof assertProcessedCallIdentityIndexes;
   createLead: (
     input: CreateRingCentralCallLeadInput,
   ) => Promise<{ _id: { toString(): string } }>;
@@ -122,11 +99,9 @@ function logRingCentralIngestEvent(entry: RingCentralIngestLogEntry): void {
 const defaultIngestDependencies: RingCentralIngestDependencies = {
   findProcessedCall,
   persistFinalResult: persistRingCentralFinalCallLogResult,
-  attemptConvergence: attemptRingCentralCallLeadConvergence,
   classifyDuplicate: classifyRingCentralCallLeadDuplicate,
   resolveWriteMode: resolveRingCentralLeadWriteMode,
-  adoptionEnabled: isRingCentralGranotAdoptionEnabled,
-  assertAdoptionIndexes: assertProcessedCallAdoptionIndexes,
+  assertIdentityIndexes: assertProcessedCallIdentityIndexes,
   createLead: ingestRingCentralCallLead,
   insertShadow: insertShadowCallLead,
   upsertProcessedCall,
@@ -150,7 +125,6 @@ export async function ingestRingCentralQualifiedCall(
   call: RingCentralQualifiedCall,
   now: Date = new Date(),
   dependencies: Partial<RingCentralIngestDependencies> = {},
-  convergenceRaceRetries = 0,
 ): Promise<RingCentralIngestResult> {
   const deps = { ...defaultIngestDependencies, ...dependencies };
   const existing = await deps.findProcessedCall({
@@ -159,12 +133,7 @@ export async function ingestRingCentralQualifiedCall(
     callLogId: call.callLogId,
   });
 
-  if (
-    existing &&
-    RINGCENTRAL_PROCESSED_CALL_TERMINAL_STATUSES.includes(
-      existing.status as (typeof RINGCENTRAL_PROCESSED_CALL_TERMINAL_STATUSES)[number],
-    )
-  ) {
+  if (existing && isTerminal(existing)) {
     if (existing.callLeadId && call.finalCallLogResult && deps.resolveWriteMode() === "create") {
       await deps.persistFinalResult(call, existing.callLeadId);
     }
@@ -184,95 +153,12 @@ export async function ingestRingCentralQualifiedCall(
       callLeadId: existing.callLeadId,
       telephonySessionId: call.telephonySessionId,
       callLogId: call.callLogId,
-      convergenceOutcome: null,
     };
   }
 
   const writeMode = deps.resolveWriteMode();
-  const adoptionEnabled = deps.adoptionEnabled();
-  if (
-    writeMode === "create" &&
-    (adoptionEnabled ||
-      (!call.telephonySessionId && Boolean(call.callLogId)))
-  ) {
-    await deps.assertAdoptionIndexes();
-  }
-  if (adoptionEnabled) {
-    await deps.recordEvent({
-      level: "info",
-      eventKey: "ringcentral.call_lead.convergence_attempted",
-      workflow: "ringcentral_call_lead_convergence",
-      fields: {
-        source_company: call.sourceCompany,
-        outcome: "attempted",
-        route_id: call.routeResolution.route_id,
-        ingestion_source: call.ingestionSource,
-      },
-    });
-  }
-  const convergence = await deps.attemptConvergence({
-    call,
-    enabled: adoptionEnabled,
-    allowMutations: writeMode === "create",
-  });
-  if (convergence.outcome === "adopted") {
-    if (call.finalCallLogResult && writeMode === "create") {
-      await deps.persistFinalResult(call, convergence.callLeadId);
-    }
-    const action = convergence.duplicate
-      ? "lead_adopted_duplicate"
-      : "lead_adopted";
-    await deps.recordEvent({
-      level: convergence.duplicate ? "warn" : "info",
-      eventKey: "ringcentral.granot_adoption.adopted",
-      workflow: "ringcentral_call_lead_convergence",
-      fields: {
-        source_company: call.sourceCompany,
-        call_lead_id: convergence.callLeadId,
-        outcome: action,
-        route_id: call.routeResolution.route_id,
-        ingestion_source: call.ingestionSource,
-      },
-    });
-    return {
-      action,
-      duplicate: convergence.duplicate,
-      duplicateReason: convergence.duplicateReason,
-      callLeadId: convergence.callLeadId,
-      telephonySessionId: call.telephonySessionId,
-      callLogId: call.callLogId,
-      convergenceOutcome: "adopted",
-    };
-  }
-  if (
-    convergence.outcome === "conflict" ||
-    convergence.outcome === "not_found" ||
-    convergence.outcome === "ineligible"
-  ) {
-    await deps.recordEvent({
-      level: convergence.outcome === "conflict" ? "warn" : "info",
-      eventKey: convergence.outcome === "conflict"
-        ? "ringcentral.granot_adoption.conflict"
-        : `ringcentral.call_lead.convergence_${convergence.outcome}`,
-      workflow: "ringcentral_call_lead_convergence",
-      fields: {
-        source_company: call.sourceCompany,
-        outcome: convergence.outcome,
-        route_id: call.routeResolution.route_id,
-        ingestion_source: call.ingestionSource,
-      },
-    });
-    if (convergence.outcome === "conflict") {
-      const fingerprint =
-        call.telephonySessionId ?? call.sessionId ?? call.callLogId;
-      if (fingerprint) {
-        await recordAdoptionConflictDailyOperationsFact({
-          telephonySessionId: fingerprint,
-          source_company: call.sourceCompany,
-        });
-      }
-    }
-  }
+  // Two concurrent attempts at one call are absorbed only by the ledger's unique identity indexes.
+  if (writeMode === "create") await deps.assertIdentityIndexes();
 
   const callTimestamp = call.startTime ?? call.answeredAt ?? now;
   const duplicate = await deps.classifyDuplicate({
@@ -329,40 +215,14 @@ export async function ingestRingCentralQualifiedCall(
     } else {
       try {
         const pending = await withTransaction(async (session) => {
-          if (adoptionEnabled) {
-            await acquireRingCentralConvergenceScopeLock({
-              source_granularity_id:
-                call.routeResolution.granularity_id,
-              normalized_phone_number: call.callerPhoneNumber,
-              session,
-              now,
-            });
-            const lateProcessed = await deps.findProcessedCall({
-              telephonySessionId: call.telephonySessionId,
-              sessionId: call.sessionId,
-              callLogId: call.callLogId,
-              session,
-            });
-            if (
-              lateProcessed &&
-              RINGCENTRAL_PROCESSED_CALL_TERMINAL_STATUSES.includes(
-                lateProcessed.status as (typeof RINGCENTRAL_PROCESSED_CALL_TERMINAL_STATUSES)[number],
-              )
-            ) {
-              throw new RingCentralConvergenceScopeRaceError();
-            }
-            const lateSelection =
-              await selectRingCentralConvergenceCandidates(
-                call,
-                session,
-              );
-            if (
-              lateSelection.outcome === "candidate" ||
-              lateSelection.outcome === "conflict"
-            ) {
-              throw new RingCentralConvergenceScopeRaceError();
-            }
-          }
+          // A transaction retried after losing to another worker must see that worker's lead, not bill a second one.
+          const raced = await deps.findProcessedCall({
+            telephonySessionId: call.telephonySessionId,
+            sessionId: call.sessionId,
+            callLogId: call.callLogId,
+            session,
+          });
+          if (raced && isTerminal(raced)) return null;
           const created = await beginRingCentralCallLeadIngestion(
             createInput,
             { session, now },
@@ -389,20 +249,10 @@ export async function ingestRingCentralQualifiedCall(
           });
           return created;
         });
+        if (!pending) return ingestRingCentralQualifiedCall(call, now, dependencies);
         callLeadId = pending.lead._id.toString();
         await completeCallLeadIngestion(pending);
       } catch (error) {
-        if (
-          error instanceof RingCentralConvergenceScopeRaceError &&
-          convergenceRaceRetries < 2
-        ) {
-          return ingestRingCentralQualifiedCall(
-            call,
-            now,
-            dependencies,
-            convergenceRaceRetries + 1,
-          );
-        }
         if (!isDuplicateKeyError(error)) throw error;
         const raced = await deps.findProcessedCall({
           telephonySessionId: call.telephonySessionId,
@@ -420,7 +270,6 @@ export async function ingestRingCentralQualifiedCall(
           callLeadId: raced?.callLeadId ?? racedLeadId,
           telephonySessionId: call.telephonySessionId,
           callLogId: call.callLogId,
-          convergenceOutcome: convergence.outcome,
         };
       }
     }
@@ -512,8 +361,11 @@ export async function ingestRingCentralQualifiedCall(
     callLeadId,
     telephonySessionId: call.telephonySessionId,
     callLogId: call.callLogId,
-    convergenceOutcome: convergence.outcome,
   };
+}
+
+function isTerminal(processed: { status: RingCentralProcessedCallStatus }): boolean {
+  return (RINGCENTRAL_PROCESSED_CALL_TERMINAL_STATUSES as readonly RingCentralProcessedCallStatus[]).includes(processed.status);
 }
 
 function isDuplicateKeyError(error: unknown): boolean {
