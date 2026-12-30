@@ -6,7 +6,7 @@ import {
   SALES_OUTREACH_LIVE_VERSIONS,
   type SalesOutreachLiveTopic,
 } from "../../../config/domain/salesOutreach";
-import { getMongoDatabaseName } from "../../../config/domain/runtime";
+import { liveStreamDatabase } from "../../../db";
 import { ENTITY_CHANGE_COLLECTION } from "../../../models/EntityChange";
 import { isMetricEntityChange, metricEntityChangeHint, METRIC_ENTITY_MODELS } from "./repMetrics";
 import { getSalesOutreachLiveEventModel } from "../../../models/salesOutreach/liveEvents";
@@ -85,9 +85,7 @@ export function outreachCombinedWatchPipeline(scope: LiveScope, liveCollection: 
 }
 
 export function watchOutreachLiveEvents(scope: LiveScope): LiveChanges & { tryNext(): Promise<unknown> } {
-  const db = mongoose.connection.useDb(getMongoDatabaseName(), { useCache: true }).db;
-  if (!db) throw new Error("Outreach database unavailable");
-  const source = db.watch(outreachCombinedWatchPipeline(scope, getSalesOutreachLiveEventModel().collection.collectionName), { maxAwaitTimeMS: 1000 });
+  const source = liveStreamDatabase().watch(outreachCombinedWatchPipeline(scope, getSalesOutreachLiveEventModel().collection.collectionName), { maxAwaitTimeMS: 1000 });
   return {
     async next() {
       for (;;) {
