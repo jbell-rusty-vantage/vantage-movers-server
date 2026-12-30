@@ -14,6 +14,7 @@ import { incrementGranotLifecycleCaptureFailures } from "../services/granotLifec
 import { emitGranotLifecycleEvent } from "../services/granotLifecycle/observability";
 import { publishGranotLifecycleReceiptWakeup } from "../services/granotLifecycle/queuePublisher";
 import { granotLifecycleSafeErrorCode, safeLifecycleFailureLog } from "../services/granotLifecycle/safeLogging";
+import { storeGranotBookingWebhook } from "../services/granotLifecycle/storeBookingWebhook";
 
 type CaptureGranotLifecycleWebhook = (
   input: CaptureGranotLifecycleWebhookInput,
@@ -25,6 +26,7 @@ type PublishGranotLifecycleWakeup = (message: {
 
 export type GranotWebhookRouterDeps = {
   capture?: CaptureGranotLifecycleWebhook;
+  storeBooking?: CaptureGranotLifecycleWebhook;
   publish?: PublishGranotLifecycleWakeup;
 };
 
@@ -45,10 +47,13 @@ const routes: ReadonlyArray<{
 
 export function createGranotWebhookRouter(deps: GranotWebhookRouterDeps = {}) {
   const capture = deps.capture ?? captureGranotLifecycleWebhookReceipt;
+  const storeBooking = deps.storeBooking ?? ((input) => storeGranotBookingWebhook(input));
   const publish = deps.publish ?? publishGranotLifecycleReceiptWakeup;
   const router = Router();
 
   for (const route of routes) {
+    // Booking events are stored as evidence only. They never reach MongoDB, the queue or the To finish list.
+    const evidenceOnly = route.event_type === "booking_status_changed";
     router.post(
       route.path,
       requireGranotWebhookSecret,
@@ -66,7 +71,7 @@ export function createGranotWebhookRouter(deps: GranotWebhookRouterDeps = {}) {
         try {
           // Payload keys are evidence, not a schema. Granot may add unused
           // fields or drop unused ones (for example service_type / cubic_rate).
-          result = await capture({
+          result = await (evidenceOnly ? storeBooking : capture)({
             route_event_class: route.event_type,
             captured_at: new Date(),
             headers: req.headers,
@@ -79,7 +84,7 @@ export function createGranotWebhookRouter(deps: GranotWebhookRouterDeps = {}) {
           await emitGranotLifecycleEvent({
             level: "error",
             eventKey: "granot_lifecycle.capture.failed",
-            category: "mongo",
+            category: evidenceOnly ? "booking" : "mongo",
             workflow: "granot_lifecycle_capture",
             summary: "Granot webhook receipt could not be stored.",
             details: {
@@ -95,16 +100,18 @@ export function createGranotWebhookRouter(deps: GranotWebhookRouterDeps = {}) {
           });
         }
 
-        try {
-          await publish({ receipt_id: result.receipt_id });
-        } catch (error) {
-          logger.error(safeLifecycleFailureLog({
-            error,
-            msg: "granot_lifecycle.queue.publish_failed",
-            receipt_id: result.receipt_id,
-            observation_channel: "granot_webhook",
-            route_event_class: route.event_type,
-          }));
+        if (!evidenceOnly) {
+          try {
+            await publish({ receipt_id: result.receipt_id });
+          } catch (error) {
+            logger.error(safeLifecycleFailureLog({
+              error,
+              msg: "granot_lifecycle.queue.publish_failed",
+              receipt_id: result.receipt_id,
+              observation_channel: "granot_webhook",
+              route_event_class: route.event_type,
+            }));
+          }
         }
 
         return res.status(202).json({
