@@ -193,6 +193,7 @@ export {
 export {
   leadMessagesQuerySchema,
   leadMessageRetrySchema,
+  type LeadMessagesQuery,
 } from "./v1/leadMessaging.validation";
 
 export {
