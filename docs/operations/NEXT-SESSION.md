@@ -23,7 +23,6 @@ Last checked against the code on December 29, 2026. Keep this to one page: repla
 
 ## Waiting on the Owner
 
-- Whether the finished October purge tool (`ops/slimming`) can go, which gives up its rollback.
 - Whether separate Release cases, and adopting Granot-created Calls, are retired.
 - Whether Best Relocation is finished for good.
 - Whether the API should send Helmet security headers.
