@@ -125,20 +125,6 @@ async function recordSessionDecision(
   await collection.insertOne(decisionDocument);
 }
 
-export async function listRingCentralCallSessions(limit: number) {
-  const collection = await getSessionsCollection();
-  return collection
-    .find({}, { projection: { leadPreview: 0 } })
-    .sort({ updatedAt: -1 })
-    .limit(limit)
-    .toArray();
-}
-
-export async function listRingCentralCallSessionDecisions(limit: number) {
-  const collection = await getSessionDecisionsCollection();
-  return collection.find({}).sort({ createdAt: -1 }).limit(limit).toArray();
-}
-
 export async function findRingCentralCallSession(telephonySessionId: string) {
   const collection = await getSessionsCollection();
   return collection.findOne({ provider: "ringcentral", telephonySessionId });

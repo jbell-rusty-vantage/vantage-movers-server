@@ -28,7 +28,7 @@ import {
  * mutate provider state and refuse to run without
  * `--confirm-production-subscription`. Renew/repair additionally refuse any
  * subscription id this application did not create. The inbound-only
- * qualified-call subscription (`RINGCENTRAL_WEBHOOK_FILTER_MODE`) is a
+ * qualified-call subscription is a
  * separate object and is never touched by this command.
  *
  * `RINGCENTRAL_NGROK_WEBHOOK_URL`, when set, wins over `RINGCENTRAL_WEBHOOK_URL`

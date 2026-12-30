@@ -48,7 +48,6 @@ ringcentral-workflow-test-output.json
 ringcentral-recording-transcript-probe-output.json
 ringcentral-recording-samples/
 ringcentral-workflow-test.log
-ringcentral-local-webhook-events.jsonl
 # Minified one-line copy for env paste (see the local scripts/minify-google-service-account-json.ts)
 /google-service-account.one-line.json
 /vantage-sheets-service-account.one-line.json

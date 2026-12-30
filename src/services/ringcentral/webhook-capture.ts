@@ -248,15 +248,6 @@ async function getWebhookEventsCollection() {
   );
 }
 
-export async function listRingCentralWebhookEvents(limit: number) {
-  const collection = await getWebhookEventsCollection();
-  const receipts = await collection.find({}, { projection: { headers: 0 } })
-    .sort({ receivedAt: -1 }).limit(limit).toArray();
-  return receipts.map(({ rawBody, normalizedPreview, ...fields }) => ({
-    ...fields, normalizedPreview: normalizedPreview ?? previewRingCentralWebhookPayload(rawBody),
-  }));
-}
-
 /**
  * olr CW2: whether a delivery from this subscription was accepted (stored) after `since`. The
  * subscription health check asks it only for a refusal of the last 30 minutes, so the
