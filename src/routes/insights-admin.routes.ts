@@ -1,6 +1,6 @@
 /**
  * Insights reads (doc 09) and the live lead-cost reads built on them. Mounted behind `requireApiSecret` in
- * `v1.routes.ts`. Analytics and Reviews follow the existing analytics access (Owner and Admin); money per rep, the
+ * `v1.routes.ts`. Analytics follows the existing analytics access (Owner and Admin); money per rep, the
  * live daily spend and the Money tab are Owner-only (signed Owner actor, like the Operations Registry).
  */
 import { Router, type Request, type Response } from "express";
@@ -12,7 +12,6 @@ import {
   getDailyLeadSpend,
   getInsightsAllocation,
   getInsightsAnalytics,
-  getInsightsReviews,
   getMoneySpend,
   insightsQuerySchema,
   InsightsPeriodError,
@@ -27,7 +26,6 @@ import { isRegistryError, requireRegistryReadActor, requireRegistryOwnerActor } 
 export type InsightsAdminRouteDeps = {
   connect?: typeof connectMongo;
   analytics?: typeof getInsightsAnalytics;
-  reviews?: typeof getInsightsReviews;
   allocation?: typeof getInsightsAllocation;
   dailyLeadSpend?: typeof getDailyLeadSpend;
   moneySpend?: typeof getMoneySpend;
@@ -87,10 +85,6 @@ export function createInsightsAdminRouter(deps: InsightsAdminRouteDeps = {}): Ro
   router.get(
     "/api/v1/admin/insights/analytics",
     read((req) => (deps.analytics ?? getInsightsAnalytics)(insightsQuerySchema.parse(req.query)), false),
-  );
-  router.get(
-    "/api/v1/admin/insights/reviews",
-    read((req) => (deps.reviews ?? getInsightsReviews)(insightsQuerySchema.parse(req.query)), false),
   );
   router.get(
     "/api/v1/admin/insights/allocation-cost",

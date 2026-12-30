@@ -88,7 +88,6 @@ good for the business (`better`: up / down / none). Below `INSIGHTS_MIN_BASE` (2
 | Route | Returns | Access |
 |---|---|---|
 | `GET /api/v1/admin/insights/analytics?period&compare&from&to&sources` | `InsightsAnalyticsReport`: scorecards, current + comparison series, movers (sentences), data quality, sources (companies with feeds, local/LD, pickup states, lanes), team (sales agents, receivers), bookings (merchants, mix, time to book, cancellations), definitions | Owner, Admin |
-| `GET /api/v1/admin/insights/reviews?period&compare&from&to` | `InsightsReviewsReport` (published testimonials: averages, star histogram, monthly, newest three, `last_ingested_at`, `stale` after 14 days) | Owner, Admin |
 | `GET /api/v1/admin/insights/allocation-cost?period&compare` | `InsightsAllocationReport`: per receiver agent (the Desk's assignment) leads, allocated spend, share, by source company and feed, booked, cost per booked; every active rep and an Unassigned row | Owner (signed actor) |
 | `GET /api/v1/admin/daily-operations/lead-spend` | `InsightsLeadSpendDay`: spend today / yesterday / day before (and by this hour), hourly, by company with rate labels | Owner (signed actor) |
 | `GET /api/v1/admin/money/spend?range=today\|yesterday\|this_week\|this_month` | Today › Finance uses the Money read. `rep_cost` remains null with `compensation_missing` until rep pay is recorded | Owner (signed actor) |
