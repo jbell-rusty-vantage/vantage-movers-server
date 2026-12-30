@@ -96,7 +96,7 @@ When patching an OKF concept: set `generated.by` to the keeper process (not `pro
 | `src/routes/**`, `src/app.ts`, `api/index.ts`, `api/queues/**` | `rules/project-organization.mdc` (launch map, auth, mounts) |
 | `src/config/domain/**` | `rules/project-organization.mdc` config list; the integration rule that owns those env/toggles |
 | `src/**/*.ts`, `scripts/**/*.ts` (style/safety/tests only) | `rules/typescript.mdc`, `library-typing.mdc`, `testing.mdc`, `backend-safety.mdc` — only if the **convention** changed, not for ordinary feature work |
-| New or moved top-level folder / public interface | `rules/codebase.mdc` and `rules/project-organization.mdc` |
+| New or moved top-level folder / public interface | `rules/project-organization.mdc` |
 | Cross-service owner path (website → CRM → booking → cancel) | `rules/owner-lead-workflow.mdc` and `rules/business-logic.mdc` invariants — not a copy of every Service file |
 
 ### `vantage-admin`

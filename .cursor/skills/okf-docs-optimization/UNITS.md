@@ -61,7 +61,7 @@ Thin these four only:
 | `form-lead-granot-crm.mdc` | Route / env / payload software notes + link | `form-lead.md` |
 | `sheet-sync-process.mdc` | Env, `TEST_` prefixes, quotas, modes + links | `sheet-sync.md`, `google-sheets.md` |
 
-Do **not** thin `project-organization.mdc`, `codebase.mdc`, `backend-safety.mdc`, or `production-url.mdc` into Service files.
+Do **not** thin `project-organization.mdc` or `backend-safety.mdc` into Service files.
 
 **Done when**
 

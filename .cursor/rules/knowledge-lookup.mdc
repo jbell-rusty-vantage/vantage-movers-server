@@ -11,7 +11,7 @@ Business logic lives in stamped Service files, not in this rule.
 2. **Filter:** from this package root, `pnpm okf:query --type Service`. Optional: `--tag <kebab>`, `--status`, `--stale`, `--json`. There is no `--q`. `--help` is ignored and dumps every stamped row.
 3. **Concept search:** Grep `docs/knowledge/` (e.g. Duplicate Lead). Tags are clusters (`form-lead`, `granot-lifecycle`), not concepts (`duplicate`).
 4. **Read** the matching `docs/knowledge/services/*.md` or `docs/knowledge/granot-lifecycle/*.md`. Follow **Related** links. Package map: [`AGENTS.md`](../../AGENTS.md).
-5. **Glossary:** workspace-root [`CONTEXT.md`](../../../CONTEXT.md). Link terms; do not redefine.
-6. **ADRs:** workspace-root `docs/adr/` (listed in `docs/index.md`; `--type ADR` is empty in this checkout).
+5. **Glossary:** [`shared-glossary.md`](../../docs/operations/shared-glossary.md). Link terms; do not redefine.
+6. **Owner rules:** [`owner-directives.md`](../../docs/operations/owner-directives.md).
 
 Do not invent invariants from `src/` before reading the Service. After a behavior change, update the matching Service (prefer docs-keeper). `.cursor/okf-workspace/` is a session board, not knowledge.
