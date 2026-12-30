@@ -8,7 +8,7 @@ The program has five workstreams. Run them in the order below. Each one ends wit
 
 ## State at hand-off
 
-The current state and the carry-overs to close first are in [NEXT-SESSION "Start here"](NEXT-SESSION.md#start-here--next-session-owner-november-20). At close on November 20, `main` `9c0cc421` serves production with PRs #243–#248 and #250–#252.
+The current state and the carry-overs to close first are in [NEXT-SESSION "Start here"](NEXT-SESSION-RECORD-2026-11.md#start-here--next-session-owner-november-20). At close on November 20, `main` `9c0cc421` serves production with PRs #243–#248 and #250–#252.
 
 ## What November 20 adds to each workstream
 
@@ -51,7 +51,7 @@ These rules are documented in [Granot automation apply](../knowledge/granot-life
 **Deliverables.**
 1. **Contract.** A provider-neutral interface: `put` returns generation and hash, `readVerified`, `deleteIfGeneration`, `hold`/`release`, `list`, and lifecycle policy. Bucket, prefix and retention come from runtime configuration in Mongo, not environment variables. Credentials stay in env. See the Owner rule in [runtime configuration](../knowledge/environment.md).
 2. **Migration.** Move each existing caller onto the module, one service per PR, with byte-identical objects and unchanged locators. Callers: Granot history, Sales Intelligence packs, Granot receipt retirement, and the backup job if it fits.
-3. **Next storage candidates.** Take them from the measured backlog in the [handoff](NEXT-SESSION.md#granot-receipt-retention): Granot receipt retention, then any collection whose cold history has a verified-replay reader. Each needs measured bytes, daily arrivals and removals, the readers that still need the body, and a rollback.
+3. **Next storage candidates.** Take them from the measured backlog in the [handoff](NEXT-SESSION-RECORD-2026-11.md#granot-receipt-retention): Granot receipt retention, then any collection whose cold history has a verified-replay reader. Each needs measured bytes, daily arrivals and removals, the readers that still need the body, and a rollback.
 4. **Tests.** Unit tests against a fake bucket. One integration proof against a disposable test bucket covers write, read-back, hold, conditional delete and generation mismatch.
 5. **Docs.** A Service doc `docs/knowledge/services/cloud-storage.md` with the contract, holds, retention, cost, env names, and an operator runbook in `docs/operations/`.
 

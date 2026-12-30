@@ -2,7 +2,7 @@
 
 The Owner directed: "ALL LOGIC for how FORM leads, duplicate forms, call leads, duplicate calls, bad calls, bad forms get minted and go throughout their lifecycle MUST BE DOCUMENTED COMPLETELY COMPREHENSIVELY AND PER THE MOST RECENT CODE." Agents must not miss any logic.
 
-This is Track B of the next session. It runs alongside Track A, the [November 20 handoff](NEXT-SESSION.md#start-here--november-20-handoff). Track B documents. It changes no runtime code and no production data.
+This is Track B of the next session. It runs alongside Track A, the [November 20 handoff](NEXT-SESSION-RECORD-2026-11.md#start-here--november-20-handoff). Track B documents. It changes no runtime code and no production data.
 
 ## Output
 

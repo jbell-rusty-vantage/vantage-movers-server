@@ -12,8 +12,8 @@ When these files — or the code their `globs` / `Primary code` links point at �
 
 | Change | Update |
 |--------|--------|
-| New or renamed domain term | Workspace-root `CONTEXT.md` via `/domain-modeling` |
-| Hard-to-reverse architectural decision | `docs/adr/` |
+| New or renamed domain term | `docs/operations/shared-glossary.md` |
+| Hard-to-reverse decision or Owner rule | `docs/operations/owner-directives.md` |
 | Service invariants, routing, side-effect order | Matching `docs/knowledge/**/*.md` |
 | Folder ownership, process mechanics, auth, env | The `.mdc` whose `globs` already match the path |
 | Owner-facing specs / runbooks | Matching file under `docs/` (Granot lifecycle: `docs/granot-lead-lifecycle/`; Job timeline enhancement: `docs/job-number-timeline/`) |
@@ -24,7 +24,7 @@ Link glossary terms; do not redefine them. Do not copy owner policy into softwar
 ## Glob-scoped rules
 
 - Edit the rule whose frontmatter `globs` match the changed path. If the path moved, fix that rule’s `globs` rather than creating an always-apply duplicate.
-- Keep `alwaysApply: true` for maps and safety only (`project-organization`, `codebase`, `backend-safety`).
+- Keep `alwaysApply: true` for maps and safety only (`project-organization`, `backend-safety`).
 - One concern per rule. Reference Service docs under `docs/knowledge/` instead of pasting them.
 
 ## Cross-repo
