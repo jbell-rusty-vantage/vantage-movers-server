@@ -28,7 +28,7 @@ Service notes live under [`docs/knowledge/`](docs/knowledge/). The groups below 
 | Service | Role |
 | --- | --- |
 | [Form Lead](docs/knowledge/services/form-lead.md) | Creates and updates quote-form opportunities: source attribution, local vs long-distance move type, duplicate detection, CRM posting, and reporting handoff. |
-| [Call Lead](docs/knowledge/services/call-lead.md) | Creates and updates phone opportunities from admin entry or qualified inbound calls, including form-fill overlap with an existing form lead. |
+| [Call Lead](docs/knowledge/services/call-lead.md) | Phone opportunities, created only from qualified inbound RingCentral calls, including form-fill overlap with an existing form lead. |
 | [RingCentral qualification](docs/knowledge/services/ringcentral-call-lead-qualification.md) | Decides which inbound calls become call leads, then promotes them through one shared ingest path (live notifications plus a call-log safety net). |
 
 ### Sales records
@@ -67,7 +67,7 @@ Capture, identity, desired-state planning, and drain/retry sit beside the proces
 - **Granot browser extension** reads CRM pages and sends authorized updates back here.
 - **Reporting sheets** are an eventually consistent view for the owner, not a second database.
 
-Shared vocabulary for those ideas lives in the platform glossary (`CONTEXT.md` at the workspace root). This README does not redefine those terms.
+Shared vocabulary for those ideas lives in the [glossary](docs/operations/shared-glossary.md). This README does not redefine those terms.
 
 ## Further reading
 

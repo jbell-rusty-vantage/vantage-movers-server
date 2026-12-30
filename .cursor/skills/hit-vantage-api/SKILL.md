@@ -21,7 +21,7 @@ The user wants to call **this server's HTTP API** (production or local), not Mon
 | Auth header | `x-api-secret: process.env.VANTAGE_API_SECRET` |
 | Env file | `vantage-main-server/.env` via `node --env-file=.env` / `pnpm` |
 | Route source | `src/routes/v1.routes.ts` plus mounted routers |
-| Same route list | `.cursor/rules/production-url.mdc` |
+| Real route list | `pnpm routes <text>` |
 
 Override host with `VANTAGE_API_BASE_URL` (Preview URL, localhost). Unguarded probes: `GET /`, `GET /health`, `GET /db`.
 
@@ -76,7 +76,7 @@ const result = await vantageApi({
 
 Zod schemas live in `src/validation/v1.validation.ts` and `src/validation/v1/`. Typical JSON envelope: `{ ok: true, data }` or `{ ok: false, error }`. Deletes often return `204`.
 
-When a route is added or renamed, update this catalog **and** `.cursor/rules/production-url.mdc`.
+`pnpm routes` prints the current routes. Trust it over the examples here.
 
 ## Route catalog
 
