@@ -68,7 +68,6 @@
   "dependencies": {
     "@aws-sdk/credential-providers": "^3.1064.0",
     "@sendgrid/mail": "^8.1.6",
-    "@upstash/redis": "^1.38.4",
     "@vercel/blob": "^2.8.0",
     "@vercel/functions": "^3.5.1",
     "@vercel/queue": "^0.6.0",
