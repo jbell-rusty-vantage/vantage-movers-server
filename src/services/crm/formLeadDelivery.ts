@@ -8,7 +8,7 @@ import type { CrmSubmitResult } from "./types";
 
 const schema = new mongoose.Schema({
   _id: { type: mongoose.Schema.Types.ObjectId, required: true },
-  status: { type: String, enum: ["pending", "sending", "synced", "failed", "review"], required: true },
+  status: { type: String, enum: ["pending", "sending", "synced", "failed", "review", "closed"], required: true },
   due_at: Date,
   attempts: { type: Number, default: 0 },
   response: String,
@@ -24,6 +24,18 @@ export async function recordGranotIntent(lead: FormLeadDocument, session?: Clien
   await deliveries().updateOne({ _id: lead._id }, {
     $setOnInsert: { status: "pending", due_at: new Date(), attempts: 0 },
   }, { upsert: true, session });
+}
+
+/**
+ * Called in the transaction that deletes a Form Lead: nothing is left to send, so nobody is alerted.
+ * The row is kept as `closed`, never removed: a send, retry or backfill still running finds it and stops,
+ * where a missing row would read as an outage and post the deleted lead again.
+ * `failed` and `review` already need a person, so they keep their alert.
+ */
+export async function closeGranotDelivery(id: mongoose.Types.ObjectId, session?: ClientSession) {
+  await deliveries().updateOne({ _id: id, status: { $in: ["pending", "sending"] } }, {
+    $set: { status: "closed", due_at: null },
+  }, { session });
 }
 
 export async function granotDeliveryStatus(id: mongoose.Types.ObjectId, missingStatus = "unconfirmed") {
@@ -52,7 +64,7 @@ export async function rememberOutageDelivery(id: mongoose.Types.ObjectId, eviden
     ...evidence, due_at: new Date(), attempts: 1,
   } }, { upsert: true });
   if (evidence.status === "synced") {
-    await work.updateOne({ _id: id, status: { $ne: "synced" } }, { $set: evidence });
+    await work.updateOne({ _id: id, status: { $nin: ["synced", "closed"] } }, { $set: evidence });
   } else if (evidence.status === "review" || evidence.status === "failed") {
     await work.updateOne({ _id: id, status: "pending" }, { $set: evidence });
   }
@@ -117,9 +129,13 @@ export async function deliverFormLead(lead: FormLeadDocument, label: string, { i
   const { status, response } = deliveryEvidence(result, claim.attempts);
   const retry = status === "pending";
   try {
-    await work.updateOne({ _id: lead._id, status: "sending", attempts: claim.attempts }, {
+    const written = await work.updateOne({ _id: lead._id, status: "sending", attempts: claim.attempts }, {
       $set: { status, response, due_at: retry ? new Date(Date.now() + retryDelay(claim.attempts)) : null },
     });
+    if (!written.matchedCount) {
+      const current = await granotDeliveryStatus(lead._id);
+      if (current.status === "closed") return current; // Deleted while Granot was answering.
+    }
   } catch (error) {
     // The claim stays `sending`; the drain sends it again after 15 minutes.
     logger.error({ err: error, msg: "crm.form_lead.result_write_failed", leadId: String(lead._id), status });
