@@ -191,13 +191,6 @@ export type GranotLifecycleBookingNoActionCommandInput = z.infer<
   typeof granotLifecycleBookingNoActionCommandSchema
 >;
 
-export const granotLifecycleReleaseNoActionCommandSchema =
-  granotLifecycleBookingNoActionCommandSchema;
-
-export type GranotLifecycleReleaseNoActionCommandInput = z.infer<
-  typeof granotLifecycleReleaseNoActionCommandSchema
->;
-
 export const granotLifecycleReEvaluateDiscrepancyCommandSchema = z.object({
   expected_revision: z.number().int().min(1),
 }).strict();

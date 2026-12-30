@@ -100,7 +100,7 @@ New evidence appends once by Observation ID and increments only `evidence_revisi
 
 ## Release reconciliation cases
 
-The processor **does not** call `maybeReconcileRelease` (removed, not shimmed). `createGranotReleaseReconciliation` is not invoked from this module. New Release evidence is booking-case work above. Historical Granot Release Reconciliation Cases stay readable; see [`release-reconciliation.md`](./release-reconciliation.md). Checked-in Release case/command flags remain false. Do not enable them to route new owner work.
+Release cases are retired. Release evidence is booking-case work above. Old Release cases stay readable: [`release-reconciliation.md`](./release-reconciliation.md).
 
 Identity `release_*` discrepancies still open through the booking classifier: `persistProcessorDiscrepancy` sets `discrepancy_kind` to `"release"` when `reason_code` starts with `release_`. Missing Booking is not one of those reasons.
 
@@ -143,7 +143,7 @@ Ten centralized flags (`src/config/domain/granotLifecycle.ts`): `GRANOT_LIFECYCL
 
 ## Out of scope here
 
-Official Booking Owner commands (including Confirm Granot Cancellation on a booking case) live in [`booking-reconciliation.md`](./booking-reconciliation.md). Historical Release-case HTTP routes remain in [`release-reconciliation.md`](./release-reconciliation.md). Admin reads live in [`projections.md`](./projections.md). Discrepancy persistence is `discrepancies.ts` (no Service file in this cluster). Public Lead Zod / `updateSourceOwnedLead` are not a lifecycle write path. This module does not rewrite Registry rows. Current reviewed policies live in [`source-policy.md`](./source-policy.md) and [`operations-registry.md`](../services/operations-registry.md). `claimAndProcessOrPoll` lives in [`drainer.md`](./drainer.md), not `operations.ts`.
+Official Booking Owner commands (including Confirm Granot Cancellation on a booking case) live in [`booking-reconciliation.md`](./booking-reconciliation.md). Admin reads live in [`projections.md`](./projections.md). Discrepancy persistence is `discrepancies.ts` (no Service file in this cluster). Public Lead Zod / `updateSourceOwnedLead` are not a lifecycle write path. This module does not rewrite Registry rows. Current reviewed policies live in [`source-policy.md`](./source-policy.md) and [`operations-registry.md`](../services/operations-registry.md). `claimAndProcessOrPoll` lives in [`drainer.md`](./drainer.md), not `operations.ts`.
 
 ## Related
 

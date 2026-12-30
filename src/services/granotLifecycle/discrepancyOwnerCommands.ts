@@ -18,7 +18,6 @@ import { assertOwnerCommandIdempotencyKey, type CanonicalCommandContext } from "
 import { createDiscrepancyFingerprint, createMongoDiscrepancyStore } from "./discrepancies";
 import { reconcileBookingCaseAfterDiscrepancy } from "./bookingReconciliation";
 import { GRANOT_LIFECYCLE_ERROR_CODES, GranotLifecycleError } from "./errors";
-import { reconcileReleaseCaseAfterDiscrepancy } from "./releaseReconciliation";
 import type { LeadModel, ObservationChannel } from "./types";
 
 export const RE_EVALUATE_DISCREPANCY_COMMAND_NAME = "reEvaluateGranotDiscrepancy";
@@ -34,7 +33,7 @@ export type DiscrepancyOwnerCommandResult = {
   revision: number; evidence_revision: number;
   outcome: "still_conflicting" | "re_evaluated" | "record_link_corrected" | "no_action";
   command_execution_id: string; replacement_record_link_id?: string;
-  opened_case_ref?: { model: "GranotBookingReconciliationCase" | "GranotReleaseReconciliationCase"; id: string };
+  opened_case_ref?: { model: "GranotBookingReconciliationCase"; id: string };
   replayed: boolean;
 };
 
@@ -92,7 +91,7 @@ export async function reEvaluateGranotDiscrepancy(input: ReEvaluateDiscrepancyIn
         }
         nextRef = { model: modelName(causal.kind), id: String(next._id) };
       } else {
-        caseRef = await reconcileNormalCase(causal.kind, {
+        caseRef = await reconcileBookingCaseAfterDiscrepancy({
           observation_id: String(newest.observation_id), decision_id: String(newest.decision_id), opened_at: now, session,
         });
       }
@@ -137,7 +136,7 @@ export async function correctGranotRecordLink(
         { change_id: new mongoose.Types.ObjectId(), entity: { model: "GranotRecordLink", id: String(replacementId) }, revision_before: 0, fields: collectDocumentFieldChanges(null, replacement as unknown as Record<string, unknown>, RECORD_LINK_CHANGE_PATHS) },
       ] });
       if (options.test_fail_after === "changes") throw new Error("Synthetic correction rollback after Changes");
-      const caseRef = await reconcileNormalCase(causal.kind, {
+      const caseRef = await reconcileBookingCaseAfterDiscrepancy({
         observation_id: String(causal.observation_id), decision_id: String(causal.decision_id), opened_at: now, session,
       });
       await resolve(row, input.expected_revision, "record_link_corrected", input.owner, command_execution_id, now, session, undefined, input.reason_text);
@@ -199,19 +198,10 @@ async function reload(id: string, kind: "booking" | "release", refs: readonly { 
   const outcome = (warnings[0] ?? row.resolution?.outcome ?? "still_conflicting") as DiscrepancyOwnerCommandResult["outcome"];
   const replacement = refs.find((ref) => ref.model === "GranotRecordLink");
   const command = refs.find((ref) => ref.model === "CommandExecution");
-  const openedCase = refs.find((ref) => ref.model === "GranotBookingReconciliationCase" || ref.model === "GranotReleaseReconciliationCase") as DiscrepancyOwnerCommandResult["opened_case_ref"] | undefined;
+  const openedCase = refs.find((ref) => ref.model === "GranotBookingReconciliationCase") as DiscrepancyOwnerCommandResult["opened_case_ref"] | undefined;
   return { discrepancy_id: id, discrepancy_kind: kind, state: row.state, revision: row.revision, evidence_revision: row.evidence_revision, outcome,
     command_execution_id: String(row.resolution?.command_execution_id ?? command?.id ?? ""), ...(replacement ? { replacement_record_link_id: replacement.id } : {}),
     ...(openedCase ? { opened_case_ref: openedCase } : {}), replayed };
-}
-
-async function reconcileNormalCase(
-  kind: "booking" | "release",
-  input: { observation_id: string; decision_id: string; opened_at: Date; session: ClientSession },
-) {
-  return kind === "booking"
-    ? reconcileBookingCaseAfterDiscrepancy(input)
-    : reconcileReleaseCaseAfterDiscrepancy(input);
 }
 
 function body(input: Record<string, unknown>) { const { discrepancy_id: _id, idempotency_key: _key, owner: _owner, request_id: _request, ...validated } = input; return validated; }

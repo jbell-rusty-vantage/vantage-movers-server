@@ -52,7 +52,6 @@ Shipped, flag-gated Owner commands:
 |---------|---------|
 | `confirmGranotBooking`, Booking `updateBooking`, `resolveGranotBookingCaseNoAction` | `GRANOT_LIFECYCLE_BOOKING_COMMANDS_ENABLED` |
 | `createReferralBooking` | Booking-command **and** `GRANOT_LIFECYCLE_REFERRAL_BOOKING_ENABLED` |
-| Release `createCancellation`, Release `updateBooking`, `resolveGranotReleaseCaseNoAction` | `GRANOT_LIFECYCLE_RELEASE_COMMANDS_ENABLED` |
 | `reEvaluateGranotDiscrepancy`, `correctGranotRecordLink`, `resolveGranotDiscrepancyNoAction` | registered in `domainCommands/`; Owner routes exist |
 
 Checked-in defaults keep every command flag false. Lifecycle Lead, Booking, Release and discrepancy commands each call `executeIdempotentCanonicalCommand` from their own module.
