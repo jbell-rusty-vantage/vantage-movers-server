@@ -10,6 +10,7 @@ export {
   CONTENT_TYPES,
   bookingCompareObjectName,
   checkRecoveryPolicy,
+  granotBookingWebhookObjectName,
   granotHistoryObjectName,
   openObjectStore,
   readCloudStorageConfig,
