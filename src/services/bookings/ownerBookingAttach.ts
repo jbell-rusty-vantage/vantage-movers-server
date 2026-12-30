@@ -26,8 +26,6 @@ const NOT_PROVIDED_PHONE = "not provided";
 const NOT_PROVIDED_NORMALIZED_PHONE = "not_provided";
 const UNKNOWN_LEAD_NAME = "Unknown";
 
-export type OwnerBookingOrigin = "owner_booking";
-
 export type OwnerSourceAssignment = SourceAssignmentSnapshot;
 
 export type OwnerPendingMatchExtras = {
@@ -297,4 +295,3 @@ function hashCandidates(candidates: EvaluatedLeadCandidate[]): string {
     )
     .digest("hex");
 }
-

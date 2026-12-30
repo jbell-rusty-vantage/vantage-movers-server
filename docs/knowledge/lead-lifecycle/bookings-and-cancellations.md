@@ -16,7 +16,6 @@ applies_to:
   - src/services/granotLifecycle/referralBooking.ts
   - src/services/granotLifecycle/officialCancellationWrite.ts
   - src/services/granotLifecycle/connectBookingToLead.ts
-  - src/services/domainCommands/bookings.ts
   - src/services/domainCommands/existingWrites.ts
   - src/services/bookings/**
   - src/models/BookedLead.ts
@@ -166,9 +165,9 @@ Every route below runs `existingWriteContextFromRequest` (`domainCommands/existi
 - `allow_former_agents: true` (with `agent_allocations`): this one change may credit an inactive agent. Nobody is reactivated, and new bookings still refuse former agents.
 - `source_granularity_label`: one of our source labels (`crm_label`, exactly one match, else 422). Writes `source_granularity` with basis `owner_override` and `source` as that company's slug, so Master Booked and Booking Compare follow it. The Lead keeps its own company. 409 on a Referral booking; not together with `source`. The plain `source` field does not change `source_granularity`.
 
-### 3.6 `updateBooking` — canonical `domainCommands/bookings.ts:updateBooking` L70–L160
+### 3.6 `updateBooking`
 
-Registered only in `canonicalDomainCommands` (`domainCommands/index.ts` L45–L62), which has no runtime consumer. BookedLead only; it does not mirror `over_*` to the Lead. Sheet `booking_chain`/`booked_lead.update`. The single production `updateBooking` execution (2026-09-28) came from a Granot case command sharing the name.
+Only the Granot case commands use this name ([§2.3](#23-other-granot-case-commands)).
 
 ### 3.7 `deleteBookedLead` — `DELETE /api/v1/booked-leads/:id?cascade=`
 
@@ -194,13 +193,12 @@ No path here creates a Call Lead. `call_qualification` and Call reporting eligib
 |---|---|---|---|---|---|---|
 | `submitEmployeeBooking` (`submitEmployeeBooking.service.ts` L53–L417) | `POST /api/v1/employee-booking-submissions` (API secret, `x-public-client-key-hash`, throttle) | Linked: claim sets `booked`, `over_*`, `local` (L224–L232) after re-checking `cancelled`, `booked`, `duplicate`, Call `created_on_unmatched` (L172–L191). Pending: leadless Booking `booking_origin: employee_booking` + reconciliation case. | `booking_chain`/`employee_booking.create_linked` or `booked_lead`/`employee_booking.create_pending` | `booking.created` (`employee_linked`) or `booking.employee_pending` | unique `submission_id`; unique `normalized_job_no` → 409 | 0 |
 | `resolveBookingLeadReconciliation` (`bookingLeadReconciliation.service.ts` L352–L547) | `POST /api/v1/admin/booking-lead-reconciliations/:id/resolve` (Owner) | `attach_existing` / `reassign`: claim on the new Lead; reassign clears the old Lead (`clearBookingFromLead`). `create_and_attach`: **creates a Form Lead** (`createAndAttachReconciliationFormLead`, `bookingLeadAttachment.service.ts` L118–L210: Owner input, Form duplicate check, CPL, `post_to_granot: false`, no `job_no`, no `ingestion_origin`) then claims it; flips matching Calls to `form_fill` via `markCallLeadFormFill`. `dismiss`: case only. | `booking_chain`/`booking_reconciliation.{attach_existing,create_and_attach,reassign}`, `source_lead`/`booking_reconciliation.detach_old` | none | case `revision` CAS | 0 |
-| `attachBookingToLead` (`domainCommands/bookings.ts` L170–L296) | canonical registry only, no runtime consumer | Calls the resolve path with `attach_existing`. | as above | none | case revision | 0 |
 | `autoAttachBookingLead` (`reconciliationRematch.service.ts:runDueBookingLeadRematches` L31–L291) | Cron `/api/cron/booking-reconciliation-rematch` every 5 min (`vercel.json`), `CRON_SECRET`; disabled when env `BOOKING_RECONCILIATION_AUTO_REMATCH_ENABLED=false` (default on, `config/domain/bookingReconciliation.ts` L28–L30) | Pending cases with reason `matching_unavailable` or `no_match`, due retry (5, 30, 120 min), batch 25, leases. Re-evaluates; a link claims the Lead (`booked`, `over_*`, `local`). | `booking_chain`/`booking_reconciliation.auto_attach_delayed` | none | leases + case revision | 0 |
 | `connectBookingToLead` (`granotLifecycle/connectBookingToLead.ts` L63–L318) | `POST /api/v1/admin/bookings/:bookingId/connect-lead` (Owner, `Idempotency-Key`, `booking_commands_enabled`) | Any active, non-referral Leadless Booking, whatever its `booking_origin` (`connectLead.ts:isConnectableLeadlessBooking`, `evaluateConnectPreconditions`). Lead must not be duplicate, bad Form, cancelled, booked, or `created_on_unmatched` Call. Writes Lead `booked`, `over_*`; BookedLead `lead_ref`, `lead_model`, `is_leadless_booking: false`; existing Record Link `lead_ref`, `booking_ref`; pending reconciliation case → `resolved`. | `booking_chain`/`booked_lead.connect_lead` | none | Owner key + booking revision | 0 |
 
 Pending-Booking edit (not Lead-mutating): `bookingLeadReconciliation.service.ts:updatePendingEmployeeBooking` L217–L350, `PATCH /api/v1/admin/booking-lead-reconciliations/:id/booking` (Owner). It edits a pending leadless Booking: `job_no`, `normalized_job_no` and `local` on the BookedLead (`Object.assign`, L288–L297) and the case snapshot. Sheet `booked_lead`/`employee_booking.update_pending`. No EntityChange, case `revision` CAS.
 
-Unwired: `reconciliation/bookedCallLeadReconciliation.service.ts:syncBookedCallLeadReconciliation` L98–L347 (would write Call `job_no`, contact, move, receiver and CPL from a Booked Jobs CSV; no EntityChange). Only `POST /api/v1/call-leads/booked-reconciliation/preview` is routed. It never sets `booked`.
+Only `POST /api/v1/call-leads/booked-reconciliation/preview` is routed. It is read-only and never sets `booked`.
 
 ## 5. Cancellations
 

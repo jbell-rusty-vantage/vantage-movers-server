@@ -45,7 +45,6 @@ import {
   assertLiveBookingState,
   decodeDateIdCursor,
   encodeDateIdCursor,
-  getOverrideableWarnings,
 } from "./reconciliationPolicy";
 import type {
   EmployeeBookingActorContext,
@@ -405,20 +404,6 @@ export async function resolveBookingLeadReconciliation(
     action: command.action,
   });
   return getBookingLeadReconciliationCase(caseId);
-}
-
-export async function resolveBookingLeadReconciliationInTransaction(
-  caseId: string,
-  command: ResolveBookingLeadReconciliationInput,
-  context: EmployeeBookingActorContext,
-  tx: { session?: ClientSession; now: Date },
-) {
-  return persistBookingLeadReconciliationResolveInTransaction(
-    caseId,
-    command,
-    context,
-    tx,
-  );
 }
 
 export async function persistBookingLeadReconciliationResolveInTransaction(

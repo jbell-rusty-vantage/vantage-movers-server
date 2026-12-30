@@ -160,7 +160,7 @@ For adoption, the guard excludes the adopted Lead ID and the current telephony s
 
 | Mode | Flag | Effect |
 |------|------|--------|
-| `create` | `RINGCENTRAL_CREATE_CALL_LEADS=true` | `createRingCentralCallLead` → real `call_leads` + sheet sync |
+| `create` | `RINGCENTRAL_CREATE_CALL_LEADS=true` | `ingestRingCentralCallLead` → real `call_leads` + sheet sync |
 | `shadow` | `RINGCENTRAL_SHADOW_CALL_LEADS=true` (create off) | `insertShadowCallLead` staging collection |
 | `dry_run` | both off (default testing posture) | Ledger only, no lead row |
 
@@ -244,7 +244,7 @@ Logger `msg` keys and Section 33 metrics only; nothing is persisted (the Operati
 | `scripts/migrations/ringcentral-processed-call-indexes.ts` (not tracked at `9955430d`; local checkouts only) | Report/apply/verify unique call-log race fence |
 | `scripts/migrations/granot-lifecycle-indexes.ts` (not tracked at `9955430d`; local checkouts only) | Report/apply/verify the unique Call Log sync state singleton key index |
 | `shadow-call-leads-store.ts` | Shadow-mode staging |
-| `leads/callLead.service.ts` | `createRingCentralCallLead` — Mongo + Sheet Sync |
+| `leads/callLead.service.ts` | `ingestRingCentralCallLead` — Mongo + Sheet Sync |
 | [`call-lead.md`](./call-lead.md) | Call Lead create semantics, CPL, sheet tabs |
 | [`ringcentral-integration.mdc`](../../../.cursor/rules/ringcentral-integration.mdc) | Env, webhooks, cron wiring |
 | [`ringcentral-call-lead-candidates.mdc`](../../../.cursor/rules/ringcentral-call-lead-candidates.mdc) | Pipeline boundaries |

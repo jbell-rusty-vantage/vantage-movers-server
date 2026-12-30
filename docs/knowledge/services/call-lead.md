@@ -98,10 +98,10 @@ An admitted, matched Call with `form_fill: true` goes to **Duplicate Calls** at 
 - No field changes → return the lead and skip Sheet Sync. Otherwise `persistTheCorrectionAndRefreshTheBookingChain` saves + refreshes attached **Booking Chain** (`call_lead.update`). Missing CPL after save emits `lead.cpl.missing_rate` even on the in-transaction command path (before command commit). Move that report only as a separate, tested change.
 - Canonical PATCH uses `correctCallLead(..., { transaction })`. Persisted `command_name` remains `updateSourceOwnedLead`.
 
-## Removal (`removeCallLead` / `beginCallLeadRemoval`)
+## Removal (`beginCallLeadRemoval`)
 
 - Same cascade rules as Form Leads (`cascade=true` when Booked).
-- Queued mode: tombstone `delete_source_lead` / `delete_call_lead` with `duplicate` plus `rememberBothCallSheetTabsForTombstone` (alias `buildCallLeadDeletePreviousTargets`). That helper always adds Master **Calls** and **Duplicate Calls** fallbacks even when `sheet_sync` is empty, and keeps known row numbers from existing `sheet_sync` entries.
+- Queued mode: tombstone `delete_source_lead` / `delete_call_lead` with `duplicate` plus `rememberBothCallSheetTabsForTombstone`. That helper always adds Master **Calls** and **Duplicate Calls** fallbacks even when `sheet_sync` is empty, and keeps known row numbers from existing `sheet_sync` entries.
 - Legacy: `deleteCallLeadFromSheets` then Mongo delete.
 - Standalone cascade still goes through `v1.service.deleteBookedLead`; the command path dynamically imports `bookings/bookedLead.service`. Persisted `command_name` remains `deleteCallLead`.
 

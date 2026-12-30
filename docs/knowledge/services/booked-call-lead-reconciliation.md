@@ -9,7 +9,6 @@ resource: src/services/reconciliation/bookedCallLeadReconciliation.service.ts
 applies_to:
   - src/services/reconciliation/bookedCallLeadReconciliation.service.ts
   - src/services/reconciliation/bookedCallLeadRows.ts
-  - src/services/granotCrmCsv/sync.service.ts
   - src/routes/v1.routes.ts
   - src/routes/extension-granot-apply.routes.ts
 owners: [team:main-server]
@@ -25,14 +24,13 @@ generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T02:54:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/reconciliation/bookedCallLeadReconciliation.service.ts`  
-**Domain terms used:** [Call Lead Enrichment](../../../../CONTEXT.md), [Booking Chain](../../../../CONTEXT.md), [Sheet Sync](../../../../CONTEXT.md), [Job Number](../../../../CONTEXT.md), [Granot CRM](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md)
+**Domain terms used:** [Call Lead Enrichment](../../operations/shared-glossary.md), [Booking Chain](../../operations/shared-glossary.md), [Sheet Sync](../../operations/shared-glossary.md), [Job Number](../../operations/shared-glossary.md), [Granot CRM](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md)
 
 # Booked Call Lead Reconciliation
 
-**Role:** Apply Granot **Booked Jobs** CRM row data to existing Vantage **Call Leads** and **Bookings** — refresh fields from CRM without creating Bookings or re-linking leads. Distinct from **Call Lead Enrichment** (Follow Up Estimates path).
+**Role:** Preview how Granot **Booked Jobs** rows compare with existing **Call Leads** and **Bookings**. It writes nothing. Distinct from **Call Lead Enrichment** (Follow Up Estimates path).
 
 **System of Record:** MongoDB `call_leads` and `booked_leads`. Granot CRM rows are an enrichment/reconciliation input, not authoritative for linkage. This service does **not** create Bookings; booking creation stays in [`bookings.md`](./bookings.md).
 
@@ -45,17 +43,9 @@ generated:
 | `POST /api/v1/call-leads/booked-reconciliation/preview` | `previewBookedCallLeadReconciliation` | No — dry-run per row |
 | `POST /api/v1/call-leads/booked-reconciliation/sync` | Owner extension receipt apply (`extensionApply.ts`) | Receipt capture only; Booking/Lead writes stay off unless later gates allow `booking_action_apply` |
 
-`syncBookedCallLeadReconciliation` remains for Granot CSV Booked Jobs ingest. Extension and HTTP automation final-apply URLs no longer call it. Preview is unchanged. Extension `/sync` accepts only `operation_kind: booking_action_apply` (`extension-granot-apply.routes.ts`).
+This service only previews. The write half was deleted in December 2026 because nothing called it. Extension `/sync` accepts only `operation_kind: booking_action_apply` (`extension-granot-apply.routes.ts`).
 
 Batch schema: `bookedCallLeadReconciliationBatchSchema` (1–100 rows). Row shape mirrors Granot Booked Jobs columns (`job_no`, `source`, `customer`, `phone`, `email`, `from`/`to` city-state, `from_zip`, `to_zip`, `est_cf`, optional `section`, `prior`, `book_date`, `granot_crm_username`).
-
-## Automated caller
-
-`granotCrmCsv/sync.service.ts` routes **call** rows from `csv_kind: "booked"` through this service (`processBookedCallRow`). Form rows (`ref_no` is Mongo ObjectId) use the form-lead path instead. `apply: false` → preview; `apply: true` → sync.
-
-Follow-Up Estimates CSV rows use **Call Lead Enrichment** (`callLeadEnrichment.service.ts`), not this service — unless a row is passed here with `prior: "5"`.
-
-Booked CSV rows without `job_no` stay `invalid`. Do not guess from phone-only data ([`granot-crm-csv-s3-sync.mdc`](../../../.cursor/rules/granot-crm-csv-s3-sync.mdc)).
 
 ## Row parsing (`bookedCallLeadRows.ts`)
 
@@ -72,8 +62,6 @@ Booked CSV rows without `job_no` stay `invalid`. Do not guess from phone-only da
 | `job_no` required | `invalid` if missing |
 | `source` required and must resolve | `invalid` if missing/unknown |
 | `section === "bookedJobs"` **or** `prior === "5"` | Otherwise `invalid` |
-
-Granot CSV sync always sends `section: "bookedJobs"` for booked exports.
 
 ## Resolution flow (per row)
 
@@ -96,8 +84,6 @@ BookedLead.findOne({ job_no })
 2. **Conflict** if `lead_model !== "CallLead"` or `lead_ref` call lead missing.
 3. **Conflict** if matched call lead has an assigned source incompatible with the CRM row.
 4. Diff fields → `updateable` / `unchanged`.
-5. On sync (Mongo session): apply lead patch + CPL snapshot whenever `leadUpdate` is present; optional receiver-agent CRM username match; patch booking (`source` display label, `local`, `book_date`); customer `findOneAndUpdate` by phone with **`$setOnInsert` only** (existing customer fields are not overwritten). May enqueue `booked_call_lead.reconciliation.sync` and, if the receiver changed, `booked_call_lead.receiver_agent_crm_username.sync`.
-6. Approved CSV/automation sync may pass expected lead/booking ids + `updatedAt` + receiver ids; drift throws and the row becomes `failed`.
 
 ### Path B — no booking yet (`job_no_only` / `phone_only`)
 
@@ -109,7 +95,6 @@ Used when CRM has a booked job but Vantage has not created `booked_leads` yet.
 4. Source compatibility: unassigned (`null` / `not_provided`), or same `lead_source_company`, or same `source_granularity_key`, or same `source_company`. Tie-break by recency; warn on multiple matches or claiming an unassigned source.
 5. **Job-no conflict on phone match:** if the lead already has a different `job_no`, warn and **skip updating `job_no`** (other lead fields still update).
 6. Prefer phone/source candidates whose `job_no` is empty or matches the CRM row.
-7. On sync: call lead update only; `scheduleCallLeadSheetSync` (`booked_call_lead.call_lead_only.sync`). If preview expected no booking (`expectedBookingId === null`) and a booking appears before apply, throw.
 
 ## Match methods
 
@@ -168,9 +153,8 @@ Lead change keys use `lead.*`. Booking keys use `booking.*`.
 | Module | Relationship |
 |--------|----------------|
 | `bookedCallLeadRows.ts` | Row parse/validate/clean |
-| `granotCrmCsv/sync.service.ts` | Booked CSV batch driver |
 | `enrichment/callLeadEnrichment.service.ts` | Follow-Up Estimates call rows |
 | `bookings/` | Booking creation, mirror, `booking_chain` sync |
 | [`call-lead.md`](./call-lead.md) | Call lead create/update semantics |
 | [`google-sheets.md`](./google-sheets.md) | Projections behind sheet sync jobs |
-| [`granot-crm-csv-s3-sync.mdc`](../../../.cursor/rules/granot-crm-csv-s3-sync.mdc) | CSV ingest + sync orchestration |
+| `granot-crm-csv-s3-sync.mdc` | CSV ingest + sync orchestration |

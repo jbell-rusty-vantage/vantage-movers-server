@@ -27,7 +27,6 @@ import { executeIdempotentCanonicalCommand } from "../domainCommands/idempotency
 import {
   assertOwnerCommandIdempotencyKey,
   type CanonicalCommandContext,
-  type CanonicalCommandResult,
 } from "../domainCommands/types";
 import { finalizeSheetSync, persistSheetSyncIntent } from "../sheetSync";
 import { GRANOT_LIFECYCLE_ERROR_CODES, GranotLifecycleError } from "./errors";
@@ -45,52 +44,6 @@ export type ReferralBookingInput = GranotLifecycleCreateReferralBookingCommandIn
 };
 
 type FailurePoint = "booking" | "link" | "changes" | "case" | "outbox";
-
-export async function createReferralBookingCanonical(input: {
-  normalized_job_no: string;
-  accepted_observation_id: string;
-  official_booking_details: ReferralBookingInput["official_booking_details"];
-  context: CanonicalCommandContext;
-}): Promise<CanonicalCommandResult> {
-  assertOwner(input.context.initiator);
-  const caseId = input.context.provenance.case_id;
-  if (!caseId || !input.context.provenance.source_receipt_id ||
-      !input.context.provenance.decision_id || !input.context.provenance.observation_channel) {
-    throw lifecycle("Referral Booking command requires complete case provenance", "IDENTITY_CONFLICT", 409);
-  }
-  const caseRow = await getGranotBookingReconciliationCaseModel().findById(caseId).lean().exec();
-  if (!caseRow || caseRow.normalized_job_no !== input.normalized_job_no ||
-      String(caseRow.evidence[0]?.observation_id ?? "") !== input.accepted_observation_id) {
-    throw lifecycle("Referral Booking command identity is incompatible with the case", "IDENTITY_CONFLICT", 409);
-  }
-  const ownerInput: ReferralBookingInput = {
-    case_id: caseId,
-    expected_case_revision: caseRow.case_revision,
-    official_booking_details: input.official_booking_details,
-    idempotency_key: input.context.idempotency_key,
-    owner: input.context.initiator,
-  };
-  const outcome = await executeIdempotentCanonicalCommand({
-    command_name: CREATE_REFERRAL_BOOKING_COMMAND_NAME,
-    context: input.context,
-    operation: ({ session, now, command_execution_id }) => applyReferralBooking({
-      input: ownerInput,
-      flags: getGranotLifecycleFlags(),
-      session,
-      now,
-      command_execution_id,
-      context: input.context,
-      causal: {
-        receipt_id: input.context.provenance.source_receipt_id!,
-        observation_id: input.accepted_observation_id,
-        decision_id: input.context.provenance.decision_id!,
-        channel: input.context.provenance.observation_channel!,
-      },
-      change_ids: [new mongoose.Types.ObjectId(), new mongoose.Types.ObjectId()],
-    }),
-  });
-  return outcome.result;
-}
 
 export async function createReferralBooking(
   input: ReferralBookingInput,

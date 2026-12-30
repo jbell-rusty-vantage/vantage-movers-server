@@ -9,7 +9,6 @@ import {
 import { deriveBookedLeadAgentAllocations } from "../agents";
 import { getLinkedLead, type SourceLeadDocument } from "../leads";
 import {
-  createBookedLead,
   createBookedLeadInTransaction,
   finalizeBookedLeadCreateAfterCommit,
   populateBookedLead,
@@ -306,88 +305,6 @@ export async function createBookedLeadFromSourceInTransaction(
   };
 }
 
-export async function createBookedLeadFromSource(input: CreateBookedLeadFromSourceInput) {
-  const plan = await resolveFromSourceAttach(input);
-  if (plan.kind === "owner_pending") {
-    return persistOwnerFromSourcePending(input, plan);
-  }
-  const { lead, leadModel, jobNo, bookingOrigin } = plan;
-  // "not provided" is no source: it must never rewrite the lead to Main Site.
-  const overrideSource = statedBookingSource(input.source_company);
-  const overrideResolution = overrideSource
-    ? await resolveLeadSourceAssignment({
-        value: overrideSource,
-        channel: leadModel === "CallLead" ? "call" : "form",
-        local: lead.local as LocalType | undefined,
-        source_site: lead.source_company_site,
-      })
-    : undefined;
-  const effectiveSourceCompany =
-    overrideResolution?.assignment.source_company ??
-    effectiveBookingSourceCompany(undefined, lead);
-  const isBestRelocationImport = requireBestRelocationImportSource(
-    input.ingestion_source,
-    effectiveSourceCompany,
-  );
-  if (isBestRelocationImport) {
-    requireBestRelocationImportSource(
-      input.ingestion_source,
-      effectiveBookingSourceCompany(undefined, lead),
-    );
-  }
-  let bookingSource = sourceDisplayLabelFromLead(lead) ?? effectiveSourceCompany;
-  if (overrideResolution) {
-    const { assignment } = overrideResolution;
-    Object.assign(lead, assignment);
-    Object.assign(
-      lead,
-      await resolveLeadCplSnapshot({
-        sourceGranularityId: assignment.source_granularity_id
-          ? String(assignment.source_granularity_id)
-          : null,
-        storedBusinessTimestamp: lead.timestamp,
-        duplicate: leadModel === "CallLead" && lead.duplicate === true,
-      }),
-    );
-    bookingSource = sourceDisplayLabelFromAssignment(assignment);
-    await lead.save();
-    if (lead.cpl_resolution_status === "missing_rate") {
-      await recordMissingLeadCplRate({
-        leadModel,
-        leadId: lead._id.toString(),
-        sourceCompany: String(assignment.source_company),
-        sourceGranularityId: assignment.source_granularity_id
-          ? String(assignment.source_granularity_id)
-          : null,
-        sourceGranularityKey: assignment.source_granularity_key,
-      });
-    }
-  }
-
-  return createBookedLead({
-    timestamp: input.timestamp,
-    book_date: input.book_date,
-    job_no: jobNo,
-    lead_ref: lead._id.toString(),
-    lead_model: leadModel,
-    agent_allocations: deriveBookedLeadAgentAllocations(input),
-    total_binder_amount: input.binder_amount,
-    deposit_amount: input.deposit_amount,
-    merchant: input.merchant,
-    source: bookingSource,
-    local: lead.local as LocalType | undefined,
-    submission_id: input.submission_id,
-    customer_name: input.customer_name,
-    customer_phone: input.customer_phone,
-    allow_inactive_agents: isBestRelocationImport,
-    set_primary_agent_as_receiver: isBestRelocationImport,
-    receiver_agent_source_value: isBestRelocationImport
-      ? `Booked Deals:${jobNo ?? "unknown-job"}`
-      : undefined,
-    ...(bookingOrigin ? { booking_origin: bookingOrigin } : {}),
-  });
-}
-
 type SourceDisplayLead = {
   crm_source_label_snapshot?: unknown;
   source_granularity_label_snapshot?: unknown;
@@ -478,26 +395,6 @@ async function persistOwnerFromSourcePendingInTransaction(
         reconciliation_case_id: pending.reconciliation_case_id,
       };
     },
-  };
-}
-
-async function persistOwnerFromSourcePending(
-  input: CreateBookedLeadFromSourceInput,
-  plan: Extract<FromSourceAttachPlan, { kind: "owner_pending" }>,
-) {
-  const pending = await createLeadlessBookingInTransaction(
-    leadlessInputFromOwnerCallLead(input, plan.jobNo),
-    { now: new Date() },
-    plan.extras,
-  );
-  await finalizeSheetSync(pending.sheetJob);
-  const booking = await populateBookedLead(pending.booking._id);
-  return {
-    booking,
-    message: "Booking created pending Booking Lead Reconciliation.",
-    warnings: pending.warnings,
-    total_binder_amount: booking.total_binder_amount,
-    reconciliation_case_id: pending.reconciliation_case_id,
   };
 }
 
