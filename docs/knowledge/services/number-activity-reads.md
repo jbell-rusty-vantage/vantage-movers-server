@@ -25,20 +25,11 @@ applies_to:
   - ops/numbers-v2/
 owners: [team:main-server]
 sources:
-  - id: contract
-    resource: ../all-numbers/CONTRACT.md
-    title: All Numbers + Accounts build contract (2026-10-05, Owner-approved); workspace-root file, not present in the current workspace checkout
-  - id: slimming
-    resource: docs/server-admin-slimming/SPECIFICATION.md
-    title: Server and Admin slimming specification (§7.3–7.4); removed from main 2026-10-29 (fc8166bf), read it from git history
-  - id: release-2026-11-19
-    resource: docs/operations/OUTREACH-NUMBERS-RELEASE-2026-11-19.md
-    title: Sales Outreach and RingCentral Capture and Numbers release (2026-11-19)
 ---
 
 # All Numbers reads, lead link and Accounts
 
-**Role:** the Owner-facing side of [Number Activity](number-activity-capture.md): **All Numbers** (every outside number that called us or that we called, plus Form Lead numbers; who it is and who is still waiting on us) and **Accounts** (RingCentral Users and the Agent each one is connected to). The build contract is the workspace `all-numbers/CONTRACT.md`. The retired analysis (classification, eligibility, human-conversation counts, candidate/ambiguous matching, evidence, certainty) and the [Number↔Lead attachment](sales-intelligence-attachment.md) are gone. Proof: `pnpm test:numbers:replica` (`ops/numbers-v2/all-numbers.replica.test.ts`, csi01 replica) and `numberActivity/allNumbers.test.ts`.
+**Role:** the Owner-facing side of [Number Activity](number-activity-capture.md): **All Numbers** (every outside number that called us or that we called, plus Form Lead numbers; who it is and who is still waiting on us) and **Accounts** (RingCentral Users and the Agent each one is connected to). The build contract is the workspace `all-numbers/CONTRACT.md`. The retired analysis (classification, eligibility, human-conversation counts, candidate/ambiguous matching, evidence, certainty) and the [Number↔Lead attachment](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/knowledge/services/sales-intelligence-attachment.md) are gone. Proof: `pnpm test:numbers:replica` (`ops/numbers-v2/all-numbers.replica.test.ts`, csi01 replica) and `numberActivity/allNumbers.test.ts`.
 
 **System of record read:** `contact_numbers`, `call_interactions` (canonical, counted calls), `form_leads`, `call_leads`, `sales_outreach_subjects` (desk subject ids only), `rep_identity_links`, `ringcentral_directory_snapshots`, active `agents`, CSI sync state. Writers: the lead-link recompute, the Owner commands, the directory sync.
 
@@ -124,13 +115,13 @@ Capture-side collections (`call_interactions`, aliases, receipts, sync state) an
 
 **Retention.** A Number stays until the active Owner history policy purges it (730 days on 2026-11-19, zero eligible). A purged Number becomes a `purged:<id>` tombstone and every read excludes it.
 
-**Measured baseline.** At 2026-11-19T23:59Z `contact_numbers` held 11,231 documents: 8,946,205 logical bytes, 3,928,064 allocated, 4,292,608 index bytes. From 2026-11-18T23:07Z it saw 35,783 read and 2,073 write operations ([stock](../../operations/evidence/outreach-numbers-stock-before.json)). On 2026-11-18 (New York day) 99 Numbers and 732 `lead_link` jobs arrived; lead-link delay was 26.654/56.269 s p50/p95 ([release record](../../operations/OUTREACH-NUMBERS-RELEASE-2026-11-19.md#cross-service-priorities-and-workload)). The split of reads between list, detail, capture and lead link is unmeasured.
+**Measured baseline.** At 2026-11-19T23:59Z `contact_numbers` held 11,231 documents: 8,946,205 logical bytes, 3,928,064 allocated, 4,292,608 index bytes. From 2026-11-18T23:07Z it saw 35,783 read and 2,073 write operations ([stock](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/evidence/outreach-numbers-stock-before.json)). On 2026-11-18 (New York day) 99 Numbers and 732 `lead_link` jobs arrived; lead-link delay was 26.654/56.269 s p50/p95 ([release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/OUTREACH-NUMBERS-RELEASE-2026-11-19.md#cross-service-priorities-and-workload)). The split of reads between list, detail, capture and lead link is unmeasured.
 
 **Observations for the index and read phase.**
 
 - `countDocuments({purged_at: null})` runs on every list page and no index leads with `purged_at`, so it scans the collection (11,231 rows on 2026-11-19).
 - Reads outnumber writes about 17 to 1 on `contact_numbers` in the measured window. The source of the reads is unmeasured.
-- The lead-link `entity_changes` scan filters `entity.model` and orders by `(applied_at, _id)`. Production serves it with `entity_change_applied_scan` `{applied_at: 1, _id: 1}`, which had 6,991 reads on the primary from 2026-11-18T20:50Z to 2026-11-20T02:01Z ([baseline](../../operations/INDEX-READ-BASELINE-2026-11-19.md)). That index is not declared in `ENTITY_CHANGE_INDEXES` (`src/models/EntityChange.ts`), so a database built from code would lack it. See [domain-commands.md](domain-commands.md).
+- The lead-link `entity_changes` scan filters `entity.model` and orders by `(applied_at, _id)`. Production serves it with `entity_change_applied_scan` `{applied_at: 1, _id: 1}`, which had 6,991 reads on the primary from 2026-11-18T20:50Z to 2026-11-20T02:01Z ([baseline](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/INDEX-READ-BASELINE-2026-11-19.md)). That index is not declared in `ENTITY_CHANGE_INDEXES` (`src/models/EntityChange.ts`), so a database built from code would lack it. See [domain-commands.md](domain-commands.md).
 - Lead search with fewer than ten digits or a name uses unanchored regexes on `form_leads` and `call_leads`. It is Owner-only and bounded to 20 rows.
 - `numbersForLead`'s session lookup omits `provider_account_id`; see the capture observations.
 

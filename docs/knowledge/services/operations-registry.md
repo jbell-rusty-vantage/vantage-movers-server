@@ -3,8 +3,8 @@ type: Service
 title: Operations Registry
 description: Owner-managed operational configuration for catalog, sources, CPL, inbound routes, and Granot CRM sources.
 tags: [operations-registry, cpl, catalog]
-status: draft
-stale_after: 2026-11-19
+status: current
+stale_after: 2027-03-31
 resource: src/services/operationsRegistry/
 applies_to:
   - src/services/operationsRegistry/
@@ -13,10 +13,8 @@ sources:
   - id: primary
     resource: src/services/operationsRegistry/
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:okf-docs-conversion
   at: 2026-09-02T18:00:00Z
@@ -51,7 +49,7 @@ generated:
 
 ## CPL, catalog, and RingCentral (same folder)
 
-- `cplSchedule.ts` — authoritative CPL periods + `resolveCpl` / `resolveCplFromPeriods`. Lead writes go through `leads/leadCplResolution.ts`. Owner date-range edits (Feed + From + Through) are planned as `set_range` — pack `../../lead-costs-owner-editing/README.md`. Do not treat that command as shipped.
+- `cplSchedule.ts` — authoritative CPL periods + `resolveCpl` / `resolveCplFromPeriods`. Lead writes go through `leads/leadCplResolution.ts`.
 - `cplCorrections.ts` — owner correction jobs against stored lead snapshots.
 - Readers price leads live from these periods ([`insights.md`](./insights.md) `pricing.ts`), so a saved schedule changes Insights, Today and the Desk at once. `insertPeriods` writes a dated change's two periods with `{ session, ordered: true }` (2026-10-06: without it Mongoose refused the save with "Cannot call `create()` with a session and multiple documents unless `ordered: true` is set"; replica proof `ops/insights/cpl-schedule.replica.ts`).
 - `catalogRegistry.ts` — Agent/Merchant mutations used by the catalog facade.
@@ -59,32 +57,22 @@ generated:
 - HTTP: registry overview/health/changes routes in `v1.routes.ts`; catalog in `catalog-admin.routes.ts`; CPL in `cpl-admin.routes.ts`; source companies, granularities, Granot sources and label mappings in `lead-sources-admin.routes.ts`; inbound numbers in `ringcentral-registry.routes.ts`. Mutations require a signed Owner actor.
 - `labelMappings.ts` — Owner-only create/activate/deactivate for `lead_source_label_mappings`. Sheet and legacy labels resolve collection-first (`resolveSheetOrLegacyLabel`); `SOURCE_LABEL_TO_COMPANY` is an instrumented fallback that logs `operations_registry.compatibility_read` and counts it in process-local runtime telemetry. Correction is deactivate + create. Audit entity type is `source_label_mapping`. Report-first inventory is `migrations:operations-registry-label-mappings` (retired command). Stored destination fields remain `source_company` / `source_granularity`.
 - Owner-facing wording is checked in Admin (`vantage-admin/lib/operations-registry/ownerLanguageDeck.ts`): no implementation terms such as `granularity`, `lifecycle` or `route_key` in what the Owner reads. Database fields stay `source_company` / `source_granularity`.
-- `ownerGranotNames.ts` — Owner create translation (`OwnerGranotNameCommand`) for `POST /api/v1/admin/granot-crm-sources`. Accepts `when_lead_arrives: create_if_missing`. Best Relocation may use that policy on Forms and Inbounds. Mapped inbound families stay `link_only` unless a later Owner command says otherwise; Call Qualification remains their Call Lead qualifier, and RingCentral-first synchronize / Granot-first adoption stay in place if create is later re-enabled. Derives `crm_origin`, `workspace_slug`, and the Lead Source from the Feed; clients cannot submit `normalized_granot_label`. New rows are inactive (`enabled` / `lifecycle_enabled` false). SMS is not written on create. `validateGranotCrmSourceSemantics` wins if translation disagrees.
+- `ownerGranotNames.ts` — Owner create translation (`OwnerGranotNameCommand`) for `POST /api/v1/admin/granot-crm-sources`. Accepts `when_lead_arrives: create_if_missing`. Best Relocation is always `link_only`. Mapped inbound families stay `link_only` unless a later Owner command says otherwise; Call Qualification remains their Call Lead qualifier. Derives `crm_origin`, `workspace_slug`, and the Lead Source from the Feed; clients cannot submit `normalized_granot_label`. New rows are inactive (`enabled` / `lifecycle_enabled` false). SMS is not written on create. `validateGranotCrmSourceSemantics` wins if translation disagrees.
 - `leadSourceSetup.ts` — atomic Owner setup (`POST /api/v1/admin/operations-registry/lead-source-setups` and `/preview`). One transaction: inactive Source Company + Source Granularity + optional Granot name. Returns a readiness plan. Optional Granot name is created inactive with texting unset.
 - `queries/leadSourceProjection.ts` — aggregate Owner reads (`GET /api/v1/admin/operations-registry/lead-sources` and `/:id`). Feeds, accepted labels, Granot landings, inbound numbers, CPL readiness, and translated findings. Does not invent stored identifiers.
 - `queries/findingTranslation.ts` — every health code `queries/health.ts` can emit has an Owner row. Unknown codes surface as themselves; never dropped.
 - `granotCrmSources.ts` — Owner-only create/update/enable-disable for `GranotCrmSource` lifecycle semantics. Mutation and one `granot_crm_source` `OperationsRegistryChange` share a transaction; policy/list/health cache keys invalidate only after commit. Leaving `create_if_missing` turns `outbound_sms.enabled` off in the same `createOrUpdateGranotCrmSource` mutation (`deactivation_reason=lead_created_policy_changed_from_create_if_missing`). Stored `daily_cap` is preserved, not rewritten. Unreviewed rows stay disabled/deferred/observation-only. Runtime resolution lives in `granotLifecycle/sourcePolicy.ts`, not here.
-- `crmSourceOutboundSms.ts` — Owner-only `GranotCrmSource.outbound_sms` command. Enabling requires `lead_created_policy=create_if_missing` and a recorded consent basis. Template or consent-basis changes force the text off. Owner command and `OwnerOutboundSmsView` do not include `daily_cap`; the stored field remains and is copied through on write. Audit entity type is `granot_crm_source_sms_policy`. Sending is a post-commit Lead Message side effect, not a Registry write. `create_if_missing` does not send texts. Default backfill is `migration:granot-crm-source-outbound-sms` (retired command). Best Relocation enable is `migration:granot-crm-source-sms-best-relocation` (retired command). Paid Overflow create + SMS enable is `migration:paid-overflow-source` (retired command). Applied production posture lives in `lifecycle-activation-flags-and-source-policies.md`.
-- Reviewed classification (checked-in manifest): Best Relocation Call/Form and Paid Overflow are `source_scoped_lead` + `create_if_missing`. Main Site Forms, TBM Forms, TBM Forms Prime, Top10 Forms, Main Site Inbounds, 10best Inbounds (TBM Call), TBM Prime Inbounds, and Top10 Inbounds stay `source_scoped_lead` + `link_only` after the 2026-09-03 revert (`migration:granot-inbound-call-creation-policy-revert` (retired command)). Referral is `referral_booking` / `observation_only`. Source label Auto stays deferred. `lead_created_policy` stays exactly three values (`link_only` | `create_if_missing` | `observation_only`). There is no fourth value, inbound mint boolean, or ninth gate. `requested_effect` stays `"lead_created"` when creation is eligible. Create stays `lead_created` only. Best Relocation Forms and Inbounds keep `create_if_missing`. Customer text stays a separate `outbound_sms` command. Paid Overflow is created by `migration:paid-overflow-source` (retired command) and has no dedicated source sheet.
+- `crmSourceOutboundSms.ts` — Owner-only `GranotCrmSource.outbound_sms` command. Enabling requires `lead_created_policy=create_if_missing` and a recorded consent basis. Template or consent-basis changes force the text off. Owner command and `OwnerOutboundSmsView` do not include `daily_cap`; the stored field remains and is copied through on write. Audit entity type is `granot_crm_source_sms_policy`. Sending is a post-commit Lead Message side effect, not a Registry write. `create_if_missing` does not send texts. Default backfill is `migration:granot-crm-source-outbound-sms` (retired command). Best Relocation enable is `migration:granot-crm-source-sms-best-relocation` (retired command). Paid Overflow create + SMS enable is `migration:paid-overflow-source` (retired command). Which sources create or text in Production is live data: read it in Admin → Setup → Lead sources, not here.
+- Source policies: `lead_created_policy` has exactly three values (`link_only` | `create_if_missing` | `observation_only`). Paid Overflow was set up as `create_if_missing`. Best Relocation is forced to `link_only` in code (`models/bestRelocationRetirement.ts`), whatever the row says. The other Form and inbound sources were reviewed as `link_only`, Referral is `referral_booking` / `observation_only`, and Auto is deferred. The rows are live data, so check Setup → Lead sources before relying on one. Creation happens only on a `lead_created` webhook, for a Form Lead ([source policy](../granot-lifecycle/source-policy.md)). Customer text is a separate `outbound_sms` command.
 - `granotCrmSourceProjections.ts` projects dependency labels, lifecycle routes, dependency status and latest audit metadata for the Admin list and detail views.
 - HTTP: `GET/POST/PATCH /api/v1/admin/granot-crm-sources` and `PATCH .../:id/activation` plus `PATCH .../:id/outbound-sms`. Owner create is `ownerGranotNames` (`when_lead_arrives` may be `create_if_missing`). Reads Owner/Admin; mutations signed Owner. Clients cannot submit `normalized_granot_label`. Aggregate reads: `GET /api/v1/admin/operations-registry/lead-sources` and `/:id`. Atomic setup: `POST /api/v1/admin/operations-registry/lead-source-setups` and `/preview`. Label mappings: `GET/POST /api/v1/admin/source-label-mappings` and `PATCH .../:id/activation`.
 - Health (`queries/health.ts`): label-mapping destination/collision findings; Granot destination, route-shape, and normalized-label collision; SMS gate inconsistency (`registry.granot_sms_gate_inconsistent`); stored `daily_cap` > 0 is `registry.granot_sms_daily_cap_configured` (not a working safety control); compatibility reads are counted per server instance since it started (`registry.compatibility_reads_remaining`, evidence `observation_scope: "server_instance"`, `full_count_log_key`); cross-instance totals come from log search on `operations_registry.compatibility_read`. The copy never claims a removal gate: a zero on one instance does not prove the static list is unused. Source-resolution failures are logged (`operations_registry.source_resolution_ambiguous` / `_not_found`) and no longer produce a Health finding. Static maps, embedded granularities, indexes, and stored `daily_cap` remain — do not treat §9.8 removals as done.
-- Classification apply is `scripts/migrations/granot-lifecycle-source-registry.ts` (`migration:granot-lifecycle:sources -- --report|--apply|--verify` (retired command)). Report is default. Apply requires `--confirm-production=<db>` and separate authorization. `--scope=best_relocation_creation_policy` and `--scope=link_only_automation_sources` are the only scoped modes. Required Source Company / Source Granularity dependencies resolve per reviewed family company slug, not only Best Relocation. Unique normalized-label index apply is refused while collisions exist. Production `vantagemovers` already applied the `link_only_automation_sources` classification through this audited command. The 2026-09-02 inbound Call `create_if_missing` flip is reversed by `migration:granot-inbound-call-creation-policy-revert` (retired command). That revert does not touch Best Relocation. // pragma: allowlist secret
 
 ## Authorization and audit
 
 - Approved signed dashboard roles may read. Only a verified Owner may mutate.
 - Domain mutation and Registry Change insert commit in one transaction. Cache invalidation runs after commit.
 - Registry Changes are authoritative successful mutation history. Failures, ambiguity, drift, and migration outcomes are structured logger lines (the persisted Operational Events ledger was retired in the 2026-10 server/admin slimming).
-
-## Compatibility and migration
-
-- M2 preserves Agent IDs, flat Granot usernames, and Booking snapshots.
-- M3 preserves valid embedded Source Granularity IDs, retains embedded arrays and compatibility default keys, and creates first-class records.
-- Inventory and migration scripts are deterministic, redacted, dry-run first, production guarded, and never access historical models or `vantagemovershistorical`. // pragma: allowlist secret
-- Every production M2–M5 apply must name the exact reviewed dry-run manifest. // pragma: allowlist secret
-  The script version, target database, mapping checksum, and M4 cutover date
-  must still match before any write or RingCentral validation begins.
 
 ## Related
 

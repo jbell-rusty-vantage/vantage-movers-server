@@ -33,7 +33,7 @@ sources:
   - id: cancel
     resource: src/services/cancellations/cancelledLead.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 ---
 
@@ -75,7 +75,7 @@ No booking or cancellation command writes `job_no`, `normalized_job_no`, `granot
 
 **Source:** `granotLifecycle/processor.ts:maybeReconcileBooking` L558–L669 → `bookingReconciliation.ts:reconcilePreparedObservation` L270–L329, `reconcileInTransaction` L364–L570, `classifyBookingReconciliation` L1106–L1210, `toBookingLeadSuggestion` L1212–L1236.
 
-- Trigger: an Observation whose `booking_action` is `booked` or `release`, with a job, via webhook, extension `booked-reconciliation/sync` or automation receipt. Gates: source policy `booking_reconciliation` effect.
+- Trigger: an Observation whose `booking_action` is `booked` or `release`, with a job. It has no live input since December 30, 2026 ([what opens a case](booking-intake.md#to-finish-cases)). Gates: source policy `booking_reconciliation` effect.
 - Classification precedence: already officially cancelled (Release → `already_current`; Booked → discrepancy `booked_after_official_cancellation`) → Referral source (`create_referral_booking` or review existing) → existing leadless Booking (employee reconciliation case or `review_existing_booking`) → identity conflict → discrepancy → existing Booking → `review_existing_booking`; else `create_missing_booking`.
 - Suggested Lead: the Granot identity target when `target_eligibility = full`; `confidence` is `medium` for `source_scoped_contact`, else `high`.
 - Effects: case insert or refresh, Decision `linked`, Daily Operations `recordGranotIntakeDailyOperationsFact` (not on replay). No Lead, no EntityChange on a Lead, no Sheet job.
@@ -135,7 +135,7 @@ Every route below runs `existingWriteContextFromRequest` (`domainCommands/existi
 
 - Form Lead: loaded by ID, no eligibility check; `booking_origin: owner_booking` unless Best Relocation.
 - Call Lead (non-Best-Relocation): owner match through `evaluateEmployeeBookingMatch` (`ownerBookingAttach.ts` L90–L110), whose candidate query includes Form Leads by job, so the Form preference below applies and a `CallLead` request can link a Form Lead; then `linkedLeadStillEligible` (`ownerBookingAttach.ts` L167–L185) rejects `cancelled`, `booked`, `duplicate`, `created_on_unmatched`. A rejection falls back to a **leadless owner-pending Booking** (`booked_lead`/`owner_booking.create_pending`, no Daily Operations fact).
-- Call Lead with `ingestion_source: best_relocation_sheet`: matched by job, then phone, **no eligibility check**; rewrites the Call's `phone_number` and, on a phone match, `job_no` (`bookingSourceResolver.ts` L39–L98). The origin block in `idempotency.ts` L86–L88 never fires here, because this route's origin is always `vantage_admin` (`existingWriteContext.ts` L44), and the schema field is still accepted (`validation/v1/bookings.validation.ts` L87). The retired path is therefore still reachable (see [COVERAGE.md](COVERAGE.md#owner-directive-findings), finding 4).
+- Call Lead with `ingestion_source: best_relocation_sheet`: matched by job, then phone, **no eligibility check**; rewrites the Call's `phone_number` and, on a phone match, `job_no` (`bookingSourceResolver.ts` L39–L98). The origin block in `idempotency.ts` L86–L88 never fires here, because this route's origin is always `vantage_admin` (`existingWriteContext.ts` L44), and the schema field is still accepted (`validation/v1/bookings.validation.ts` L87). The retired path is therefore still reachable (see [COVERAGE.md](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/knowledge/lead-lifecycle/COVERAGE.md#owner-directive-findings), finding 4).
 - Best Relocation only: fills an empty receiver from the primary allocation (`bookedLead.service.ts` L146–L159).
 - Otherwise as §3.1.
 

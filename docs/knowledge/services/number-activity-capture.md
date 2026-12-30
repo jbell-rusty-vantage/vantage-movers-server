@@ -14,27 +14,6 @@ applies_to:
   - src/models/salesIntelligence/capture.ts
 owners: [team:main-server]
 sources:
-  - id: release-2026-11-19
-    resource: docs/operations/OUTREACH-NUMBERS-RELEASE-2026-11-19.md
-    title: Sales Outreach and RingCentral Capture and Numbers release (2026-11-19)
-  - id: jobs-release-2026-11-19
-    resource: docs/operations/SALES-INTELLIGENCE-JOBS-RELEASE-2026-11-19.md
-    title: Sales Intelligence jobs release (2026-11-19)
-  - id: specification
-    resource: docs/call-sales-intelligence/03-server-pipeline-and-jobs.md
-    title: Removed from main 2026-10-29 (fc8166bf); read it from git history
-  - id: models
-    resource: docs/call-sales-intelligence/02-domain-models.md
-    title: Removed from main 2026-10-29 (fc8166bf); read it from git history
-  - id: handoff
-    resource: docs/call-sales-intelligence/workspace/evidence/csi-02/HANDOFF.md
-    title: Removed from main 2026-10-29 (fc8166bf); read it from git history
-  - id: review
-    resource: docs/call-sales-intelligence/workspace/evidence/csi-02/INDEPENDENT-REVIEW.md
-    title: Removed from main 2026-10-29 (fc8166bf); read it from git history
-  - id: call-log-completeness
-    resource: ../CALL-LOG-CAPTURE-COMPLETENESS-SPECIFICATION.md
-    title: Workspace-root specification; not present in the current workspace checkout
 ---
 
 # Number Activity capture
@@ -240,7 +219,7 @@ The capture job loads its receipt by `_id`. A stored receipt keeps `provider`, `
 
 ### Measured baseline
 
-Window 2026-11-18T23:07Z to 2026-11-19T23:59Z, primary `01` ([stock before cleanup](../../operations/evidence/outreach-numbers-stock-before.json)). Bytes are logical BSON, WiredTiger allocated data and total index size. Reads and writes are server operation counters over the window.
+Window 2026-11-18T23:07Z to 2026-11-19T23:59Z, primary `01` ([stock before cleanup](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/evidence/outreach-numbers-stock-before.json)). Bytes are logical BSON, WiredTiger allocated data and total index size. Reads and writes are server operation counters over the window.
 
 | Collection | Documents | Logical | Allocated | Indexes | Reads | Writes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -249,7 +228,7 @@ Window 2026-11-18T23:07Z to 2026-11-19T23:59Z, primary `01` ([stock before clean
 | `call_interaction_aliases` | 112,492 | 29,246,842 | 7,892,992 | 5,885,952 | 8,362 | 1,214 |
 | `contact_numbers` | 11,231 | 8,946,205 | 3,928,064 | 4,292,608 | 35,783 | 2,073 |
 
-The four together held 119.27 MiB allocated data plus indexes. After the 2026-11-19 preview and header cleanup the receipts held 91,574,867 logical bytes ([stock after](../../operations/evidence/outreach-numbers-stock-after.json), 2026-11-20T00:13Z). On 2026-11-18 (New York day) capture took in 5,162 receipts (22.62 MiB), 582 interactions, 1,746 aliases and 99 Numbers, and ran 4,916 `capture_projection` jobs (p50/p95 185/428 ms), 580 `call_log_refresh` jobs (309/488 ms) and 732 `lead_link` jobs (26.654/56.269 s) ([observations](../../operations/evidence/outreach-numbers-observations.json), [release record](../../operations/OUTREACH-NUMBERS-RELEASE-2026-11-19.md#ringcentral-capture-and-numbers)). Per-index sizes and per-query counts are unmeasured.
+The four together held 119.27 MiB allocated data plus indexes. After the 2026-11-19 preview and header cleanup the receipts held 91,574,867 logical bytes ([stock after](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/evidence/outreach-numbers-stock-after.json), 2026-11-20T00:13Z). On 2026-11-18 (New York day) capture took in 5,162 receipts (22.62 MiB), 582 interactions, 1,746 aliases and 99 Numbers, and ran 4,916 `capture_projection` jobs (p50/p95 185/428 ms), 580 `call_log_refresh` jobs (309/488 ms) and 732 `lead_link` jobs (26.654/56.269 s) ([observations](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/evidence/outreach-numbers-observations.json), [release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/OUTREACH-NUMBERS-RELEASE-2026-11-19.md#ringcentral-capture-and-numbers)). Per-index sizes and per-query counts are unmeasured.
 
 ### Observations for the index and read phase
 

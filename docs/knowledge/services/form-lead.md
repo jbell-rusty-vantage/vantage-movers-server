@@ -3,8 +3,8 @@ type: Service
 title: Form Lead Service
 description: Create, update, and delete Form Leads, including duplicates, CRM Posting, and Sheet Sync tab routing.
 tags: [form-lead, ingestion, crm-posting]
-status: draft
-stale_after: 2026-11-27
+status: current
+stale_after: 2027-03-31
 resource: src/services/leads/formLead.service.ts
 applies_to:
   - src/services/leads/formLead.service.ts
@@ -24,36 +24,31 @@ sources:
   - id: primary
     resource: src/services/leads/formLead.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
-  - id: adr-0002
-    resource: ../docs/adr/0002-granot-crm-post-despite-downstream-failures.md
 generated:
   by: process:docs-keeper
   at: 2026-08-28T01:50:00Z
 ---
 **Platform glossary:** [glossary](../../operations/shared-glossary.md)  
-**Authority:** Final Granot Lead Lifecycle specification for Granot identity; `../../../../docs/adr/` for 0001 Mongo SoR and 0002 CRM post survives failures
 **Primary code:** `src/services/leads/formLead.service.ts`, `src/services/leads/leadLocation.service.ts`, `src/services/leads/wordpressFormSubmissionReceipt.ts`, `src/services/leads/leadIngestionProvenance.ts`, `src/services/leads/leadCplResolution.ts`, `src/services/crm/crm.service.ts`, `src/services/crm/formLeadPayload.ts`  
-**Lifecycle pack:** the code-verified Reference for every Form minting, duplicate, bad and routing rule is [`../lead-lifecycle/README.md`](../lead-lifecycle/README.md) and [`../lead-lifecycle/form-leads.md`](../lead-lifecycle/form-leads.md) (verified at `9955430d`). Where this page and the pack differ, the pack wins.  
+**Lifecycle pack:** the code-verified Reference for every Form minting, duplicate, bad and routing rule is [`../lead-lifecycle/README.md`](../lead-lifecycle/README.md) and [`../lead-lifecycle/form-leads.md`](../lead-lifecycle/form-leads.md). Where this page and the pack differ, the pack wins.  
 **Domain terms used:** [Form Lead Ingestion](../../operations/shared-glossary.md), [Form Lead](../../operations/shared-glossary.md), [Ingestion Origin](../../operations/shared-glossary.md), [WordPress Form Submission Receipt](../../operations/shared-glossary.md), [Duplicate Lead](../../operations/shared-glossary.md), [No-Sync Lead](../../operations/shared-glossary.md), [CRM Posting](../../operations/shared-glossary.md), [Sheet Sync](../../operations/shared-glossary.md), [Tracking Reference](../../operations/shared-glossary.md), [Lead ID](../../operations/shared-glossary.md), [Form Fill](../../operations/shared-glossary.md), [Move Type](../../operations/shared-glossary.md), [CPL](../../operations/shared-glossary.md)
 
 # Form Lead Service
 
 **System of Record:** MongoDB `form_leads`. Owner reporting via **Sheet Sync** → **Master Sheets** (Source Company Sheets derive via import queries).
 
-**Triggers:** `POST /api/v1/form-leads` via `runExistingCreateFormLead` + `deriveFormLeadIngestionOrigin` ([`domain-commands.md`](./domain-commands.md)); `PATCH /api/v1/form-leads/:id` → `updateSourceOwnedLead` (`runExistingUpdateSourceOwnedLead`) → `correctFormLead`. Canonical ingest/admin wrappers call `beginFormLeadIngestion` / `correctFormLead` with the executor `{ session, now }` and `completeFormLeadIngestion` only after commit. Public routes still own `runSheetSyncWrite`. Admin Dashboard Manual tab posts this same create route with an owner actor so [Ingestion Origin](../../operations/shared-glossary.md) is Vantage Admin.
+**Triggers:** `POST /api/v1/form-leads` via `runExistingCreateFormLead` + `deriveFormLeadIngestionOrigin` ([`domain-commands.md`](./domain-commands.md)); `PATCH /api/v1/form-leads/:id` → `updateSourceOwnedLead` (`runExistingUpdateSourceOwnedLead`) → `correctFormLead`. Canonical ingest/admin wrappers call `beginFormLeadIngestion` / `correctFormLead` with the executor `{ session, now }` and `completeFormLeadIngestion` only after commit. Public routes still own `runSheetSyncWrite`. The Admin's Add lead form posts this same create route with an owner actor so [Ingestion Origin](../../operations/shared-glossary.md) is Vantage Admin.
 
-Canonical wrappers pass `deriveFormLeadIngestionOrigin`: Best Relocation sheet → `best_relocation_sheet` (historical only: the executor refuses every new `external_sheet_ingestion` command since `226dba24`, `idempotency.ts` L86–L88); Granot lifecycle → `granot_lead_created`; `vantage_admin` + owner/admin actor → `vantage_admin`; `vantage_admin` + system/undefined actor → `wordpress_form`. An absent command origin maps to `wordpress_form`; other unproven origins throw (`leadIngestionProvenance.ts` L99–L110).
+Canonical wrappers pass `deriveFormLeadIngestionOrigin`: Best Relocation sheet → `best_relocation_sheet` (history only: the executor refuses every new one); Granot lifecycle → `granot_lead_created`; `vantage_admin` + owner/admin actor → `vantage_admin`; `vantage_admin` + system/undefined actor → `wordpress_form`. An absent command origin maps to `wordpress_form`; other unproven origins throw (`leadIngestionProvenance.ts` L99–L110).
 
 ## Form Lead Ingestion (`beginFormLeadIngestion`)
 
 | Step | What happens |
 |------|----------------|
 | 1. Normalize | Name, phone, **Source Company** (`resolveLeadSourceAssignment`), required location |
-| 2. Derive | **Move Type** (`deriveFormLeadLocal` from pickup/delivery states: same known state is Local Move, different known states is Long Distance Move, and either side `not_found` is Local Move; the `best_relocation_sheet` `local` pass-through in `prepareTheQuoteForIngestion` is unreachable, because `runExistingCreateFormLead` forces `ingestion_source: undefined` (`existingWrites.ts` L119) and the schema refuses `local` without it), **CPL** snapshot (`resolveLeadCplSnapshot` → `operationsRegistry.resolveCpl`), Florida `timestamp`, **Tracking Reference** (`ref_no`, default `"not provided"`), `lid` (`generateLeadId` when omitted), `move_date` (`input.move_date ?? tx.now` on this create path), trusted `ingestion_origin`, immutable `ingested_contact_snapshot` / `ingested_move_snapshot` (`captured_at_ingestion`, same trusted `now`) |
+| 2. Derive | **Move Type** (`deriveFormLeadLocal` from pickup/delivery states: same known state is Local Move, different known states is Long Distance Move, and either side `not_found` is Local Move), **CPL** snapshot (`resolveLeadCplSnapshot` → `operationsRegistry.resolveCpl`), Florida `timestamp`, **Tracking Reference** (`ref_no`, default `"not provided"`), `lid` (`generateLeadId` when omitted), `move_date` (`input.move_date ?? tx.now` on this create path), trusted `ingestion_origin`, immutable `ingested_contact_snapshot` / `ingested_move_snapshot` (`captured_at_ingestion`, same trusted `now`) |
 | 3. **Duplicate Lead** check | `findDuplicateFormLeadMatch` — throws if Source Granularity is missing; same exact `source_granularity_id`; earlier non-duplicate Form Lead; same cohort around `2026-04-30T04:00:00.000Z` (pre-cutoff looks only before the event timestamp; on/after cutoff looks `[cutoff, event)`); normalized phone **or** email |
 | 3b. [WordPress Form Submission Receipt](../../operations/shared-glossary.md) | Authorized test path only — see **WordPress Form Submission Receipt** below. Capture runs **before** `FormLead.save`. Unauthorized / missing key / production DB: no receipt write; Lead create continues. |
 | 4. Persist + Sheet Sync intent | Atomic in queued mode via `runSheetSyncWrite`: save Form Lead with `duplicate` flag; `post_to_granot` is stored as requested, for a duplicate too. `wordpress_submission_key` is stripped before persist. |
@@ -104,10 +99,6 @@ Write only when **all** of these hold:
 - request supplied `wordpress_submission_key` (8–128). Never inferred from the Lead, `lid`, phone, email, payload, or **Tracking Reference**.
 
 Fail closed: capture failure aborts Lead create. Attach after Lead persist is also fail-closed: attach failure throws and does not leave a retry that can create a second Form Lead. Same key + existing unattached receipt (`lead_ref` null): refuse another Lead create. Same key + existing `lead_ref` whose Lead still exists: reuse that Lead. No second receipt, Lead, Sheet Sync job, CRM Post, or EntityChange. Authorized capture with a submission key forces the Form Lead write onto the same Mongo transaction so insert + Lead + attach abort together. Unauthorized / missing key / production DB: no receipt write; Lead create continues; the detailed Job Number timeline stays on `WORDPRESS_RECEIPT_UNAVAILABLE` ([`job-number-timeline.md`](./job-number-timeline.md)).
-
-Indexes are report-first: `migration:wordpress-form-submission-receipts` (retired command). Applied on `testvantagemovers` only. Production apply is refused in the CLI.
-
-CRM Posting and Sheet Sync tables below are unchanged.
 
 ### CRM Posting
 
@@ -160,8 +151,7 @@ Manual / `vantage_admin` create defaults [No-Sync Lead](../../operations/shared-
 | Function | Behavior |
 |----------|----------|
 | `findFormLeadForEnrichment` | Extension lookup; projected identity/quote/location/receiver fields only; **404 if missing or Duplicate Lead** (not an enrichment target) |
-| `listRecentFormLeads` | Last 200 by `createdAt` |
-| `deleteFormLead` (`DELETE /api/v1/form-leads/:id` → `beginFormLeadRemoval`) | `cascade=true` required when Booked; queued mode uses Sheet Sync tombstone (`duplicate` preserved for correct tab delete) |
+| `beginFormLeadRemoval` (`DELETE /api/v1/form-leads/:id`) | `cascade=true` required when Booked; queued mode uses Sheet Sync tombstone (`duplicate` preserved for correct tab delete) |
 
 ## Invariants
 
@@ -175,7 +165,7 @@ Manual / `vantage_admin` create defaults [No-Sync Lead](../../operations/shared-
 | Lifecycle revision | `domain_revision` defaults to `0`. `change_history_started_at` is a write-once server boundary. Public/admin DTOs cannot set revision metadata. Canonical create/update/delete routes persist an append-only `EntityChange` and stamp `last_change_*` in the executor transaction. |
 | Ingestion Origin | Server-assigned and immutable. Canonical `deriveFormLeadIngestionOrigin`: Best Relocation sheet → `best_relocation_sheet`; Granot lifecycle → `granot_lead_created`; `vantage_admin` + owner/admin actor → `vantage_admin`; `vantage_admin` + system/undefined actor → `wordpress_form`; an absent origin → `wordpress_form`. Other unproven origins throw (`leadIngestionProvenance.ts` L99–L110). `createLeadFromGranot` assigns `granot_lead_created` and forces `post_to_granot=false`. Exception: `createAndAttachReconciliationFormLead` (Owner booking-reconciliation `create_and_attach`) inserts a Form with no `ingestion_origin` and no ingested snapshots (`bookingLeadAttachment.service.ts` L165–L175); production has no such Form as of 2026-11-20. Clients cannot set `ingestion_origin`. Historical rows without durable proof receive `legacy_unknown` from the Lead provenance migration only; labels and `ref_no` never decide origin. |
 | Immutable creation evidence | New Form Leads persist `ingested_contact_snapshot` and `ingested_move_snapshot` in the create transaction. Later Granot evidence cannot overwrite them. Missing historical snapshots may be labeled `legacy_baseline` from current fields only; `captured_at_ingestion` is never rewritten. `granot_contact_snapshot` is a separate field. |
-| Admin display and any-known-contact search | Admin `/form-leads` and `/duplicate-form-leads` keep Name / Phone as Form submitted and show a Granot contact chip when `granot_contact_snapshot` exists (`Differs from form` when `differs_from_ingested === true`). A separate `Updated in Granot` label indicates that a previously known Granot detail changed after matching. The form comparison flag is stamped with the planner's semantic contact compare (US phone digits, email case, name capitalization/whitespace, and name-only vs the same first/last peel). Detail adds a Contacts section (Form submitted live fields + Granot card). Admin browse, Admin typeahead, and extension `GET /form-leads` match name / email / phone across live + ingested + Granot contact paths. Writes, edit DTOs, and scored `POST /form-leads/search` are unchanged. |
+| Admin display and any-known-contact search | Admin → Leads keeps Name / Phone as Form submitted and shows a Granot contact chip when `granot_contact_snapshot` exists (`Differs from form` when `differs_from_ingested === true`). A separate `Updated in Granot` label indicates that a previously known Granot detail changed after matching. The form comparison flag is stamped with the planner's semantic contact compare (US phone digits, email case, name capitalization/whitespace, and name-only vs the same first/last peel). Detail adds a Contacts section (Form submitted live fields + Granot card). Admin browse, Admin typeahead, and extension `GET /form-leads` match name / email / phone across live + ingested + Granot contact paths. Writes, edit DTOs, and scored `POST /form-leads/search` are unchanged. |
 | WordPress Form Submission Receipt | Independent ingress fact, not a Lead and not a Granot Observation Receipt. Capture-before-create on the authorized test path only. Capture and attach after persist are fail-closed. Same key + unattached receipt (`lead_ref` null) refuses a second Lead; same key + existing `lead_ref` reuses that Lead. Authorized capture with a submission key forces `runSheetSyncWrite({ forceTransaction: true })`. Field stripped before persist. |
 | Form Job Number / sparse move facts | Additive `job_no` / `normalized_job_no` via existing `normalizeJobNo`. This is not **Tracking Reference**. CRM Posting still sends `FormLead.ref_no` as `leadno`. The model allows absent `move_size` / `move_date` so trusted Granot creation can preserve absence. This service's `beginFormLeadIngestion` still writes `move_date: input.move_date ?? tx.now`. A legacy CRM payload built from an absent stored date emits an empty `movedte` instead of inventing today. |
 
@@ -185,7 +175,7 @@ record a skipped row; dispatch runs after commit and cannot fail the 201.
 
 ## Diagnostic log keys (create)
 
-Structured logger `msg` keys; nothing is persisted to Mongo (the Operational Events ledger was retired).
+Structured logger `msg` keys; nothing is persisted to Mongo.
 
 - `lead.form.created`
 - `lead.form.duplicate_detected` (warn, when Duplicate Lead)
@@ -209,8 +199,3 @@ Structured logger `msg` keys; nothing is persisted to Mongo (the Operational Eve
 - [`form-lead-granot-crm.mdc`](../../../.cursor/rules/form-lead-granot-crm.mdc) — CRM Posting payload and posting flow
 - [`sheet-sync-process.mdc`](../../../.cursor/rules/sheet-sync-process.mdc) — outbox modes, drainer, quotas
 
-
-The final Best Relocation review command (`reconcileExternalSheetReviewV1`, deleted with the import code in `226dba24`; historical November 4 only) derived a protected `external_sheet_review` from captured source cells. Eligible historical notes follow the current reason-based routing above. In the Bad Lead column duplicate reason labels are normalized. Other imported notes are retained as inert text with a leading apostrophe (`formLeadRow.ts:formBadReasonCell` L55–L63). Public mark-bad guards remain unchanged. New final-import Forms cannot post to Granot, send confirmation messages, or enter automatic Outreach; existing Leads and official outcomes remain intact. The bounded Owner-return run has completed with independent physical delivery and replay proof; the retired connection blocks further application.
-
-
-**November 4 Call parity review:** [canonical billing policy](../../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) owns company-scoped Form Fill, bounded transactional follow-up and final-result ordering. Reporting exclusions remain separate from Booking/Cancellation reporting and Desk eligibility. [Evidence and release limits](../../call-billing-review-2026-11-04.md).

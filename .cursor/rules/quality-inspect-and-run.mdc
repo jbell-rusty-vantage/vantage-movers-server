@@ -6,7 +6,7 @@ alwaysApply: false
 
 # Quality inspect and run
 
-Owner playbook: [`docs/quality-checkpoints.md`](../../docs/quality-checkpoints.md). The tooling lives only in `vantage-main-server/ops/quality/`. Other repositories opt in with a `.quality.config.json`; no logic is copied there.
+Owner playbook: [`docs/quality-checkpoints.md`](../../docs/quality-checkpoints.md). The tooling lives only in `ops/quality/` in this repository. Other repositories opt in with a `.quality.config.json`; no logic is copied there.
 
 Hooks only record session state (busy / idle / ended) and start the worker. They do **not** review code. After a turn ends, the worker waits for 120 s of quiet (20 s after a session end), then runs the gate, triage and actions.
 

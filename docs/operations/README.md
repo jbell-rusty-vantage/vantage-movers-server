@@ -4,9 +4,9 @@ To find a route, run `pnpm routes <text>`: it reads the running app and prints e
 
 For routes, queue consumers, application service functions and focused proof paths, start at the [workflow implementation map](implementation-map.md).
 
-Start with [local agent setup](../../CLOUD_AGENTS.md), then the [Granot runbook](granot.md) or [Sheet Sync runbook](sheet-sync.md). This entrypoint is for tasks; the [knowledge catalog](../index.md) remains the reference for deeper contracts. The [Granot engineering handback](GRANOT-ENGINEERING-2026-11-17.md) and [Sheet engineering package](SHEET-ENGINEERING-2026-11-17.md) record each service's release status.
+**First check:** [how it works now](../knowledge/lead-lifecycle/README.md#how-it-works-now). A quiet To finish list or no Granot webhooks is [expected](granot-ingress-code-map.md#granots-webhooks-are-off), not a fault.
 
-**Program tracking:** [service-by-service sequence and progress ledger](SERVICE-OPTIMIZATION-ROADMAP.md). **Next session:** [current engineering handoff](NEXT-SESSION.md). These are the canonical order/status and handoff; the workflow table below is navigation.
+Start with [local agent setup](../../CLOUD_AGENTS.md), then the [Granot runbook](granot.md) or [Sheet Sync runbook](sheet-sync.md). This entrypoint is for tasks; the [knowledge catalog](../index.md) remains the reference for deeper contracts.
 
 The architecture is an Express application on Vercel, with MongoDB as the durable authority. Queue messages wake workers; they do not replace Mongo job state. A useful optimization reduces work before it fans out, or removes repeated reads/writes within an invocation, while keeping transactional intent, claim fences, replay identities and recovery evidence intact. Warm-process caches cannot be correctness authorities across serverless invocations.
 
@@ -25,7 +25,7 @@ The architecture is an Express application on Vercel, with MongoDB as the durabl
 | Pulse totals, outstanding callbacks, rep credit or Desk permissions | [Today and Desk map](implementation-map.md#today-callbacks-and-outreach-desk), [Today summary](../knowledge/services/daily-operations.md#owner-today-summary-today-t1-december-2026) | Signed Owner summary, active plans and evaluated credit, scoped Desk reads. Compare the plan ID, credit time and coverage before interpreting a delayed result. | [Offline tests](implementation-map.md#offline-checks-for-today-and-the-desk). Historical schedule cleanup has a separate [dry-run and approval procedure](../knowledge/services/sales-outreach-desk.md#callback-completion-and-priority-changes-december-18-2026). |
 | Outreach assignment, eligibility or cadence | [Lifecycle](../knowledge/sales-outreach-lifecycle.md), [Desk](../knowledge/services/sales-outreach-desk.md) | Lead remains authoritative; `sales_outreach_subjects`, `sales_intelligence_jobs`, configuration, progress and command ledger; `entity_changes` feeds nominations | Revision/CAS, command idempotency and job leases; [Desk state replica](../../ops/sales-outreach/desk-state.replica.ts), [commands replica](../../ops/sales-outreach/commands.replica.ts); current CLI does not authorize their repair commands |
 | Granot observation, approval or delayed apply | [Granot trace](granot.md), [Collector](../knowledge/services/granot-http-collector.md), [canonical commands](../knowledge/services/domain-commands.md) | `granot_automation_runs`, `granot_webhook_receipts`, `granot_observations`, `synchronization_decisions`, Record Links; approved work enters canonical lifecycle | Sealed plan/checksum, operation ID, temporal acceptance, lease and original expiry; [lifecycle replica harness](../../ops/test-granot-lifecycle-replica.ts); do not refresh approval or expiry to make replay succeed |
-| Capacity pressure | [Qualified release](../capacity-review-2026-11-16/QUALIFIED-RELEASE-2026-11-17.md), [measured inventory](../capacity-review-2026-11-16/PRODUCTION-CAPACITY-AUDIT-2026-11-17.md) | Member filesystem, collection/index allocation and arrival/drain rates are separate measurements | Bounded read-only measurement first; no count reduction demonstrates filesystem reclamation |
+| Capacity pressure | [Systems capacity](../knowledge/services/systems-capacity.md), [validated retirement](../knowledge/validated-retirement.md) | Member filesystem, collection/index allocation and arrival/drain rates are separate measurements | Bounded read-only measurement first; a lower document count does not free disk. [When to compact](ATLAS-MANUAL-COMPACTION.md) |
 
 The table is a navigation map, not a claim that every listed harness is isolated or newly qualified. Use the documented local target for the Sheet Sync CLI or the single-action Granot trace. Other replica scripts have their own environment/target contracts and must not be run with inherited production credentials.
 
@@ -36,10 +36,6 @@ The table is a navigation map, not a claim that every listed harness is isolated
 3. Reproduce with synthetic data and faked providers. Fast tests prove branch behavior; real replica tests prove transactions, unique indexes, lease/CAS and replay behavior. Neither proves live provider delivery.
 4. Use the existing canonical command for a repair only after reviewing its exact scope, current preconditions, idempotency and owner authority. This CLI slice provides no repair/apply command. Never reset leases, delete job history or invent qualification to force convergence.
 5. Verify durable state plus delivery evidence. Keep unresolved effects retryable. Application rollback preserves the evidence needed for the next attempt.
-
-## Work sequence
-
-Follow the [canonical roadmap](SERVICE-OPTIMIZATION-ROADMAP.md) and [current handoff](NEXT-SESSION.md) for the active service, prior release gates and dated operational checkpoints. The [write and archive decision brief](WRITE-AND-ARCHIVE-DECISIONS.md) gives each service a measured comparison and names the owner of shared storage proposals.
 
 ## Retired commands
 

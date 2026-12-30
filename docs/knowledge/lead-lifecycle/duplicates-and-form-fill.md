@@ -13,7 +13,6 @@ applies_to:
   - src/services/leads/duplicateLead.service.ts
   - src/services/leads/drainFormFillWork.ts
   - src/services/leads/formFillWork.ts
-  - src/services/domainCommands/callFormFillBackfill.ts
   - src/services/domainCommands/entityChange.ts
   - src/services/leads/callLead.service.ts
   - src/services/leads/callLeadReportingDisposition.ts
@@ -24,7 +23,7 @@ sources:
   - id: formfill
     resource: src/services/leads/duplicateLead.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 ---
 

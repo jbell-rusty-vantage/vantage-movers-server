@@ -23,21 +23,6 @@ applies_to:
   - api/queues/sales-intelligence-consumer.ts
 owners: [team:main-server]
 sources:
-  - id: release-2026-11-19
-    resource: docs/operations/OUTREACH-NUMBERS-RELEASE-2026-11-19.md
-    title: Sales Outreach and RingCentral Capture and Numbers release (2026-11-19)
-  - id: jobs-release-2026-11-19
-    resource: docs/operations/SALES-INTELLIGENCE-JOBS-RELEASE-2026-11-19.md
-    title: Sales Intelligence jobs release (2026-11-19)
-  - id: specification
-    resource: docs/call-sales-intelligence/03-server-pipeline-and-jobs.md
-    title: Removed from main 2026-10-29 (fc8166bf); read it from git history
-  - id: handoff
-    resource: docs/call-sales-intelligence/workspace/evidence/csi-03/HANDOFF.md
-    title: Removed from main 2026-10-29 (fc8166bf); read it from git history
-  - id: review
-    resource: docs/call-sales-intelligence/workspace/evidence/csi-03/INDEPENDENT-REVIEW.md
-    title: Removed from main 2026-10-29 (fc8166bf); read it from git history
 ---
 
 # Sales Intelligence webhook fan-out and job wiring
@@ -48,7 +33,7 @@ sources:
 
 **Receipt retention (disk trim, 2026-10-07).** A raw receipt (`rawBody` is the bulk, about 4 MB a day) is read only by the capture-projection job the route fans out for it, normally within the minute, and by the 12-hour receipt watermark recovery. Receipts expire after 7 days (`ringcentral_webhook_event_received_ttl` on `receivedAt`, created by `ensureRingCentralWebhookEventIndexes` and by `ops/disk-trim/trim.ts`); never below 48 hours. A `capture_projection` job still `pending`/`leased`/`retry` past that cannot load its body and completes `schema_invalid`; the Call Log sync is the backfill for that case, and a dead-letter job is never repaired by copying `rawBody` elsewhere. The Sales Outreach Desk never replays `rawBody`; its only receipt read is the newest telephony receipt timestamp. The `_test`-suffixed leftovers of the old local mode were dropped from production on 2026-10-07.
 
-**Receipt content (2026-11-19).** A receipt keeps the original provider payload (`rawBody`), the indexed identities (`uuid`, `subscriptionId`, `event`, `timestamp`, `ownerId`, `telephonySessionId`, `sessionId`, `sequence`), `receivedAt` and non-credential transport headers. It stores no normalized preview (`477703d3`): the bounded dev monitor (`GET /api/dev/ringcentral/webhook-events`, 1–100 rows) regenerates it from `rawBody` on read. It stores no credential header (`ed8db9b5`; `WEBHOOK_CREDENTIAL_HEADERS` in `ringcentral/webhook-capture.ts`); the route verifies the delivery against the incoming request. A one-time cleanup removed both field sets from existing receipts: 67,903,003 B at the 19:10 New York cutoff ([release record](../../operations/OUTREACH-NUMBERS-RELEASE-2026-11-19.md#cleanup-and-recovery)). Indexes and query shapes: [number-activity-capture.md](number-activity-capture.md#storage-indexes-and-read-paths).
+**Receipt content (2026-11-19).** A receipt keeps the original provider payload (`rawBody`), the indexed identities (`uuid`, `subscriptionId`, `event`, `timestamp`, `ownerId`, `telephonySessionId`, `sessionId`, `sequence`), `receivedAt` and non-credential transport headers. It stores no normalized preview (`477703d3`): the bounded dev monitor (`GET /api/dev/ringcentral/webhook-events`, 1–100 rows) regenerates it from `rawBody` on read. It stores no credential header (`ed8db9b5`; `WEBHOOK_CREDENTIAL_HEADERS` in `ringcentral/webhook-capture.ts`); the route verifies the delivery against the incoming request. A one-time cleanup removed both field sets from existing receipts: 67,903,003 B at the 19:10 New York cutoff ([release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/OUTREACH-NUMBERS-RELEASE-2026-11-19.md#cleanup-and-recovery)). Indexes and query shapes: [number-activity-capture.md](number-activity-capture.md#storage-indexes-and-read-paths).
 
 ## Modules
 
@@ -88,11 +73,11 @@ sources:
 - `src/services/numberActivity/callLogRefresh.test.ts`, `src/services/numberActivity/webhookSubscriptionCron.test.ts` — CC-08 with fakes.
 - `pnpm test:csi:fence:replica` (`ops/test-csi-enqueue-replica.ts`, isolated replica) — the capture producer returns the original job without an upsert, refuses a conflicting receipt with `IDEMPOTENCY_CONFLICT` and publishes no wake for a completed job; a repeated mailbox notification in one bucket reuses its job.
 - `pnpm test:numbers:replica` (`ops/numbers-v2/all-numbers.replica.test.ts`) — two accounts reuse one session and Call Log id; a pre-upgrade refresh keeps its identity and the second account's interaction and refresh stay independent.
-- Formerly `pnpm test:csi:fanout:replica` (the replica runner was a gitignored local script; its `package.json` entry was removed in the 2026-10 slimming because the runner no longer loads. No tracked replica suite covers this subject until it is ported to retained modules and `ops/test-setup.ts`) — isolated replica proof through the real route, worker, recovery, dispatcher and cron router with synthetic payloads, plus CC-08: one refresh per hang-up (none while a party is live), the refresh applying the fetched record to the same row, not-published retry then give-up, dispatcher registration, and the subscription cron with durable Mongo ownership (create/noop/renew/repair/foreign). Not a live provider capability proof.
+- No tracked replica suite covers this subject.
 
 ## Runbook: turn webhook capture on in production (CC-08)
 
-Run everything from `vantage-main-server` with the production `.env`. The Call Log reconcile keeps running either way; webhook capture only accelerates it.
+Run everything from the repository root with the production `.env`. The Call Log reconcile keeps running either way; webhook capture only accelerates it.
 
 1. **Deploy** a build that contains `callLogRefresh.ts` and the subscription cron. Both are inert while `SALES_INTELLIGENCE_CAPTURE_WEBHOOK` is off.
 2. **Readiness (read-only):**

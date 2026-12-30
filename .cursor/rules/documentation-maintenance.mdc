@@ -1,38 +1,28 @@
 ---
-description: Keep Vantage docs layered and glob-scoped; delegate drift fixes to the docs-keeper agent
-globs: docs/knowledge/**/*.md,.cursor/rules/*.mdc,.cursor/index.md,.cursor/agents/*.md,docs/**/*.md,CONTEXT.md,AGENTS.md
+description: One clear answer to each question. Where each kind of documentation lives and how to change it
+globs: docs/**/*.md,.cursor/rules/*.mdc,.cursor/index.md,.cursor/agents/*.md,.claude/agents/*.md,CONTEXT.md,AGENTS.md,CLOUD_AGENTS.md
 alwaysApply: false
 ---
 
-# Documentation Maintenance
+# Documentation maintenance
 
-When these files — or the code their `globs` / `Primary code` links point at — change, keep documentation current. Prefer the **docs-keeper** agent over ad-hoc rewrites. The OKF conversion skill owns the one-time move into `docs/knowledge/`; docs-keeper owns later patches.
+**The code wins.** Check a statement against the code before you write it. Say each thing once, in one place, and link to it. Delete what is wrong or finished; do not add a correction beside it. Git keeps the history.
 
-## Layers (do not collapse)
-
-| Change | Update |
+| What changed | Where it goes |
 |--------|--------|
-| New or renamed domain term | The workspace glossary (`CONTEXT.md`), then refresh the snapshot (below) |
-| Hard-to-reverse decision or Owner rule | The workspace `AGENTS.md`, then refresh the snapshot (below) |
-| Service invariants, routing, side-effect order | Matching `docs/knowledge/**/*.md` |
-| Folder ownership, process mechanics, auth, env | The `.mdc` whose `globs` already match the path |
-| Owner-facing specs / runbooks | Matching file under `docs/` (Granot lifecycle: `docs/granot-lead-lifecycle/`; Job timeline enhancement: `docs/job-number-timeline/`) |
-| New Service file or rule | `docs/index.md` row |
+| How leads, calls, Granot updates or bookings work today | [Lead lifecycle guide](../../docs/knowledge/lead-lifecycle/README.md#how-it-works-now), the one home for it |
+| A new or renamed term | [Glossary](../../docs/operations/shared-glossary.md). This file is the original for every Vantage repository |
+| An Owner rule | [Owner directives](../../docs/operations/owner-directives.md). Also an original. Never change a rule the Owner set; if two conflict, ask jbell |
+| A service's rules, routing or side-effect order | The matching file in `docs/knowledge/` |
+| Folder ownership, process mechanics | The `.mdc` rule whose `globs` match the path |
+| An environment variable | [environment.md](../../docs/knowledge/environment.md) |
+| A task or runbook | `docs/operations/` |
+| What to work on next | [NEXT-SESSION](../../docs/operations/NEXT-SESSION.md), one page. Replace it, never append |
+| A new service document | Also add a row to [docs/index.md](../../docs/index.md) |
 
-`docs/operations/shared-glossary.md` and `docs/operations/owner-directives.md` are exact copies of files outside this repository. Read them here, but never edit or repair them here: the next refresh would overwrite the change. Change the workspace file, then replace the copy (and `shared-glossary.provenance.json` with the glossary). If you can't reach the workspace file, put the rule in the matching Service document and say that the copy still needs refreshing.
+- **No dated release records, handoffs or plans in `docs/`.** Put the evidence in the pull request. Move any rule that outlives the work to its home above.
+- **Do not cite line numbers.** They go stale with the next commit. Name the function.
+- **Rules:** one concern each, scoped by `globs`. Reference a service document instead of pasting it. If a path moved, fix the `globs`.
+- **Other repositories:** Admin UI, the browser extension, the websites, the MCP server, the plugin and the operations server keep their own documentation. Link across; do not copy a rule.
 
-Link glossary terms; do not redefine them. Do not copy owner policy into software-logic rules.
-
-## Glob-scoped rules
-
-- Edit the rule whose frontmatter `globs` match the changed path. If the path moved, fix that rule’s `globs` rather than creating an always-apply duplicate.
-- Keep `alwaysApply: true` for maps and safety only (`project-organization`, `backend-safety`).
-- One concern per rule. Reference Service docs under `docs/knowledge/` instead of pasting them.
-
-## Cross-repo
-
-Server behavior stays in `vantage-main-server`. Admin UI maps live in `vantage-admin/.cursor/rules/`. Extension workflows live in `granot_sync_extensions_and_services/.cursor/rules/`. Client-site / `@vantage/api-client` maps live in `vantage-movers-clients/.cursor/rules/`. Cross-link; do not fork the same invariant.
-
-`.cursor/okf-workspace/` is agent coordination (NOW, messages, ideas, generated progress). It is not a knowledge layer. Do not copy Service invariants there.
-
-If no documentation update is needed, say so.
+If a change needs no documentation, say so.

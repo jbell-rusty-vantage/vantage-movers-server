@@ -34,7 +34,7 @@ sources:
   - id: scheduled
     resource: src/services/granotHttpCollector/scheduledLeadChange.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 ---
 
@@ -43,10 +43,10 @@ sources:
 Granot is the CRM. It never qualifies a Call Lead, never sets `booked` or `cancelled`, and never mints a Call Lead. It can:
 
 1. Write Granot fields onto a Lead it matched (`synchronizeLeadFromGranot`).
-2. Mint a **Form Lead only** from a `lead_created` event (`createLeadFromGranot`).
+2. Not any more: mint a **Form Lead** from a `lead_created` event (`createLeadFromGranot`). Since December 30, 2026 that webhook is [only stored](../granot-lifecycle/capture.md#webhooks-that-are-only-stored).
 3. Establish, attach, confirm or dispute a **Granot Record Link** (job ↔ Lead ↔ Booking).
 4. Mirror a Form Lead's job, priority and receiver onto the same customer's qualified Call Lead (`mirrorFormLeadToCallSibling`).
-5. Open a Booking or Release reconciliation case that the Owner later resolves. That is how a Lead becomes booked or cancelled: see [bookings-and-cancellations.md](bookings-and-cancellations.md).
+5. Open a booking case, only when an Owner resolves a Granot discrepancy in Admin. A Booked row from the browser extension only updates its Lead. See [bookings-and-cancellations.md](bookings-and-cancellations.md).
 
 All line ranges are at `9955430d`. Words follow the [glossary](../../operations/shared-glossary.md). Tab routing is owned by [reporting-and-sheets.md](reporting-and-sheets.md); Desk effects by [downstream-consumers.md](downstream-consumers.md).
 
@@ -54,16 +54,16 @@ All line ranges are at `9955430d`. Words follow the [glossary](../../operations/
 
 | Entry point | Kind | Path into the Lead | Lead types |
 |---|---|---|---|
-| `POST /api/webhooks/granot/{lead-created,priority-updated,booking-status-changed}` (`routes/granot-webhook.routes.ts` L35–L52) | route | Captures a receipt, publishes a queue wake-up (L99). No Lead write in the request. | both |
+| `POST /api/webhooks/granot/priority-updated` (`routes/granot-webhook.routes.ts`) | route | [Off since December 21, 2026](../../operations/granot-ingress-code-map.md#granots-webhooks-are-off). Captures a receipt and publishes a queue wake-up. No Lead write in the request. `lead-created` and `booking-status-changed` are [only stored](../granot-lifecycle/capture.md#webhooks-that-are-only-stored) and never reach a Lead. | both |
 | `api/queues/granot-lifecycle-consumer.ts` (`drainRequestedReceipt`) and cron `/api/cron/granot-lifecycle-drain` every 5 min (`routes/granot-lifecycle-cron.routes.ts` L28–L31) | queue, cron | `drainer.ts` → `granotObservationProcessor` → `processGranotObservation` | both |
 | `PATCH /api/v1/form-leads/:id/granot-sync`, `POST /api/v1/call-leads/enrichment/sync`, `POST /api/v1/call-leads/booked-reconciliation/sync` (`routes/extension-granot-apply.routes.ts` L38–L119) | extension | `extensionApply.ts:applyExtensionGranotItem` captures a `browser_extension` receipt and runs the same processor synchronously (`claimAndProcessOrPoll`). Owner extension session required (L123+). | Form (PATCH), Call (both POSTs) |
 | Cron `/api/cron/granot-estimates-in-process` hourly `0 * * * *` (`routes/granot-automation-cron.routes.ts` L47–L80, `vercel.json`) and `api/queues/granot-automation-consumer.ts` (`runGranotWorker`) | cron, queue | Preview: `estimatesIdentityPlanning.ts:planEstimatesIdentities`. Apply: `runWorkflow.ts` L540–L545 → `scheduledLeadChange.ts:applyScheduledLeadChange` (schema 3 runs) or `automationApply.ts:resumeCapturedAutomationAction` (a saved capture or a run below schema 3). | both |
-| Owner routes `/api/v1/admin/granot-lifecycle/*` (`routes/granot-lifecycle-admin.routes.ts` L185–L502) | route | Discrepancy, booking-case, release-case and requeue commands (§7, and [bookings-and-cancellations.md](bookings-and-cancellations.md)). | both |
+| Owner routes `/api/v1/admin/granot-lifecycle/*` (`routes/granot-lifecycle-admin.routes.ts` L185–L502) | route | Discrepancy, booking-case and requeue commands (§7, and [bookings-and-cancellations.md](bookings-and-cancellations.md)). | both |
 | `pnpm granot:call-lead-form-siblings --target=<db> [--apply]` (`ops/sales-outreach/call-lead-form-siblings.ts`) | script | Owner-approved backfill: runs `mirrorFormLeadToCallSibling` per Form Lead with origin `owner_backfill` (L111). Supported. | Call |
 
 Webhook versus scheduled versus extension, in one line each:
 
-- **Webhook and extension** share one path: receipt → Observation → `processGranotObservation` → booking case, Form creation, or `synchronizeLeadFromGranot`, then the bounded post-commit steps (lead-link wake and sibling mirror).
+- **The priority webhook and the extension** share one path: receipt → Observation → `processGranotObservation` → `synchronizeLeadFromGranot`, then the bounded post-commit steps (lead-link wake and sibling mirror).
 - **Scheduled Estimates (schema 3, since `5137f06f`, November 19)** skip the receipt. `applyScheduledLeadChange` re-plans inside one transaction and commits a real change, or, for an already-current Lead, an owed Record Link or Form sibling catch-up (§6, since Track A `15987e9c`).
 
 ## 2. What Granot may write on a matched Lead
@@ -81,7 +81,7 @@ The planner only ever fills these paths:
 | `granot_priority` | Set from a valid canonical priority unless the Observation has an `invalid_priority` issue. | L336–L342 | yes | yes |
 | `job_no`, `normalized_job_no` (**Job Number link**) | Only into an **empty** `normalized_job_no`. A different existing job makes the whole plan `conflict / job_number_conflict` (L327–L334, `conflictingJob` L623–L630). Never on a `priority_only` target. | L344–L350 | yes | yes |
 | `receiver_agent`, `receiver_agent_source = "granot_username_match"`, `receiver_agent_source_value` (+ `receiver_agent_name_snapshot`, `receiver_agent_set_at` stamped in the command L671–L674, L725–L730) | Needs a resolved active Agent, a valid priority and `receiverFillableByGranot` (L126–L135). Latest-wins off (default; env `SALES_INTELLIGENCE_RECEIVER_LATEST_WINS`): only an empty receiver, or a different Agent over a `ringcentral_rep_call` placeholder. On: `receiverReplaceableByGranot` L149–L160 (never `manual` or source-less). Rechecked in the transaction (`synchronizeLeadFromGranot.ts` L334–L346) and the Agent must still be active (L732–L746). | L352–L364 | yes | yes |
-| `quoted = true`, `granot_contact_snapshot`, move fields, `local` | **Broad enrichment only on priority 1 or 5** (`BROAD_ENRICHMENT_PRIORITIES` L95). Contact goes into the snapshot only (`planQualifiedContact` L412–L421): Granot never overwrites the Lead's current name, phone or email here. `local` = same origin and destination state → `local`, else `long_distance` (L446–L448). | L366–L378, L423–L451 | yes | yes |
+| `quoted = true`, `granot_contact_snapshot`, move fields, `local` | **Broad enrichment only on priority 1 or 5** (`BROAD_ENRICHMENT_PRIORITIES` L95). Contact (`planQualifiedContact`): on a **Form Lead** it goes into the snapshot only, so Granot never overwrites the current name, phone or email. On a **Call Lead** (since December 18, 2026) it also updates the current name, phone and email; a field Granot omits keeps its last accepted value. `local` = same origin and destination state → `local`, else `long_distance` (L446–L448). | L366–L378, L423–L451 | yes | yes |
 | `move_date` | Form: inside broad enrichment (L440–L442). Call: any valid priority with a move date, not `priority_only` (L380–L384). The command skips an equal date read in its own transaction (`synchronizeLeadFromGranot.ts` L587). | as listed | 1/5 only | any valid |
 
 Eligibility of the matched Lead (identity ladder, `identity.ts`):
@@ -198,7 +198,7 @@ Production (read 2026-11-20 12:47 New York): 52 `mirrorFormLeadToCallSibling` Ca
 
 > Re-verified against the Track A merge (PR #243, `15987e9c`; `main` = `25aecf5e`) on November 20. Rules changed by Track A cite `25aecf5e`.
 
-The November 20 review found three gaps in the scheduled path introduced by `5137f06f` (November 19): no Record Link for an already-current Lead, no sibling catch-up from an already-current Form, and unbounded post-commit steps ([review](../../operations/SERVICE-REVIEW-2026-11-20.md#granot-runs-and-lead-updates)). Track A (PR #243) closed all three. At `25aecf5e`:
+The November 20 review found three gaps in the scheduled path introduced by `5137f06f` (November 19): no Record Link for an already-current Lead, no sibling catch-up from an already-current Form, and unbounded post-commit steps ([review](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/SERVICE-REVIEW-2026-11-20.md#granot-runs-and-lead-updates)). Track A (PR #243) closed all three. At `25aecf5e`:
 
 **Planning promotes owed follow-ups.** `granotHttpCollector/estimatesIdentityPlanning.ts:promoteFollowUps` L288–L345 @ `25aecf5e` takes the rows planned as `unchanged` with outcome `already_current` (classification L235) and promotes a row to `update` with a `follow_up` list when it owes work the webhook processor would do:
 
@@ -225,7 +225,7 @@ Scheduled apply still never creates a Lead and never uses Call `create_if_missin
 
 **Archive and Pool readers.** The scheduled-run archive accepts `linked` actions (`granotHistory/scheduledRunArchive.ts` L67–L68), and Pool admission treats a scheduled Observation with a `linked` Decision as completed (`salesOutreach/pool/admission.ts` L168–L169), both @ `25aecf5e`.
 
-Tests (unit, offline): `granotHttpCollector/estimatesIdentityPlanning.test.ts`. Replica: `granotHttpCollector/scheduledFollowUp.replica.test.ts` (results in [COVERAGE.md](COVERAGE.md#tests)).
+Tests (unit, offline): `granotHttpCollector/estimatesIdentityPlanning.test.ts`. Replica: `granotHttpCollector/scheduledFollowUp.replica.test.ts` (results in [COVERAGE.md](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/knowledge/lead-lifecycle/COVERAGE.md#tests)).
 
 ## 7. Granot Record Links
 
@@ -274,4 +274,4 @@ The Call kept `form_fill: true` and stayed on Duplicate Calls (row 360, `synced`
 
 ## 10. Rules and tests
 
-Executable coverage is rolled into [COVERAGE.md](COVERAGE.md#tests) (Appendix E).
+Executable coverage is rolled into [COVERAGE.md](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/knowledge/lead-lifecycle/COVERAGE.md#tests) (Appendix E).

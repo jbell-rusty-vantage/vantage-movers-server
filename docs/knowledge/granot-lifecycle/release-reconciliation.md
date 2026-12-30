@@ -3,8 +3,8 @@ type: Service
 title: Granot Release reconciliation
 description: Release cases are retired. How Granot Release evidence is handled now and what stays readable.
 tags: [granot-lifecycle]
-status: draft
-stale_after: 2026-12-01
+status: current
+stale_after: 2027-03-31
 resource: src/services/granotLifecycle/discrepancies.ts
 applies_to:
   - src/services/granotLifecycle/discrepancies.ts
@@ -14,16 +14,14 @@ sources:
   - id: primary
     resource: src/services/granotLifecycle/discrepancies.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:docs-keeper
   at: 2026-09-01T18:20:00Z
 ---
 **Platform glossary:** [glossary](../../operations/shared-glossary.md)  
-**Authority (owner surface retired):** [`release-into-booking-intake.md`](./release-into-booking-intake.md). New Release evidence is booking-case work in [`booking-reconciliation.md`](./booking-reconciliation.md). FINAL SPEC still wins on identity-conflict discrepancy reasons.  
+**Authority (owner surface retired):** [`release-into-booking-intake.md`](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/knowledge/granot-lifecycle/release-into-booking-intake.md). New Release evidence is booking-case work in [`booking-reconciliation.md`](./booking-reconciliation.md). FINAL SPEC still wins on identity-conflict discrepancy reasons.  
 **Primary code:** `src/services/granotLifecycle/discrepancies.ts`, `src/models/GranotReleaseReconciliationCase.ts`
 **Domain terms used:** [Granot Release Reconciliation Case](../../operations/shared-glossary.md), [Granot Booking Reconciliation Case](../../operations/shared-glossary.md), [Confirm Granot Cancellation](../../operations/shared-glossary.md), [Synchronization Decision](../../operations/shared-glossary.md), [Granot Observation](../../operations/shared-glossary.md)
 

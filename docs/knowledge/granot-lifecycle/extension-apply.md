@@ -3,8 +3,8 @@ type: Service
 title: "Browser-extension receipt apply (`granotLifecycle/extensionApply`)"
 description: Owner extension apply items capture a receipt and enter claimAndProcessOrPoll.
 tags: [granot-lifecycle]
-status: draft
-stale_after: 2026-11-19
+status: current
+stale_after: 2027-03-31
 resource: src/services/granotLifecycle/extensionApply.ts
 applies_to:
   - src/services/granotLifecycle/extensionApply.ts
@@ -15,10 +15,8 @@ sources:
   - id: primary
     resource: src/services/granotLifecycle/extensionApply.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:docs-keeper
   at: 2026-09-04T20:00:00Z
@@ -29,7 +27,7 @@ generated:
 
 # Browser-extension receipt apply (`granotLifecycle/extensionApply`)
 
-**Role:** Accept a strict Owner apply item on the existing v1 URLs, capture one `browser_extension` receipt, enter Unit 08 `claimAndProcessOrPoll`, and return a PII-safe compatibility result. The extension does not decide identity or desired state. Call contact follows the same snapshot-only rule as webhook synchronize; this path does not call `syncCallLeadEnrichment`. Preview URLs stay read-only.
+**Role:** Accept a strict Owner apply item on the existing v1 URLs, capture one `browser_extension` receipt, enter Unit 08 `claimAndProcessOrPoll`, and return a PII-safe compatibility result. The extension does not decide identity or desired state. Contact follows the same rule as webhook synchronize ([Granot effects](../lead-lifecycle/granot-effects.md)); this path does not call `syncCallLeadEnrichment`. Preview URLs stay read-only.
 
 ## Public routes
 
@@ -39,7 +37,7 @@ generated:
 | `POST` | `/api/v1/call-leads/enrichment/sync` | `{ items }` of `lead_snapshot_apply` only; max 100; unique operation IDs |
 | `POST` | `/api/v1/call-leads/booked-reconciliation/sync` | `{ items }` of `booking_action_apply` only; expected model `CallLead` when present |
 
-Envelope remains `{ ok: true, data }`. Follow Up uses `lead_snapshot_apply`. Booked Jobs uses `booking_action_apply` and retains raw `Booked` evidence. The statement is the full bounded Granot row: raw Priority, separate `user`/`rep`, no `quoted` Boolean, no Lead patch.
+Envelope remains `{ ok: true, data }`. Follow Up uses `lead_snapshot_apply`. Booked Jobs uses `booking_action_apply` and retains raw `Booked` evidence. A Booked row only updates its Lead: it opens no booking case and no discrepancy (jbell, December 30, 2026). When the Lead was found but Vantage has no booking on the job, `message` is "Lead not booked in our system"; a cancelled booking counts as a booking. The statement is the full bounded Granot row: raw Priority, separate `user`/`rep`, no `quoted` Boolean, no Lead patch.
 
 ## Auth and initiator
 

@@ -3,8 +3,8 @@ type: Service
 title: Granot lifecycle read projections
 description: Masked Admin case, job, and lead reads. Reads never invoke mutations.
 tags: [granot-lifecycle]
-status: draft
-stale_after: 2026-12-19
+status: current
+stale_after: 2027-03-31
 resource: src/services/granotLifecycle/projections.ts
 applies_to:
   - src/services/granotLifecycle/projections.ts
@@ -16,16 +16,14 @@ sources:
   - id: primary
     resource: src/services/granotLifecycle/projections.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:docs-keeper
   at: 2026-09-14T20:56:00Z
 ---
 **Platform glossary:** [glossary](../../operations/shared-glossary.md)  
-**Authority (intakes list, latest_action, confirm_cancellation):** [`release-into-booking-intake.md`](./release-into-booking-intake.md). Pairing DTOs: [`booking-reconciliation-booked-only-specification.md`](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/0a3095a8e2d76646230de34646be78b7654976bd/docs/granot-lead-lifecycle/booking-reconciliation-booked-only-specification.md) §7. FINAL SPEC still wins on uniqueness, revisions, and official-field blankness.  
+**Authority (intakes list, latest_action, confirm_cancellation):** [`release-into-booking-intake.md`](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/knowledge/granot-lifecycle/release-into-booking-intake.md). Pairing DTOs: [`booking-reconciliation-booked-only-specification.md`](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/0a3095a8e2d76646230de34646be78b7654976bd/docs/granot-lead-lifecycle/booking-reconciliation-booked-only-specification.md) §7. FINAL SPEC still wins on uniqueness, revisions, and official-field blankness.  
 **Authority (Owner `/intakes` CTAs + list `deterministic_booking` cancel fields):** [`owner-booking-intake-presentation-specification.md`](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/becf8de02ed46aa6a4625e8188c299af6caa98ba/docs/owner-booking-intake-presentation/owner-booking-intake-presentation-specification.md). Do not copy CTA tables here.  
 **Primary code:** `src/services/granotLifecycle/projections.ts` (`projectDeterministicBooking`), `src/services/granotLifecycle/creatingObservation.ts`, `src/services/granotLifecycle/bookingPriorityPairing.ts`, `src/services/granotLifecycle/alerts.ts`, `src/routes/granot-lifecycle-admin.routes.ts`, `src/validation/v1/granotLifecycle.validation.ts`
 **Domain terms used:** [Granot Observation](../../operations/shared-glossary.md), [Granot Booking Reconciliation Case](../../operations/shared-glossary.md), [Booking Priority Pairing](../../operations/shared-glossary.md), [Job Number](../../operations/shared-glossary.md), [Booking](../../operations/shared-glossary.md), [Cancellation](../../operations/shared-glossary.md), [Source Scope](../../operations/shared-glossary.md)
@@ -93,7 +91,7 @@ The Booking reconciliation service remains the policy seam. Its canonical identi
 
 Ordering is not the raw browse order. `rankBookingCandidateProjections` pins the canonical identity matches — suggested first, then high confidence, stable within a tier — ahead of the ObjectId-ordered browse page, so the strongest match is always on the first page and never has to be paged to. An explicit `q` search owns its whole page and pins nothing; cursor pages continue the browse stream only, so a pinned row is never returned twice.
 
-Each candidate item carries a normalized `contact` of `name`, `phone_number`, and `email`, plus `job_no`, `normalized_job_no`, and `reference` (`ref_no`). Masked discrepancy cards still use `masked_contact_label`; candidates do not. Form and Call items carry `known_contacts`: the original ingested Call contact (live fallback) or submitted Form contact stays `form_submitted` in the DTO (Owner UI labels Call **Called**; Form stays Form submitted); `granot` is present only when `granot_contact_snapshot` exists and includes `differs_from_ingested`, `changed_since_match` and optional `captured_at`. Admin uses the ingestion comparison only for Forms. Both lead types use `changed_since_match` to show later Granot updates. The DTO never sends `observation_id`. Labels stay live. Form and Call `q` (this browser and Connect) both OR the shared `*_LEAD_CONTACT_*_PATHS` plus `job_no` / `ref_no`. Processor identity still omits Call snapshot phone; automatic suggestion still uses Job else operational phone. This is the "detail/candidate may return normalized contact fields when required for explicit Owner work" allowance in Unit 23, and it is why the endpoint is Owner-only. It is normalized Lead field data, never a raw Lead document or receipt payload. List DTOs, `maskContactLabel`, `maskLifecycleContact`, `assertProjectionSafe`, and `JOB_PROJECTION_FORBIDDEN_KEYS` are unchanged.
+Each candidate item carries a normalized `contact` of `name`, `phone_number`, and `email`, plus `job_no`, `normalized_job_no`, and `reference` (`ref_no`). Masked discrepancy cards still use `masked_contact_label`; candidates do not. Form and Call items carry `known_contacts`: the original ingested Call contact (live fallback) or submitted Form contact stays `form_submitted` in the DTO (Owner UI labels Call **Called**; Form stays Form submitted); `granot` is present only when `granot_contact_snapshot` exists and includes `differs_from_ingested`, `changed_since_match` and optional `captured_at`. Admin uses the ingestion comparison only for Forms. Both lead types use `changed_since_match` to show later Granot updates. The DTO never sends `observation_id`. Labels stay live. Form and Call `q` (this browser and Connect) both OR the shared `*_LEAD_CONTACT_*_PATHS` plus `job_no` / `ref_no`. Processor identity still omits Call snapshot phone; automatic suggestion still uses Job else operational phone. This is the "detail/candidate may return normalized contact fields when required for explicit Owner work" allowance in Unit 23, and it is why the endpoint is Owner-only. It is normalized Lead field data, never a raw Lead document or receipt payload. List DTOs, `maskContactLabel`, `assertProjectionSafe`, and `JOB_PROJECTION_FORBIDDEN_KEYS` are unchanged.
 
 ## Posture
 
@@ -104,4 +102,4 @@ Reads remain available for existing cases when case creation is disabled. Case/t
 
 `capabilities.confirm_cancellation` is the review+Release booking-case row only (see above). Do not treat it as a Release-case flag.
 
-Checked-in lifecycle flags remain processing/shadow true and every Lead/Booking/Release/Referral/email effect false. Health displays those evaluated values and never treats historical_shadow or live_shadow Decision counts as promoted effects. Health also projects `record_links: { active, disputed }`, `command_conflicts_last_24h`, receipt `by_work_state`, and `expired_claim_count`. Open-case health `mode` values: `create_missing_booking` | `review_existing_booking` | `create_referral_booking` | `release`.
+Health displays the evaluated flag values and never treats historical_shadow or live_shadow Decision counts as promoted effects. Health also projects `record_links: { active, disputed }`, `command_conflicts_last_24h`, receipt `by_work_state`, and `expired_claim_count`. Open-case health `mode` values: `create_missing_booking` | `review_existing_booking` | `create_referral_booking` | `release`.

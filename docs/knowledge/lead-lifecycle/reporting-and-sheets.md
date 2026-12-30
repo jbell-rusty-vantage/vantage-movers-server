@@ -29,7 +29,7 @@ sources:
   - id: targets
     resource: src/services/googleSheets/leadReportingTargets.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 ---
 
@@ -366,7 +366,6 @@ Read-only scans: the coordinator's tab scan at 12:38:49 New York and reconciliat
 - All 592 jobs synced. Every Forms row was removed, and each Lead was on Bad Form Leads exactly once at readback.
 - Forms went from 8,406 to 7,814 rows. Bad Form Leads stayed at 1,040 rows.
 - A repeat dry run found 0 remaining.
-- Evidence (script and JSON): `vantage-main-server/.tmp/bad-form-cleanup-2026-11-20/` in the main checkout. That folder is not in the repository.
 - `bad_form_primary_cleanup` is an operation label on the job only. No code path branches on it, because the planner ignores the operation name.
 
 On December 7, commit `71766c79` replaced the November rule with the current [Form routing table](#form-leads). The one-time backfill used a date window for copying other bad reasons. Ordinary re-delivery uses the current reason at any age. [December 7 backfill receipt](README.md#december-7-backfill)
