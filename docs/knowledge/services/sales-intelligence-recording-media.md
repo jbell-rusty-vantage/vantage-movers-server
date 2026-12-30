@@ -30,7 +30,7 @@ CSI-11 discovered RingCentral recordings per account, fetched them into private 
 
 - Job stages `recording_discovery`, `media` and `media_fetch`, the `media-fetch` cron and `SALES_INTELLIGENCE_MEDIA_ENABLED` / `SALES_INTELLIGENCE_MEDIA_MAX_BYTES`.
 - The `call_interactions.recording_discovery` sub-document and the `call_interaction_discovery_state` index declaration.
-- Blob credentials in the server runtime (`BLOB_STORE_ID`, `BLOB_STORE_NAME`). `BLOB_READ_WRITE_TOKEN` is read only by the one-time purge tool (`ops/slimming`).
+- Blob credentials in the server runtime (`BLOB_STORE_ID`, `BLOB_STORE_NAME`). Nothing reads `BLOB_READ_WRITE_TOKEN`.
 
 ## Still in place
 
