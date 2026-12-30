@@ -23,10 +23,10 @@ generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T04:51:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**Authority:** [Final Granot Lead Lifecycle specification](../../../scripts/prototypes/granot-lead-lifecycle/specs/FINAL-SPECIFICATION-GRANOT-LEAD-LIFECYCLE.md) for Granot identity  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
+**Authority:** Final Granot Lead Lifecycle specification for Granot identity  
 **Primary code:** `src/services/search/formLeadSearch.service.ts`  
-**Domain terms used:** [Form Lead](../../../../CONTEXT.md), [Lead ID](../../../../CONTEXT.md), [Granot Form Reference](../../../../CONTEXT.md), [Tracking Reference](../../../../CONTEXT.md), [Duplicate Lead](../../../../CONTEXT.md)
+**Domain terms used:** [Form Lead](../../operations/shared-glossary.md), [Lead ID](../../operations/shared-glossary.md), [Granot Form Reference](../../operations/shared-glossary.md), [Tracking Reference](../../operations/shared-glossary.md), [Duplicate Lead](../../operations/shared-glossary.md)
 
 # Form Lead Search
 

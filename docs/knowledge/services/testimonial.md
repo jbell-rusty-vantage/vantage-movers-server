@@ -23,9 +23,9 @@ generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T05:53:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/testimonials/testimonial.service.ts`  
-**Domain terms used:** [Main Site (marketing consumer)](../../../../CONTEXT.md)
+**Domain terms used:** [Main Site (marketing consumer)](../../operations/shared-glossary.md)
 
 # Testimonial Service
 

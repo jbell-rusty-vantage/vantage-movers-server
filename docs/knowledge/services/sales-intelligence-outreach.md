@@ -20,7 +20,7 @@ generated:
   at: 2026-10-04T00:00:00Z
 ---
 
-**Status: retired.** Retired by server-admin slimming (2026-10). Contract: [slimming specification](../../server-admin-slimming/SPECIFICATION.md). Execution record: [ledger](../../server-admin-slimming/LEDGER.md). Do not build on this capability; nothing in `src/` implements it any more.
+**Status: retired.** Retired by server-admin slimming (2026-10). Contract: slimming specification. Execution record: ledger. Do not build on this capability; nothing in `src/` implements it any more.
 
 # Outreach and follow-ups (retired)
 
@@ -43,7 +43,7 @@ CSI-06 and its successors planned Outreach records per Number, kept follow-ups, 
 
 ## Stored data
 
-`outreach_records`, `outreach_followups`, `outreach_band_transitions`, `outreach_rep_days`, `sales_intelligence_attention_snapshots` and `sales_intelligence_attention_artifacts` are in the exclusive drop manifest ([DELETION-MANIFEST.md](../../server-admin-slimming/DELETION-MANIFEST.md)). `outreach_records` and `outreach_followups` are backed up first as the inert human-facts handoff. Old `/outreach/:id` links are unavailable.
+`outreach_records`, `outreach_followups`, `outreach_band_transitions`, `outreach_rep_days`, `sales_intelligence_attention_snapshots` and `sales_intelligence_attention_artifacts` are in the exclusive drop manifest (DELETION-MANIFEST.md). `outreach_records` and `outreach_followups` are backed up first as the inert human-facts handoff. Old `/outreach/:id` links are unavailable.
 
 ## Previous body
 

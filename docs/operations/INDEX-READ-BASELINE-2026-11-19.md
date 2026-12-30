@@ -152,7 +152,7 @@ The three members returned 15,394.5 MB to disk in total. Each disk is 17,308 MB.
 
 The reusable space left inside files is now 323–331 MB per member. The `compact` dry-run estimates were about 17× too low on this cluster: 127 MB estimated against 2,242 MB freed on member 00, and 101.7 MB estimated against 3,640.2 MB for the oplog on member 02. Use the WiredTiger reusable-bytes figure to predict a compact.
 
-Large deletions inflate the oplog file again. Atlas keeps at least about 24 hours of oplog even beyond its configured size, so each removed document adds an entry to it. Spread future cleanups over time, and recheck the oplog file afterwards. [Space report](../../scripts/output/storage-reclaim-report-2026-11-20.json) is local and untracked.
+Large deletions inflate the oplog file again. Atlas keeps at least about 24 hours of oplog even beyond its configured size, so each removed document adds an entry to it. Spread future cleanups over time, and recheck the oplog file afterwards. Space report is local and untracked.
 
 ## November 20 index-phase measurements (read-only)
 

@@ -23,10 +23,10 @@ generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T06:52:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**Authority:** [Final Granot Lead Lifecycle specification](../../../scripts/prototypes/granot-lead-lifecycle/specs/FINAL-SPECIFICATION-GRANOT-LEAD-LIFECYCLE.md) Sections 14.1, 23.2, 34.3–34.5  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
+**Authority:** Final Granot Lead Lifecycle specification Sections 14.1, 23.2, 34.3–34.5  
 **Primary code:** `src/models/granotLifecycleSchemas.ts`, `src/services/granotLifecycle/aggregateRevision.ts`, `src/services/granotLifecycle/trustedLeadCreateValidation.ts`, `scripts/migrations/granot-lifecycle-lead-provenance.ts`, `scripts/migrations/granot-lifecycle-aggregate-revisions.ts`  
-**Domain terms used:** [Form Lead](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [Booking](../../../../CONTEXT.md), [Cancellation](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md), [Job Number](../../../../CONTEXT.md)
+**Domain terms used:** [Form Lead](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [Booking](../../operations/shared-glossary.md), [Cancellation](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md), [Job Number](../../operations/shared-glossary.md)
 
 # Aggregate revisions (Unit 09 foundation)
 

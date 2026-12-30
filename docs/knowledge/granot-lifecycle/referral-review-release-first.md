@@ -20,7 +20,7 @@ generated:
   by: process:docs-keeper
   at: 2026-09-14T20:35:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Authority:** [`referral-review-release-first-specification.md`](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/becf8de02ed46aa6a4625e8188c299af6caa98ba/docs/referral-review-release-first/referral-review-release-first-specification.md)
 
 # Referral review Release-first owner commands

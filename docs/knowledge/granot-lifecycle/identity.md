@@ -21,9 +21,9 @@ generated:
   by: process:docs-keeper
   at: 2026-09-04T20:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/granotLifecycle/identity.ts`  
-**Domain terms used:** [Granot Observation](../../../../CONTEXT.md), [Granot Record Link](../../../../CONTEXT.md), [Source Company](../../../../CONTEXT.md), [Source Granularity](../../../../CONTEXT.md), [Booking Lead Reconciliation Case](../../../../CONTEXT.md), [Active Agent](../../../../CONTEXT.md)
+**Domain terms used:** [Granot Observation](../../operations/shared-glossary.md), [Granot Record Link](../../operations/shared-glossary.md), [Source Company](../../operations/shared-glossary.md), [Source Granularity](../../operations/shared-glossary.md), [Booking Lead Reconciliation Case](../../operations/shared-glossary.md), [Active Agent](../../operations/shared-glossary.md)
 
 # Granot source-scoped identity (`granotLifecycle/identity`)
 

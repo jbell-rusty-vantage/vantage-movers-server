@@ -29,10 +29,9 @@ generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T04:51:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/analytics/`  
-**Domain terms used:** [Analytics](../../../../CONTEXT.md), [Lead Message](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md), [CPL](../../../../CONTEXT.md), [Source Company](../../../../CONTEXT.md), [Agent Allocation](../../../../CONTEXT.md), [Cancellation](../../../../CONTEXT.md), [Reporting Sheets](../../../../CONTEXT.md)
+**Domain terms used:** [Analytics](../../operations/shared-glossary.md), [Lead Message](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md), [CPL](../../operations/shared-glossary.md), [Source Company](../../operations/shared-glossary.md), [Agent Allocation](../../operations/shared-glossary.md), [Cancellation](../../operations/shared-glossary.md), [Reporting Sheets](../../operations/shared-glossary.md)
 
 # Analytics Service
 

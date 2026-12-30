@@ -24,11 +24,11 @@ generated:
   by: process:docs-keeper
   at: 2026-09-04T20:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)
 
 **Primary code:** `src/services/granotLifecycle/leadDesiredState.ts`, `src/services/granotLifecycle/granotTemporal.ts`, `src/services/granotLifecycle/authorizedDesiredState.ts`, `src/services/granotLifecycle/leadContactProjection.ts`
 
-**Domain terms used:** [Granot Observation](../../../../CONTEXT.md), [Synchronization Decision](../../../../CONTEXT.md), [Ingestion Origin](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [Form Lead](../../../../CONTEXT.md)
+**Domain terms used:** [Granot Observation](../../operations/shared-glossary.md), [Synchronization Decision](../../operations/shared-glossary.md), [Ingestion Origin](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [Form Lead](../../operations/shared-glossary.md)
 
 # Granot desired-state planner (`granotLifecycle/leadDesiredState`)
 

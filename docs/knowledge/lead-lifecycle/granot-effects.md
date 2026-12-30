@@ -48,7 +48,7 @@ Granot is the CRM. It never qualifies a Call Lead, never sets `booked` or `cance
 4. Mirror a Form Lead's job, priority and receiver onto the same customer's qualified Call Lead (`mirrorFormLeadToCallSibling`).
 5. Open a Booking or Release reconciliation case that the Owner later resolves. That is how a Lead becomes booked or cancelled: see [bookings-and-cancellations.md](bookings-and-cancellations.md).
 
-All line ranges are at `9955430d`. Words follow the [glossary](../../../../CONTEXT.md). Tab routing is owned by [reporting-and-sheets.md](reporting-and-sheets.md); Desk effects by [downstream-consumers.md](downstream-consumers.md).
+All line ranges are at `9955430d`. Words follow the [glossary](../../operations/shared-glossary.md). Tab routing is owned by [reporting-and-sheets.md](reporting-and-sheets.md); Desk effects by [downstream-consumers.md](downstream-consumers.md).
 
 ## 1. Entry points
 

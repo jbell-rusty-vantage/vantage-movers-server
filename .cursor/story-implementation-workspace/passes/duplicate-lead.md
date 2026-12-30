@@ -35,6 +35,6 @@ No aliases were added. Persisted `markCallLeadFormFill`, `form-fill-detector`, a
 
 - Targeted tests: `duplicateLead.service.test.ts` — 16 passed
 - `tsc --noEmit` on this pass: `duplicateLead.service.test.ts` is clean after the session cast. The repo typecheck still fails in the parked Form Lead test and `ops/output/pool-active-canonical-audit.ts`.
-- Review: [parity review](d2ee5f46-1013-49bf-993f-2beeb891f330). No parity findings.
+- Review: parity review. No parity findings.
 
 Taste left unfixed: the mark test does not lock the phone-sieve `$or` or `save({ session })`. The knowledge sentences do not mention the 25-lead cap.

@@ -20,7 +20,7 @@ generated:
   at: 2026-10-04T00:00:00Z
 ---
 
-**Status: retired.** Retired by server-admin slimming (2026-10). Contract: [slimming specification](../../server-admin-slimming/SPECIFICATION.md). Execution record: [ledger](../../server-admin-slimming/LEDGER.md). Do not build on this capability; nothing in `src/` implements it any more.
+**Status: retired.** Retired by server-admin slimming (2026-10). Contract: slimming specification. Execution record: ledger. Do not build on this capability; nothing in `src/` implements it any more.
 
 # Scoped Intelligence runtime, evidence and application (retired)
 
@@ -40,7 +40,7 @@ This Service ran the bounded analysis agent over a Number's calls through the sc
 
 ## Stored data
 
-`intelligence_runs`, `intelligence_evidence_snapshots`, `intelligence_submissions`, `intelligence_findings`, `intelligence_effects`, `sales_intelligence_ai_budget` and `sales_intelligence_ai_reservations` are in the exclusive drop manifest ([DELETION-MANIFEST.md](../../server-admin-slimming/DELETION-MANIFEST.md)). The purge backup keeps `intelligence_findings` and `intelligence_runs` because they are the only source of the recorded restriction findings.
+`intelligence_runs`, `intelligence_evidence_snapshots`, `intelligence_submissions`, `intelligence_findings`, `intelligence_effects`, `sales_intelligence_ai_budget` and `sales_intelligence_ai_reservations` are in the exclusive drop manifest (DELETION-MANIFEST.md). The purge backup keeps `intelligence_findings` and `intelligence_runs` because they are the only source of the recorded restriction findings.
 
 ## Previous body
 

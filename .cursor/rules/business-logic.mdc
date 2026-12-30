@@ -12,7 +12,7 @@ Read the matching Service under [`docs/knowledge/`](../../docs/index.md). This r
 
 | Layer | Location | Contains |
 |-------|----------|----------|
-| **Domain language** | [`CONTEXT.md`](../../../CONTEXT.md) + [`docs/adr/`](../../../docs/adr/) | What things **are**. No routes, env vars, or step lists. |
+| **Domain language** | [glossary](../../docs/operations/shared-glossary.md) + `docs/adr/` | What things **are**. No routes, env vars, or step lists. |
 | **Business logic** | `docs/knowledge/**/*.md` | How owner rules manifest in each service. **Link glossary terms; do not redefine.** |
 | **Software logic** | `.cursor/rules/*.mdc` | Folder ownership, thin routes, TEST_MODE, outbox/drainer, TypeScript/testing. |
 
@@ -20,8 +20,8 @@ Read the matching Service under [`docs/knowledge/`](../../docs/index.md). This r
 
 | Change type | Update |
 |-------------|--------|
-| New or renamed domain term | Root [`CONTEXT.md`](../../../CONTEXT.md) via `/domain-modeling` |
-| Architectural decision | [`docs/adr/`](../../../docs/adr/) |
+| New or renamed domain term | Root [glossary](../../docs/operations/shared-glossary.md) via `/domain-modeling` |
+| Architectural decision | `docs/adr/` |
 | Service behavior, invariants, routing, side-effect order | Matching `docs/knowledge/**/*.md` |
 | Cross-service structure, env, process mechanics | The `.mdc` whose `globs` already match |
 
@@ -39,4 +39,4 @@ Read the matching Service under [`docs/knowledge/`](../../docs/index.md). This r
 - Search: [`form-lead-search.md`](../../docs/knowledge/services/form-lead-search.md), [`call-lead-search.md`](../../docs/knowledge/services/call-lead-search.md), [`lead-browse.md`](../../docs/knowledge/services/lead-browse.md), [`admin-search.md`](../../docs/knowledge/services/admin-search.md)
 - Integrations: [`sheet-sync.md`](../../docs/knowledge/services/sheet-sync.md), [`google-sheets.md`](../../docs/knowledge/services/google-sheets.md), [`enrichment.md`](../../docs/knowledge/services/enrichment.md), [`domain-commands.md`](../../docs/knowledge/services/domain-commands.md), [`ingestion.md`](../../docs/knowledge/services/ingestion.md), [`operations-registry.md`](../../docs/knowledge/services/operations-registry.md), [`mongodb-backup.md`](../../docs/knowledge/services/mongodb-backup.md)
 - Granot: [`granot-lifecycle-capture.mdc`](granot-lifecycle-capture.mdc) → [`docs/knowledge/granot-lifecycle/`](../../docs/knowledge/granot-lifecycle/)
-- ADR SoR / CRM post: [`0001`](../../../docs/adr/0001-mongodb-system-of-record.md), [`0002`](../../../docs/adr/0002-granot-crm-post-despite-downstream-failures.md)
+- ADR SoR / CRM post: `0001`, `0002`
