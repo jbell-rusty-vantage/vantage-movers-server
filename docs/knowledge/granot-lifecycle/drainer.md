@@ -3,8 +3,8 @@ type: Service
 title: "Granot lifecycle claim and drain (`granotLifecycle/drainer`)"
 description: Fenced claim/lease, queue/cron drain, dead letter, and Owner requeue. No Lead or Booking effects.
 tags: [granot-lifecycle]
-status: draft
-stale_after: 2026-12-19
+status: current
+stale_after: 2027-03-31
 resource: src/services/granotLifecycle/drainer.ts
 applies_to:
   - src/services/granotLifecycle/drainer.ts
@@ -16,10 +16,8 @@ sources:
   - id: primary
     resource: src/services/granotLifecycle/drainer.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T06:52:00Z

@@ -6,7 +6,6 @@ alwaysApply: false
 
 # Library typing (ObjectId / S3 / googleapis)
 
-Full guide: `docs/typescript-library-typing-pitfalls.md`.
 
 ## Mongoose ObjectId
 

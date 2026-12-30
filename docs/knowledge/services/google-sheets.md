@@ -30,13 +30,8 @@ sources:
   - id: primary
     resource: src/services/googleSheets/googleSheets.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
-  - id: release-2026-11-19
-    resource: docs/operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md
-    title: Daily commands and Master Sheets release record
 generated:
   by: process:docs-keeper
   at: 2026-11-19T23:30:00Z
@@ -47,9 +42,9 @@ generated:
 
 # Google Sheets Service
 
-**Role:** Projects Mongo Form Leads, reporting-eligible Call Leads, official Bookings and Cancellations into Reporting Sheets. Mongo remains the System of Record. On November 19 a read-only production read-back found all eight canonical tabs (Forms, Calls, Duplicate Forms, Duplicate Calls, Bad Form Leads, Bad Call Leads, Booked Deals, Cancelled Deals), and 40 sampled identities matched their canonical projections. That record does not qualify derivative IMPORTRANGE/QUERY formulas. [Release record](../../operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md#master-leads-and-master-booked)
+**Role:** Projects Mongo Form Leads, reporting-eligible Call Leads, official Bookings and Cancellations into Reporting Sheets. Mongo remains the System of Record. On November 19 a read-only production read-back found all eight canonical tabs (Forms, Calls, Duplicate Forms, Duplicate Calls, Bad Form Leads, Bad Call Leads, Booked Deals, Cancelled Deals), and 40 sampled identities matched their canonical projections. That record does not qualify derivative IMPORTRANGE/QUERY formulas. [Release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md#master-leads-and-master-booked)
 
-**Best Relocation reconciliation is complete:** the approved final exception cohort and official Bookings are verified in the [final reconciliation report](../../lead-reporting-retirement/FINAL-RECONCILIATION-2026-11-03.md). Recurring ingestion and Granot creation remain retired; this recovery slice authorizes no new import. Keep the Source Company active for the Owner's separate deactivation.
+**Best Relocation reconciliation is complete:** the approved final exception cohort and official Bookings are verified in the [final reconciliation report](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/lead-reporting-retirement/FINAL-RECONCILIATION-2026-11-03.md). Recurring ingestion and Granot creation remain retired; this recovery slice authorizes no new import. Keep the Source Company active for the Owner's separate deactivation.
 
 **Facade:** `src/services/googleSheets.service.ts` re-exports `googleSheets/googleSheets.service.ts`. Legacy sync uses the facade; queued `sheetSync/drainer/jobPlanner.ts` uses the same reporting policy and target definitions through the batch writer.
 
@@ -129,7 +124,7 @@ Google read paths:
 | Legacy/direct sync (`rowLookup.ts`) | `values.get` of `A:ZZ` | Reads the whole tab for each lookup |
 | Sheet Contains (`sheetContains.ts`) | `values.get` of `A:ZZ` | Reads whole tabs, up to 25 IDs per request |
 
-On November 19, across the first 101 rows or fewer of each of the eight tabs, the wide and narrow responses were 124,885 and 21,055 uncompressed UTF-8 bytes. Identity counts that day were Forms 8,364, Calls 1,677, Duplicate Forms 195, Duplicate Calls 359, Bad Form Leads 1,040, Bad Call Leads 19, Booked Deals 1,071 and Cancelled Deals 47. The queued identity read grows with these counts. Legacy and Contains reads grow with full tab width as well. [Eight-tab baseline](../../operations/evidence/operations-command-sheets-verified-before.json)
+On November 19, across the first 101 rows or fewer of each of the eight tabs, the wide and narrow responses were 124,885 and 21,055 uncompressed UTF-8 bytes. Identity counts that day were Forms 8,364, Calls 1,677, Duplicate Forms 195, Duplicate Calls 359, Bad Form Leads 1,040, Bad Call Leads 19, Booked Deals 1,071 and Cancelled Deals 47. The queued identity read grows with these counts. Legacy and Contains reads grow with full tab width as well. [Eight-tab baseline](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/evidence/operations-command-sheets-verified-before.json)
 
 Observation for the read phase: the legacy/direct facade and Sheet Contains still read `A:ZZ`. Their call frequency is unmeasured.
 
@@ -140,4 +135,4 @@ Observation for the read phase: the legacy/direct facade and Sheet Contains stil
 - [Bookings](./bookings.md), [Cancellations](./cancelled-lead.md): official outcome chains.
 - [Sheet Sync rule](../../../.cursor/rules/sheet-sync-process.mdc): modes, envs and quotas.
 
-**November 4 Call parity review:** [canonical billing policy](../../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) owns company-scoped Form Fill, bounded transactional follow-up and final-result ordering. Reporting exclusions remain separate from Booking/Cancellation reporting and Desk eligibility. [Evidence and release limits](../../call-billing-review-2026-11-04.md).
+**November 4 Call parity review:** [canonical billing policy](../../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) owns company-scoped Form Fill, bounded transactional follow-up and final-result ordering. Reporting exclusions remain separate from Booking/Cancellation reporting and Desk eligibility. [Evidence and release limits](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/call-billing-review-2026-11-04.md).

@@ -3,8 +3,8 @@ type: Service
 title: "Granot source-scoped identity (`granotLifecycle/identity`)"
 description: Source-scoped Form/Call identity ladders. Read-only; consumed by the processor.
 tags: [granot-lifecycle]
-status: draft
-stale_after: 2026-11-19
+status: current
+stale_after: 2027-03-31
 resource: src/services/granotLifecycle/identity.ts
 applies_to:
   - src/services/granotLifecycle/identity.ts
@@ -13,10 +13,8 @@ sources:
   - id: primary
     resource: src/services/granotLifecycle/identity.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:docs-keeper
   at: 2026-09-04T20:00:00Z
@@ -46,7 +44,7 @@ Successful `source_scoped_lead` policy with Source Company, Source Granularity, 
 
 ## Form sibling update (after the ladder, 2026-10-28)
 
-The ladders stay per lane: a Form-source row searches only Form Leads, a Call-source row only Call Leads. After a Form Lead result (`applied`, `linked`, `created` or `already_current`, live writes only), `processor.ts` runs `callLeadFormSibling.ts` `mirrorFormLeadToCallSibling`. It mirrors the job, priority and receiver onto the same customer's qualified Call Lead and stamps `granot_form_sibling`. The Call Lead is found by an equivalent job, or by phone within the same Lead Source Company and 45 days; there must be exactly one non-duplicate Call Lead that is not a booking anchor. It is a separate canonical command: it writes no Decision, no Record Link, no Form Lead and no `last_accepted_granot_observation`, and it creates no Lead. A previously delivered Call (saved synced row number in Calls, Duplicate Calls or Bad Call Leads) nominates generic `call_lead.update` only for exported Job/receiver changes. Canonical reporting disposition and effective No-Sync choose the exclusive destination; never-delivered, unsupported and anchor Calls do not gain admission. Form Fill stays Duplicate Calls. Scheduled Estimates run the same update after an `applied`, `linked` or follow-up `already_current` Form row, so a Call that qualifies after its Form already holds the job catches up within an hour ([automation apply](automation-apply.md#follow-up-work-for-already-current-leads)). The loader stops before phone fallback once the eligible Job ladder decides. Booking intake prefers the Form Lead for a shared job (`employeeBookings/leadMatchEvaluator.ts` `preferFormLeadForSharedJob`). Status and open work: workspace `job-number-pending-investigation/FORM-SIBLING-UPDATE.md`.
+The ladders stay per lane: a Form-source row searches only Form Leads, a Call-source row only Call Leads. After a Form Lead result (`applied`, `linked`, `created` or `already_current`, live writes only), `processor.ts` runs `callLeadFormSibling.ts` `mirrorFormLeadToCallSibling`. It mirrors the job, priority and receiver onto the same customer's qualified Call Lead and stamps `granot_form_sibling`. The Call Lead is found by an equivalent job, or by phone within the same Lead Source Company and 45 days; there must be exactly one non-duplicate Call Lead that is not a booking anchor. It is a separate canonical command: it writes no Decision, no Record Link, no Form Lead and no `last_accepted_granot_observation`, and it creates no Lead. A previously delivered Call (saved synced row number in Calls, Duplicate Calls or Bad Call Leads) nominates generic `call_lead.update` only for exported Job/receiver changes. Canonical reporting disposition and effective No-Sync choose the exclusive destination; never-delivered, unsupported and anchor Calls do not gain admission. Form Fill stays Duplicate Calls. Scheduled Estimates run the same update after an `applied`, `linked` or follow-up `already_current` Form row, so a Call that qualifies after its Form already holds the job catches up within an hour ([automation apply](automation-apply.md#follow-up-work-for-already-current-leads)). The loader stops before phone fallback once the eligible Job ladder decides. Booking intake prefers the Form Lead for a shared job (`employeeBookings/leadMatchEvaluator.ts` `preferFormLeadForSharedJob`).
 
 ## Form Lead ladder
 
@@ -75,15 +73,15 @@ Job and contact queries always include `source_granularity_id`. Duplicate Call L
 
 ## Agent assertion
 
-Preserve `user_raw` and `rep_raw`. Normalize nonempty values with the Operations Registry Granot username normalizer. Equal normalized values are one assertion. Different nonempty values yield `agent_assertion: "conflict"`, return no Agent, and do not block non-Agent identity. This module does **not** emit issue code `granot_agent_identity_conflict`. Zero or 2+ Agent rows for one username stay `agent_assertion: "single"` with no `agent`. Suggest an Agent only when exactly one active row matches `granot_identity.username` or compatibility `granot_crm_username`. Never call `applyGranotCrmUsernameReceiverMatch`. Never create, activate, verify, or mutate an Agent. Existing receiver overwrite is planned by Unit 15 and applied by Unit 18.
+Preserve `user_raw` and `rep_raw`. Normalize nonempty values with the Operations Registry Granot username normalizer. Equal normalized values are one assertion. Different nonempty values yield `agent_assertion: "conflict"`, return no Agent, and do not block non-Agent identity. This module does **not** emit issue code `granot_agent_identity_conflict`. Zero or 2+ Agent rows for one username stay `agent_assertion: "single"` with no `agent`. Suggest an Agent only when exactly one active row matches `granot_identity.username` or compatibility `granot_crm_username`. Never create, activate, verify, or mutate an Agent. Existing receiver overwrite is planned by Unit 15 and applied by Unit 18.
 
 ## Booking context
 
 Resolve the unique current Booking by shared `normalizeJobNo` and prefix-equivalent Job lookup. Multiple current Bookings are `conflict` / `job_number_conflict`. An existing Booking Lead is deterministic owner context; disagreement with a ladder candidate is conflict evidence, not reassignment. A Booking without a Lead sets `booking_lead_reconciliation_required=true` and delegates to existing `BookingLeadReconciliationCase` — this module does not open or duplicate that workflow. Referral Bookings are intentionally leadless.
 
-## Flags and later work
+## Flags
 
-Identity is read-only. Processing remains true, shadow remains true, and all eight effect flags stay false. The processor consumes this resolver rather than reconstructing identity.
+Identity is read-only: no flag changes what it returns. The processor consumes this resolver rather than reconstructing identity.
 
 ## Related
 
@@ -92,4 +90,4 @@ Identity is read-only. Processing remains true, shadow remains true, and all eig
 - Observation identity fields: [`normalization.md`](./normalization.md)
 
 
-The committed sibling marker also wakes its related existing active/review Form through the durable Outreach EntityChange tail, closing the first-refresh-before-marker hold. The mirror remains best-effort post-commit; a tail cannot recover a marker never committed. See [Outreach lifecycle](../sales-outreach-lifecycle.md#granot-cadence-convergence-november-4) and [cadence acceptance](../../granot-automation-frequency/SPECIFICATION.md).
+The committed sibling marker also wakes its related existing active/review Form through the durable Outreach EntityChange tail, closing the first-refresh-before-marker hold. The mirror remains best-effort post-commit; a tail cannot recover a marker never committed. See [Outreach lifecycle](../sales-outreach-lifecycle.md#granot-cadence-convergence-november-4) and [cadence acceptance](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/granot-automation-frequency/SPECIFICATION.md).

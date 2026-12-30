@@ -33,13 +33,8 @@ sources:
   - id: primary
     resource: src/services/sheetSync/sheetSyncCoordinator.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
-  - id: release-2026-11-19
-    resource: docs/operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md
-    title: Daily commands and Master Sheets release record
 generated:
   by: process:docs-keeper
   at: 2026-11-19T23:30:00Z
@@ -54,7 +49,7 @@ generated:
 
 **Stack:** Domain services persist intent → optional Vercel Queue wake-up → drainer → `googleSheets/` writes. Legacy mode skips the outbox and runs sync inline via `waitUntil`.
 
-**Best Relocation final reconciliation is complete:** the exact-checksum Owner-return run applied the approved exception cohort and verified official Bookings. Recurring ingestion and Granot creation remain retired. This recovery work does not authorize another import. Keep the Source Company active; the Owner deactivates it separately. See the [final reconciliation](../../lead-reporting-retirement/FINAL-RECONCILIATION-2026-11-03.md).
+**Best Relocation final reconciliation is complete:** the exact-checksum Owner-return run applied the approved exception cohort and verified official Bookings. Recurring ingestion and Granot creation remain retired. This recovery work does not authorize another import. Keep the Source Company active; the Owner deactivates it separately. See the [final reconciliation](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/lead-reporting-retirement/FINAL-RECONCILIATION-2026-11-03.md).
 
 **Public barrel:** `src/services/sheetSync/index.ts` re-exports coordinator, outbox, queue, drainer, persistence, and source-lookup helpers.
 
@@ -177,10 +172,10 @@ Reasons: `domain_write`, `domain_delete`, `cron`, `admin_retry`, `manual`. Admin
 
 1. **Check topology fence** `lead-reporting:tab-migration`; return `skipped: true` before acquiring/claiming anything while held. **Acquire** global lease `sheet-sync:drain`; skip (`skipped: true`) if another drain holds it.
 2. **Create** `SheetSyncRun` (`running`). Heartbeat (every lease duration / 3, default 40 s) renews the drain lease and claimed job leases; lease loss throws. A run that claimed at least one job records `deployment_commit` on its final update.
-3. **Claim** due jobs. Discovery returns only IDs of `pending`/`retrying` jobs due by the selection time with absent or expired leases, up to `maxJobsPerDrain` (default 500), in descending priority and ascending creation order. Each atomic claim rechecks status and job lease by ID and returns the full current document for planning. A lost claim contributes no work to this run. [Measured discovery and delivery costs](../../efficiency/sheet-discovery-2026-11-17.md).
+3. **Claim** due jobs. Discovery returns only IDs of `pending`/`retrying` jobs due by the selection time with absent or expired leases, up to `maxJobsPerDrain` (default 500), in descending priority and ascending creation order. Each atomic claim rechecks status and job lease by ID and returns the full current document for planning. A lost claim contributes no work to this run. [Measured discovery and delivery costs](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/efficiency/sheet-discovery-2026-11-17.md).
 4. **Plan** each logical job via `jobPlanner.ts` — reload current Mongo (or tombstone), preserving its retry hints/targets even when claimed keys overlap. Physical writes are coalesced after planning; no subscriber is marked synced merely because a representative was processed.
 5. **Recheck topology fence**, then **batch write** destinations before stale deletes via `batchWriter.ts` + `QuotaLimiter`. Failed/deferred destination upserts prevent stale deletes. Identical per-ID writes from overlapping jobs are coalesced without losing per-job outcomes; conflicting payloads fail. Duplicate physical IDs are repaired and logged.
-6. **Persist** `sheet_sync[]` with one direct `updateOne` per surviving physical document (must not abort the run). Overlapping plans contribute all outcomes; the final surviving snapshot and final-document order determine the combined metadata write. Metadata persist failure flips every confirmed subscriber outcome for that document to `failed`, while existing failed/deferred outcomes remain unchanged. [Local command-cost and recovery proof](../../efficiency/sheet-metadata-2026-11-17.md).
+6. **Persist** `sheet_sync[]` with one direct `updateOne` per surviving physical document (must not abort the run). Overlapping plans contribute all outcomes; the final surviving snapshot and final-document order determine the combined metadata write. Metadata persist failure flips every confirmed subscriber outcome for that document to `failed`, while existing failed/deferred outcomes remain unchanged. [Local command-cost and recovery proof](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/efficiency/sheet-metadata-2026-11-17.md).
 7. **Finalize** jobs: empty plan (doc gone / unmatched skip) → `synced`; all writes ok → `synced`. A `synced` job unsets `leased_until`; deferred, failed and released jobs set it to the epoch (`new Date(0)`). Any `failed` → `retrying` with exponential backoff (30s × 2^(attempts-1), cap 15 min) until `maxAttempts` (8) then `failed`; unconfirmed structural delivery, quota or request-guard `deferred` → `retrying` in 60s **without** burning an attempt. `target_hints` = failed/deferred targets only. Attempts are one unordered `insertMany` per drain and retain per-job/target `action`, `status`, `row_number` and `error`; the drainer writes no `google_*` fields. An attempt insert failure is logged and does not fail the run; duplicate claimed keys keep representative-only Daily Operations emission within that drain, and completion facts remain deduped by job ID.
 8. Run timeout releases **unplanned** remaining claims back to `pending`. Run-level exception releases that run's still-`processing` jobs to `retrying` and logs `sheet_sync.drain.failed`. A worker killed outright leaves its jobs in `processing` with a lease nobody renews. At the start of each drain, the holder of the drain lease moves jobs whose `leased_until` expired more than one lease period earlier (`SHEET_SYNC_LEASE_DURATION_MS`, default 120 s) to `retrying`, due now, with `last_error: "stale processing lease reclaimed"`, and logs `sheet_sync.drain.stale_leases_reclaimed` (`reclaimStaleProcessingJobs`). Each reclaim increments `stale_reclaims`. A job already reclaimed `MAX_STALE_LEASE_RECLAIMS` (3) times is moved to `failed` with `last_error: "stale processing lease reclaim limit reached"` and logs `sheet_sync.drain.stale_lease_reclaim_limit`, so a job that keeps killing its worker surfaces for operator review instead of looping. A slower live worker has already lost its job fence at that point, and the next delivery is the normal idempotent rewrite by Mongo ID.
 
@@ -210,7 +205,7 @@ Before removing a physical row, the writer rereads each row in the chunk with on
 
 Duplicate-row repair uses the same guarded single-attempt removals. No new scheduler is introduced. Google success followed by Mongo metadata failure keeps the jobs retryable; fresh identity reads recover both append and stale-delete effects without repeating a positional delete.
 
-Automatic recovery runs on the existing drain schedule after due time and while ownership, quota and topology permit. Invalid headers/topology or exhausted ordinary failures need operator correction and the existing Admin retry; never reset live processing jobs or delete historical rows as a shortcut. Only the drain's stale-lease reclamation above returns abandoned `processing` jobs to `retrying`. Lease/fence checks cannot cancel an already in-flight request or promise exactly-once network delivery. Operators must still acquire both leases and wait out older writers before topology changes. Rollback uses the previous application revision, retains outbox/attempt/metadata evidence, and reintroduces the unsafe structural retry behavior; it is not a reason to clear pending work. [Qualification and release handoff](../../efficiency/sheet-sync-recovery-handoff-2026-11-04.md).
+Automatic recovery runs on the existing drain schedule after due time and while ownership, quota and topology permit. Invalid headers/topology or exhausted ordinary failures need operator correction and the existing Admin retry; never reset live processing jobs or delete historical rows as a shortcut. Only the drain's stale-lease reclamation above returns abandoned `processing` jobs to `retrying`. Lease/fence checks cannot cancel an already in-flight request or promise exactly-once network delivery. Operators must still acquire both leases and wait out older writers before topology changes. Rollback uses the previous application revision, retains outbox/attempt/metadata evidence, and reintroduces the unsafe structural retry behavior; it is not a reason to clear pending work. [Qualification and release handoff](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/efficiency/sheet-sync-recovery-handoff-2026-11-04.md).
 
 The [local Sheet Sync trace](../../operations/sheet-sync.md#stalled-retrying-or-uncertain-work) joins one job to bounded attempt and run history. It classifies the stored deferred-attempt reason inside Mongo and separately samples the two named leases and current user quota window. The trace cannot establish Google membership, the effective worker budget, or scheduler execution.
 
@@ -325,7 +320,7 @@ The limiter reserves only the `user` scope. Defaults are 45 reads and 45 writes 
 - Every drain: fence read, lease acquire, run insert, discovery find, run update, lease release. An idle drain measured 12 commands on a local replica on November 17.
 - Per claimed job: one claim, planner reads of its canonical documents (a Booking Chain adds the Lead; a Cancellation Chain adds the Booking and Lead), one finalization.
 - Per surviving physical document: one `sheet_sync[]` `updateOne`.
-- Per Google request: two guard checks, each reading the fence and the drain lease, plus one quota upsert. The mixed five-job local drain issued 160 commands, including 130 lease and fence reads, for 29 workbook requests. [Measured costs](../../efficiency/sheet-discovery-2026-11-17.md)
+- Per Google request: two guard checks, each reading the fence and the drain lease, plus one quota upsert. The mixed five-job local drain issued 160 commands, including 130 lease and fence reads, for 29 workbook requests. [Measured costs](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/efficiency/sheet-discovery-2026-11-17.md)
 
 ### Google requests per tab group (queued)
 
@@ -336,16 +331,16 @@ The limiter reserves only the `user` scope. Defaults are 45 reads and 45 writes 
 
 ### Retention and what stays in MongoDB
 
-Attempts and runs expire 90 days after `createdAt` and `started_at`. Quota buckets expire one hour after their window. Jobs, tombstones, active leases, `last_error` and historical job IDs stay in MongoDB with no TTL. Admin retry, Sheet Contains, the operator trace and attempt `job_id` references depend on them. Deleting attempts or jobs on acknowledgement alone would lose Admin evidence or recovery context. Synced jobs omit the spent lease. The November 19 maintenance removed `leased_until: new Date(0)` from historical synced jobs and empty `google_reasons` from historical attempts (`ops/capacity/compact-service-fields.cjs`). [Release record](../../operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md#master-leads-and-master-booked)
+Attempts and runs expire 90 days after `createdAt` and `started_at`. Quota buckets expire one hour after their window. Jobs, tombstones, active leases, `last_error` and historical job IDs stay in MongoDB with no TTL. Admin retry, Sheet Contains, the operator trace and attempt `job_id` references depend on them. Deleting attempts or jobs on acknowledgement alone would lose Admin evidence or recovery context. Synced jobs omit the spent lease. The November 19 maintenance removed `leased_until: new Date(0)` from historical synced jobs and empty `google_reasons` from historical attempts (`ops/capacity/compact-service-fields.cjs`). [Release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md#master-leads-and-master-booked)
 
 ### Measured baselines
 
-From the [November 19 release record](../../operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md):
+From the [November 19 release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md):
 
 - **November 18 workload:** 452 drain runs, 156 nonempty. 173 jobs completed with 520 target outcomes. The largest drain completed five jobs in 1.955 s. Enqueue to MongoDB-recorded success had a median of 102.313 s and a p95 of 260.152 s.
 - **Stock after the November 19 cleanup:** `sheet_sync_jobs` 164,269 documents, 66.89 logical MiB, 24.47 allocated MiB, 21.70 index MiB. `sheet_sync_attempts` 459,876 documents, 121.24 logical MiB, 27.02 allocated MiB, 30.89 index MiB. Allocated data and index size rose during the cleanup window. Runs, leases and quota buckets: unmeasured.
 - **Plans, November 19:** coalescing used `coalescing_key_1_status_1` (1 key examined). Due-job selection used `status_1_due_at_1_priority_-1_createdAt_1` on an empty queue, so it shows the chosen plan only. Attempts for one job used `job_id_1_createdAt_1` (3 keys, 3 documents).
-- **Index access counters, 2026-11-18 20:50 UTC to 2026-11-19 23:13 UTC, one primary:** jobs `_id_` 986, due-job 963, coalescing 152, entity 19, `leased_until_1` 3. Attempts `_id_` 1,856, `job_id` 86, `run_id` 0, `status` 0, TTL 3. Counters reset at restart. [Counters](../../operations/evidence/operations-command-sheets-final-stock.json)
+- **Index access counters, 2026-11-18 20:50 UTC to 2026-11-19 23:13 UTC, one primary:** jobs `_id_` 986, due-job 963, coalescing 152, entity 19, `leased_until_1` 3. Attempts `_id_` 1,856, `job_id` 86, `run_id` 0, `status` 0, TTL 3. Counters reset at restart. [Counters](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/evidence/operations-command-sheets-final-stock.json)
 
 ### Observations for the index and read phase
 
@@ -379,4 +374,4 @@ These are observations, not changes.
 
 - [`sheet-sync-process.mdc`](../../../.cursor/rules/sheet-sync-process.mdc) — env, `TEST_` prefixes, quotas, mounts
 
-**November 4 Call parity review:** [canonical billing policy](../../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) owns company-scoped Form Fill, bounded transactional follow-up and final-result ordering. Reporting exclusions remain separate from Booking/Cancellation reporting and Desk eligibility. [Evidence and release limits](../../call-billing-review-2026-11-04.md).
+**November 4 Call parity review:** [canonical billing policy](../../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) owns company-scoped Form Fill, bounded transactional follow-up and final-result ordering. Reporting exclusions remain separate from Booking/Cancellation reporting and Desk eligibility. [Evidence and release limits](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/call-billing-review-2026-11-04.md).

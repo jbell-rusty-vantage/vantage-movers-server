@@ -35,7 +35,7 @@ sources:
   - id: code
     resource: src/services/leads/formLead.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
   - id: service-doc
     resource: docs/knowledge/services/form-lead.md
@@ -55,7 +55,7 @@ Paths below are relative to the server repository root. "NY" means America/New_Y
 | M1 | Landing page / WordPress quote form | `POST /api/v1/form-leads` with the API secret or a source-scoped key, no Admin headers | `createFormLead` | `wordpress_form` | Current. 2,454 production create revisions (Aug 20 – Nov 20). |
 | M2 | Admin Manual create | `POST /api/v1/form-leads` with an owner or admin actor | `createFormLead` | `vantage_admin` | Current. 1 production Form. |
 | M3 | Test create | `POST /api/v1/create-form-test` | `createFormLead` | `wordpress_form` | Test mode and legacy Sheet mode forced per request. |
-| M4 | Granot `lead_created` | Granot lifecycle processor (`granot-lifecycle-drain` cron / queue consumer) → `createLeadFromGranot` | `createLeadFromGranot` | `granot_lead_created` | Current. 2,078 production Forms. |
+| M4 | Granot `lead_created` | Granot lifecycle processor (`granot-lifecycle-drain` cron / queue consumer) → `createLeadFromGranot` | `createLeadFromGranot` | `granot_lead_created` | Closed December 30, 2026: the webhook is [only stored](../granot-lifecycle/capture.md#webhooks-that-are-only-stored). The code remains. 2,078 production Forms on November 20. |
 | M5 | Booking reconciliation "create and attach" | `POST /api/v1/admin/booking-lead-reconciliations/:id/resolve` with `action: "create_and_attach"` | `resolveBookingLeadReconciliation` (Lead change recorder) | **none set** (see M5) | Current code. Zero production Forms carry this command. |
 | M6 | Best Relocation final reconciliation exception Forms | Retired operator run `ops/best-relocation-retirement/run.ts` (deleted in `226dba24`) → `createFormLead` with `external_sheet_ingestion` origin | `createFormLead` | `best_relocation_sheet` | Historical only: Nov 3–4, 2026. 272 production Forms. New writes are refused. |
 

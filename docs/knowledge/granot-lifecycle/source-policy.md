@@ -3,8 +3,8 @@ type: Service
 title: "Granot source policy (`granotLifecycle/sourcePolicy`)"
 description: Fail-closed Registry policy resolution and effect-gate snapshot. No effects.
 tags: [granot-lifecycle]
-status: draft
-stale_after: 2026-11-19
+status: current
+stale_after: 2027-03-31
 resource: src/services/granotLifecycle/sourcePolicy.ts
 applies_to:
   - src/services/granotLifecycle/sourcePolicy.ts
@@ -14,10 +14,8 @@ sources:
   - id: primary
     resource: src/services/granotLifecycle/sourcePolicy.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:okf-docs-optimization
   at: 2026-09-02T18:00:00Z
@@ -72,7 +70,7 @@ Route-selection failures (never first-row fallback): Form + Call routes both pre
 
 ## Defaults and later work
 
-Every unreviewed row remains lifecycle-disabled, deferred, observation-only, and route-empty. Unit 06 writes reviewed classifications and automation references through audited Registry commands; this module remains the only runtime semantic read. `lead_created_policy` stays exactly three values: `link_only` | `create_if_missing` | `observation_only`. Best Relocation reviewed policy stays `create_if_missing` (Forms and Inbounds). Reviewed inbound Call families — Main Site Inbounds, 10best Inbounds (TBM Call), TBM Prime Inbounds, Top10 Inbounds — return to `link_only` through the 2026-09-03 audited revert (`migration:granot-inbound-call-creation-policy-revert` (retired command)). Call Qualification remains the Call Lead qualifier for those mapped inbound streams. If an Owner later puts `create_if_missing` on one of those companies, RingCentral-first synchronize and Granot-first adoption stay in place; `priority_updated` still does not mint. Form families on those companies stay `link_only` unless a separate Owner command says otherwise. Customer text stays a separate `outbound_sms` command. This module authorizes no live effect and does not invent a fourth policy value, inbound mint boolean, or ninth gate.
+Every unreviewed row remains lifecycle-disabled, deferred, observation-only, and route-empty. Unit 06 writes reviewed classifications and automation references through audited Registry commands; this module remains the only runtime semantic read. `lead_created_policy` stays exactly three values: `link_only` | `create_if_missing` | `observation_only`. Best Relocation is always `link_only` ([below](#best-relocation-is-link-only)). Reviewed inbound Call families — Main Site Inbounds, 10best Inbounds (TBM Call), TBM Prime Inbounds, Top10 Inbounds — are `link_only`. Call Qualification remains the Call Lead qualifier for those mapped inbound streams. No policy value lets Granot create a Call Lead, and `priority_updated` never creates any lead. Form families on those companies stay `link_only` unless a separate Owner command says otherwise. Customer text stays a separate `outbound_sms` command. This module authorizes no live effect and does not invent a fourth policy value, inbound mint boolean, or ninth gate.
 
 ## Related
 
@@ -82,6 +80,6 @@ Every unreviewed row remains lifecycle-disabled, deferred, observation-only, and
 - Decision processor consumes this read/gate snapshot and Unit 14 identity ([`processor.md`](./processor.md)).
 - Successful snapshots also carry `operational_enabled`, `lifecycle_enabled`, `source_company_active`, and `source_granularity_active` so Unit 15 can persist real gate facts.
 
-## Best Relocation retirement (November 3, 2026 build)
+## Best Relocation is link-only
 
-The runtime snapshot forces `link_only` for the canonical Best Relocation company, exact normalized Forms/Locals/Inbounds labels (spaced and joined spelling) and durable company/source retirement markers. Creation re-resolves this policy inside its canonical transaction, so a pre-retirement decision cannot mint a Form or Call Lead. Registry semantics reject re-enable. Routes, identity resolution, historical enrichment, official Booking/Cancellation processing and unrelated sources remain available. See [ingestion.md](../services/ingestion.md) for operator cutover and unqualified production evidence.
+The runtime snapshot forces `link_only` for the canonical Best Relocation company, exact normalized Forms/Locals/Inbounds labels (spaced and joined spelling) and durable company/source retirement markers. Creation re-resolves this policy inside its canonical transaction, so a pre-retirement decision cannot mint a Form Lead. Registry semantics reject re-enable. Routes, identity resolution, historical enrichment, official Booking/Cancellation processing and unrelated sources remain available. This has held since November 3, 2026.

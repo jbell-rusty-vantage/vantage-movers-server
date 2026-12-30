@@ -59,4 +59,3 @@ Start at **Bookings → Conflicts**: the daily run already does the steps below 
 4. Classify: in both and equal; amount differs; Owner only (missing booking); Mongo only; refund without a cancellation.
 5. Fix Vantage through the normal commands (Conflicts, To finish, Book lead, Record cancellation), with the Owner's row as the evidence. [Which one to use](booking-intake.md). Owner approval is given by jbell (see the Owner directives snapshot).
 
-Past runs and files: workspace `VANTAGE-LEAD-BOOKING-LEDGER.md` and `outputs/to-finish-refunds-2026-12-20/`.

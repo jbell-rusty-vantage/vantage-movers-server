@@ -20,17 +20,8 @@ owners: [team:main-server, team:vantage-admin]
 sources:
   - id: primary
     resource: src/services/systems/
-  - id: design
-    resource: ../dashboard-redesign-proposal/11b-systems-and-health-reduced.md
-    title: Systems & health, reduced (workspace root)
-  - id: sheet-capacity
-    resource: ../dashboard-redesign-proposal/12-master-sheet-capacity.md
-    title: Master Sheet capacity (colour rules, 40,000 rows)
-  - id: database-capacity
-    resource: ../dashboard-redesign-proposal/13-database-capacity-and-backups.md
-    title: Database capacity (colour rules)
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 generated:
   by: agent:claude-code
@@ -126,4 +117,4 @@ Partner health stays on Setup › Connections & health.
 
 The additive `workflow_counters` response is a fixed-cardinality **process-local** contract with explicit interval timestamps and `complete=false`; it is not a fleet count or unique-entity metric. This release contains the counter module and response contract but no workflow producer hooks, so its workflow list is empty. Empty does not mean zero workload. The module's tested semantics count successful repeated work, treat absent keys as unobserved and report saturation. No payload, operation ID, account or customer labels enter this structure.
 
-Fleet collection, producer hooks and alert evaluation/routing remain separate capacity-plan work. This release installs no production alert or Atlas configuration. See [W0 implementation evidence](../../capacity-review-2026-11-16/W0-FORECAST-IMPLEMENTATION.md) for the release boundary.
+Fleet collection, producer hooks and alert evaluation/routing remain separate capacity-plan work. This release installs no production alert or Atlas configuration. See [W0 implementation evidence](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/capacity-review-2026-11-16/W0-FORECAST-IMPLEMENTATION.md) for the release boundary.

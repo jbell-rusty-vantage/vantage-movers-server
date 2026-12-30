@@ -3,7 +3,7 @@ type: Service
 title: RingCentral Call Lead Qualification
 description: Qualify completed inbound RingCentral calls (120s total elapsed; answer optional) and promote them through shared ingest.
 tags: [ringcentral, call-lead, qualification]
-status: draft
+status: current
 stale_after: 2027-01-20
 resource: src/services/ringcentral/
 applies_to:
@@ -13,7 +13,7 @@ sources:
   - id: primary
     resource: src/services/ringcentral/
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 generated:
   by: process:okf-docs-conversion
@@ -21,15 +21,15 @@ generated:
 ---
 **Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/ringcentral/`  
-**Domain terms used:** [Call Qualification](../../operations/shared-glossary.md), [Call Lead Ingestion](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [Duplicate Lead](../../operations/shared-glossary.md), [Caller Match Key](../../operations/shared-glossary.md), [RingCentral Call Adoption](../../operations/shared-glossary.md), [Source Granularity](../../operations/shared-glossary.md), [Main Site](../../operations/shared-glossary.md)
+**Domain terms used:** [Call Qualification](../../operations/shared-glossary.md), [Call Lead Ingestion](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [Duplicate Lead](../../operations/shared-glossary.md), [Caller Match Key](../../operations/shared-glossary.md), [Source Granularity](../../operations/shared-glossary.md), [Main Site](../../operations/shared-glossary.md)
 
 # RingCentral Call Lead Qualification
 
-> **Lifecycle reference:** the complete, code-cited Call lifecycle at `9955430d` is in [`../lead-lifecycle/call-leads.md`](../lead-lifecycle/call-leads.md); start at [`../lead-lifecycle/README.md`](../lead-lifecycle/README.md). Where this page and the pack disagree, the pack was verified against code.
+For the whole life of a Call Lead, including reporting and deletion, see [call-leads.md](../lead-lifecycle/call-leads.md).
 
-**RingCentral capture:** queue qualification remains mandatory for every RingCentral-created or adopted Call Lead. Historical saved evidence remains valid regardless of ingestion origin. Reporting separately preserves the exact 69-ID native Best Relocation historical inventory and accepts the owner-approved final source admission through `leads/callLeadAdmission.ts`; neither creates RingCentral qualification. Historical compatibility requires exact canonical source bindings and performs no entity writes. The bounded Owner-return final reconciliation completed November 3: 272 exception Forms and 43 exception Calls, zero new normal Leads, 495 unique memberships and all ten scoped Bookings verified. External ingestion and Granot creation remain retired; the Source Company remains active. See [final evidence](../../lead-reporting-retirement/FINAL-RECONCILIATION-2026-11-03.md). See the [billing contract and release checks](../../call-lead-billing.md).
+**RingCentral capture:** queue qualification is mandatory for every new Call Lead. Historical saved evidence remains valid regardless of ingestion origin. Reporting separately preserves the exact 69-ID native Best Relocation historical inventory and accepts the owner-approved final source admission through `leads/callLeadAdmission.ts`; neither creates RingCentral qualification. Historical compatibility requires exact canonical source bindings and performs no entity writes. See the [billing contract and release checks](../../call-lead-billing.md).
 
-**Role:** **Call Qualification** rules decide which Ring Central inbound calls become Call Leads, then promote them through one shared ingest path. `ingestRingCentralQualifiedCall` is the only RingCentral promotion gate: it may adopt one exact pending Granot-created Call Lead or create/shadow/dry-run a RingCentral-origin Call Lead. Routes, webhooks, cron, and scripts do neither directly.
+**Role:** **Call Qualification** rules decide which Ring Central inbound calls become Call Leads, then promote them through one shared ingest path. `ingestRingCentralQualifiedCall` is the only RingCentral promotion gate: it creates, shadows or dry-runs a Call Lead. Routes, webhooks, cron and scripts never create one directly.
 
 **Hybrid strategy:** Webhooks track one telephony session and wake a Detailed Call Log check; the scheduled Call Log scan recovers late/finalized records. Both use `vetRingCentralCallLogRecord` and `qualifiedCallFromCallLog` before the same ingest gate. Per-party/session previews never authorize creation.
 
@@ -62,7 +62,7 @@ Use precise parent milliseconds whenever supplied, even when rounded seconds dis
 
 `POST /api/webhooks/ringcentral` retains capture and per-party/session state. A mapped session touched by a disconnect, transfer, voicemail or similar ending transition wakes `qualifyWebhookCallFromCallLog`. This service queries account Detailed Call Log by exact `telephonySessionId`, ignores other sessions, and requires exactly one qualified parent record under the shared vetter. Empty, unfinished, incomplete-page or ambiguous results return `awaiting_final_call_log` without Lead/ledger mutation. The next webhook or 30-minute cron can recover it. Provider errors are logged by the existing route and the scheduled path remains the recovery lane.
 
-The descriptor uses `ingestionSource: "webhook"` and the real Call Log id. Cron uses `call_log_sync`; both stamp `call_log_inbound_target_elapsed_at_least_120s`. Original caller and source come from the qualified parent; ingestion idempotency and business Duplicate Lead classification are unchanged. `RINGCENTRAL_WEBHOOK_CALL_LOG_VALIDATE` remains a legacy diagnostic setting and cannot disable confirmation.
+The descriptor uses `ingestionSource: "webhook"` and the real Call Log id. Cron uses `call_log_sync`; both stamp `call_log_inbound_target_elapsed_at_least_120s`. Original caller and source come from the qualified parent; ingestion idempotency and business Duplicate Lead classification are unchanged.
 
 ## 3. Call Log cron (`call-log-sync.service.ts`)
 
@@ -94,8 +94,6 @@ The singleton needs the unique `{ key: 1 }` index `ringcentral_call_log_sync_sta
 **Metrics (final-spec Section 33):** `ringcentral_call_log_runtime_ms`, `ringcentral_call_log_lease_contention_total`. **Events:** `started`, `completed`, `failed`, `lease_contended`, `lease_recovered`, `lease_lost` — masked owner hash, window timestamps, duration, counts, and error code only. No caller phone/name, raw call payload, provider body, credential, token, or header ever enters state, metrics, logs, or events.
 
 **Cadence and rollback:** `vercel.json` runs `/api/cron/ringcentral-call-log-sync` at `*/30 * * * *`. Roll back by restoring `0 */2 * * *` first, then `RINGCENTRAL_CALL_LOG_SYNC_ENABLED=false`. Keep the additive lease/telemetry fields and the unique safety index. Do not rewind a successful cursor without a reviewed recovery plan.
-
-**Local script:** `node --env-file=.env ./node_modules/tsx/dist/cli.mjs scripts/dev_ops/ringcentral/ringcentral-call-log-sync-run.ts` (local untracked tooling: this runner is not tracked at `9955430d`; tracked `scripts/` holds only `okf-progress.mjs`, `okf-query.mjs` and `dev_ops/seed-oi-team-fixture.ts`).
 
 ## 4. Shared ingest (`ringcentral-call-lead-ingest.service.ts`) — promotion gate
 
@@ -133,7 +131,7 @@ The guard excludes the current telephony session. It also excludes old unresolve
 
 | Mode | Flag | Effect |
 |------|------|--------|
-| `create` | `RINGCENTRAL_CREATE_CALL_LEADS=true` | `ingestRingCentralCallLead` → real `call_leads` + sheet sync |
+| `create` | `RINGCENTRAL_CREATE_CALL_LEADS=true` | `beginRingCentralCallLeadIngestion`, then `completeCallLeadIngestion` → real `call_leads` + sheet sync |
 | `shadow` | `RINGCENTRAL_SHADOW_CALL_LEADS=true` (create off) | `insertShadowCallLead` staging collection |
 | `dry_run` | both off (default testing posture) | Ledger only, no lead row |
 
@@ -168,8 +166,6 @@ Logger `msg` keys and Section 33 metrics only; nothing is persisted (the Operati
 |-------|------|
 | `ringcentral.call_lead.created` | Real lead, non-duplicate |
 | `ringcentral.call_lead.duplicate_created` | Real lead, duplicate |
-| `ringcentral.granot_adoption.adopted` | Qualified call adopted into a Granot-created Lead; the `outcome` field is `lead_adopted` or `lead_adopted_duplicate` |
-| `ringcentral.granot_adoption.conflict` | Several adoption candidates; conflict recorded |
 | `ringcentral.ingest.skipped_already_processed` | Idempotent skip |
 | `ringcentral.call_log_sync.completed` / `.failed` | Cron run outcome |
 | `ringcentral.webhook.ingest_failed` | Ingest threw on qualified session |
@@ -177,20 +173,11 @@ Logger `msg` keys and Section 33 metrics only; nothing is persisted (the Operati
 ## Invariants
 
 - Never create Ring Central Call Leads outside `ingestRingCentralQualifiedCall` (**Call Lead Ingestion** gate).
-- Never select adoption candidates in routes, session aggregation, Call Log sync, clients, or the duplicate guard; `callLeadConvergence.service.ts` owns the exact candidate and canonical adoption/conflict operations.
 - Both transports must use `vetRingCentralCallLogRecord` for final **Call Qualification**. Candidate previews cannot authorize creation.
 - Both transports require a finished caller-side Call Log record and 120 seconds total elapsed. Answering is optional; calls and overlapping legs never add duration together.
 - Target-number gating always uses `resolveRingCentralInboundRoute(snapshot, phone, callStartedAt)`. There is no static fallback.
 - **Analytics** reconcile (`analytics-reconcile.service.ts`) is count-level comparison only — **must not** create Call Leads.
 - RingCentral Mongo collections use `_test` suffix unless `RINGCENTRAL_COLLECTION_MODE=production`. // pragma: allowlist secret
-
-## Debug / local tooling
-
-| Tool | Purpose |
-|------|---------|
-| `pnpm ringcentral:webhook:monitor` | Live webhook inspection |
-| `pnpm ringcentral:workflow:test` | End-to-end qualification scenarios |
-| `scripts/dev_ops/ringcentral/ringcentral-call-log-sync-run.ts` (via `tsx`; untracked local tooling at `9955430d`) | Manual cron run + artifact JSON, including masked lease owner, runtime, and cursor-advanced |
 
 ## Related modules
 
@@ -200,15 +187,12 @@ Logger `msg` keys and Section 33 metrics only; nothing is persisted (the Operati
 | `call-session-store.ts` | Session aggregate persistence + `processRingCentralCallSession` |
 | `call-log-vetting.ts` | Call Log record qualification (cron) |
 | `ringcentral-duplicate-guard.ts` | Business duplicate window |
-| `callLeadConvergence.service.ts` | Exact candidate selection and canonical adoption/conflict |
 | `ringcentral-config.ts` | Feature flags, write mode, sync windows |
 | `processed-calls-store.ts` | Ingest idempotency ledger |
 | `call-log-sync-state.store.ts` | Singleton cursor + five-minute renewable run lease with owner-fenced writes |
-| `ringcentral-metrics.ts` | Section 33 RingCentral runtime/adoption/contention metrics |
-| `scripts/migrations/ringcentral-processed-call-indexes.ts` (not tracked at `9955430d`; local checkouts only) | Report/apply/verify unique call-log race fence |
-| `scripts/migrations/granot-lifecycle-indexes.ts` (not tracked at `9955430d`; local checkouts only) | Report/apply/verify the unique Call Log sync state singleton key index |
+| `ringcentral-metrics.ts` | RingCentral runtime and contention metrics |
 | `shadow-call-leads-store.ts` | Shadow-mode staging |
-| `leads/callLead.service.ts` | `ingestRingCentralCallLead` — Mongo + Sheet Sync |
+| `leads/callLead.service.ts` | `beginRingCentralCallLeadIngestion`, `completeCallLeadIngestion` — Mongo + Sheet Sync |
 | [`call-lead.md`](./call-lead.md) | Call Lead create semantics, CPL, sheet tabs |
 | [`ringcentral-integration.mdc`](../../../.cursor/rules/ringcentral-integration.mdc) | Env, webhooks, cron wiring |
 | [`ringcentral-call-lead-candidates.mdc`](../../../.cursor/rules/ringcentral-call-lead-candidates.mdc) | Pipeline boundaries |
@@ -218,10 +202,9 @@ Logger `msg` keys and Section 33 metrics only; nothing is persisted (the Operati
 - `call-candidate.test.ts` — evaluator, source resolution, webhook normalization
 - `webhook-call-log-qualification.test.ts` — final-record confirmation, optional answering, exact-session scope, precision, ambiguity, and pending recovery
 - `call-session-aggregator.test.ts` — multi-party session decisions, unanswered elapsed time and refusal to combine separate calls
-- `callLeadConvergence.test.ts` / `.replica.test.ts` — exact selection, canonical adoption/conflict, atomicity, rollback, and races
-- `ringcentral-call-lead-ingest.service.test.ts` — adoption-before-duplicate and continued non-adoption behavior
-- `ringcentral-duplicate-guard.test.ts` — adopted-ID, unresolved-candidate, scope, and prior-window exclusions
-- `processed-calls-store.test.ts` and migration tests — terminal statuses and identity fences
+- `ringcentral-call-lead-ingest.service.test.ts` — ingest order, write modes and idempotent skips
+- `ringcentral-duplicate-guard.test.ts` — same-call, unresolved-candidate, scope and prior-window exclusions
+- `processed-calls-store.test.ts` — terminal statuses and identity fences
 - `call-log-sync-state.store.test.ts` — AC-17 lease claim/expiry/renewal/takeover/fencing/release and singleton collision (Mongo assertions are replica-gated)
 - `call-log-sync.service.test.ts` — AC-17 claim-before-work, loser no-op, renewal, stop-on-loss, cursor-on-full-success only, 12-hour floor, telemetry privacy, and oldest-first same-run ingest
 - `call-log-sync-lease.replica.test.ts` — AC-17 real concurrent runs, cursor immobility on failure, expiry takeover, and rescan idempotency
@@ -234,9 +217,9 @@ The final Detailed Call Log vetter carries parent `result`, observation time, Ca
 
 Processed/replayed calls still capture newly available final evidence through `recordRingCentralFinalCallLogResult`, an idempotent audited transaction with revision/Entity Change/Sheet Sync intent. A later Detailed Call Log observation with identical final facts advances only the ordering timestamp on the qualified Call. Identity, qualification and the observation are rechecked inside the transaction. The stored timestamp fences stale and equal-time arrivals. Only a semantic correction needs a command execution, revision, EntityChange and Sheet intent. A source correction reevaluates reporting without rewriting saved qualification. Provisional webhook status cannot overwrite this fact. Reporting classification lives in `leads/callLeadReportingDisposition.ts`; only exact normalized Missed with confirmed final evidence is mapped to overnight bad-call reporting.
 
-The one-time November call backfill (deleted December 29, 2026; in git history as `ops/best-relocation-retirement/callBackfill.ts`) exposed bounded, checksum-bound plan/apply/verify APIs from November 1, 2026 04:00Z through a fixed watermark. It retains timestamp discrepancies, uses source-scoped eligible Forms for audited Form Fill repair, looks up the same account/call identity for missing overnight results, and records unresolved evidence explicitly. The independent general run used `generalCallRun.ts` to bind the frozen plan to its deployment/database/watermark in a dedicated sync-state scope and required completed apply plus actual Sheet membership and independent cohort verification. That runner was removed in `226dba24`; the library remains with no runner. Production shows its 16 `recordRingCentralFinalCallLogResult` writes on 2026-11-03 and no Form Fill repairs. It can run while the entire Best Relocation source apply is held and does not imply source-ingestion completion. Production completion is recorded separately in the release record.
+The one-time November call backfill is finished. Its tool was deleted on December 29, 2026, and is in git history.
 
 
 ## November 4 ordering and Form Fill review
 
-Final observations use the Detailed Call Log read/descriptor observation clock, not the call arrival clock. Newer identical evidence advances only the saved ordering watermark, through a plain transactional `updateOne` outside the canonical command (no command execution record, revision, EntityChange or Sheet Sync job; `ringcentralFinalResult.ts` L118–L131). Older or equal observations cannot replace it; a later changed observation commits its revision, audit and outbox together. An equal-time disagreement keeps the first saved fact. This does not reinterpret arrival, qualification or DST. See [billing policy](../../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) and [review evidence](../../call-billing-review-2026-11-04.md).
+Final observations use the Detailed Call Log read/descriptor observation clock, not the call arrival clock. Newer identical evidence advances only the saved ordering watermark, through a plain transactional `updateOne` outside the canonical command (no command execution record, revision, EntityChange or Sheet Sync job; `ringcentralFinalResult.ts` L118–L131). Older or equal observations cannot replace it; a later changed observation commits its revision, audit and outbox together. An equal-time disagreement keeps the first saved fact. This does not reinterpret arrival, qualification or DST. See [billing policy](../../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) and [review evidence](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/call-billing-review-2026-11-04.md).

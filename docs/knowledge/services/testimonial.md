@@ -3,8 +3,8 @@ type: Service
 title: Testimonial Service
 description: Read-only public and admin testimonials; ingest stays in helpers and ops scripts.
 tags: [testimonial, main-site]
-status: draft
-stale_after: 2026-11-20
+status: current
+stale_after: 2027-03-31
 resource: src/services/testimonials/testimonial.service.ts
 applies_to:
   - src/services/testimonials/testimonial.service.ts
@@ -17,7 +17,7 @@ sources:
   - id: primary
     resource: src/services/testimonials/testimonial.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 generated:
   by: process:okf-docs-optimization
@@ -44,7 +44,7 @@ All of these sit behind the `/api/v1` `x-api-secret` guard (`v1.routes.ts`). No 
 | `GET /api/v1/admin/testimonials/reviewer-names` | `listAdminTestimonialReviewerNames` |
 | `GET /api/v1/admin/testimonials/:id` | `getAdminTestimonial` (404 `Testimonial not found`) |
 
-The marketing-site client (`vantage-movers-clients`) is not in this checkout. Do not treat its `limit`, revalidate, or empty-array fallback as this service’s contract.
+The caller is the main website, in the separate `vantage-movers-clients` repository.
 
 ## Public list (`listTestimonialsQuerySchema`)
 
@@ -115,7 +115,7 @@ listTestimonialsQuerySchema.parse(query)
 
 **Unique index:** `{ source, content_fingerprint }`. **List index:** `{ source, published, review_date }`.
 
-Helpers (`testimonial.helpers.ts`; not used by `listTestimonials`):
+Helpers (`testimonial.helpers.ts`; no runtime code calls them, they are for loading reviews):
 
 | Helper | Purpose |
 |--------|---------|

@@ -1,6 +1,6 @@
 ---
 description: RingCentral auth, hybrid call-lead pipeline, scripts, and integration setup
-globs: src/services/ringcentral/**/*.ts,scripts/dev_ops/ringcentral/**/*.ts,scripts/migrations/ringcentral-processed-call-indexes*.ts,scripts/migrations/granot-lifecycle-indexes*.ts,src/routes/**/*.ts,package.json,vercel.json
+globs: src/services/ringcentral/**/*.ts,src/routes/**/*.ts,package.json,vercel.json
 alwaysApply: false
 ---
 
@@ -14,9 +14,9 @@ Owner rules live in the Service concept, not in this rule.
 
 Software-only notes that are not in those files may stay below (env, ngrok, collection suffix, script names).
 
-- Scope this work to `vantage-main-server`. Runtime RingCentral code lives in `src/services/ringcentral/`; diagnostics and manual runners live in `scripts/dev_ops/ringcentral/`. Calling the RingCentral platform API and writing those probes: `.cursor/skills/ringcentral-api/`.
+- Runtime RingCentral code lives in `src/services/ringcentral/`. The old diagnostic runners were never committed or left the repository. Calling the RingCentral platform API: `.cursor/skills/ringcentral-api/`.
 - Use native `fetch` only. Do not add Axios or RingCentral SDKs unless explicitly requested.
-- Env is loaded by package scripts with `node --env-file=.env ./node_modules/tsx/dist/cli.mjs ...`. Run commands with `pnpm` from `vantage-main-server`.
+- Env is loaded by package scripts with `node --env-file=.env ./node_modules/tsx/dist/cli.mjs ...`. Run commands with `pnpm` from the repository root.
 - Required env vars: `RC_SERVER_URL`, `RC_CLIENT_ID`, `RC_CLIENT_SECRET`, `RC_JWT`. Use `getRequiredEnv()` from `src/config/domain` in runtime/service code.
 - Never log or commit `RC_JWT`, `RC_CLIENT_SECRET`, OAuth access tokens, refresh tokens, or Authorization headers.
 - `ringcentral-config.ts` owns RingCentral env toggles, collection names, collection mode, duplicate-window debug metadata, cron lookback/overlap, analytics buffer, and lead write-mode flags (`RINGCENTRAL_CREATE_CALL_LEADS`, `RINGCENTRAL_SHADOW_CALL_LEADS`).
@@ -25,7 +25,6 @@ Software-only notes that are not in those files may stay below (env, ngrok, coll
 - `call-log-sync-state.store.ts` owns the singleton `key:"account"` cursor and five-minute renewable lease. Claim filter is `key = "account" AND (leased_until missing OR <= now)`. Renewals and terminal writes are fenced by `{ key, lease_owner, leased_until: { $gt: now } }`. The Call Log cron route maps contention to `{ ok: true, skipped: true, reason: "lease_held" }`.
 - The unique `{ key: 1 }` index `ringcentral_call_log_sync_state_key_unique` is required; runtime never creates it. If it is missing, recreate it with Owner approval; the original script is in git history (`docs/operations/README.md`, Retired commands).
 - Creating a Lead needs the unique `telephonySessionId` and `callLogId` indexes on the processed-call ledger, and the create transaction re-reads the ledger before writing.
-- There are **no** `pnpm ringcentral:*` scripts. Invoke runners with `node --env-file=.env ./node_modules/tsx/dist/cli.mjs scripts/dev_ops/ringcentral/<script>.ts`.
 - JWT exchange: `POST ${RC_SERVER_URL}/restapi/oauth/token` with Basic auth and `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`. Refresh uses `grant_type=refresh_token`. Cached access tokens are reused when they expire more than 120s from now; on API `401`, delete cache, exchange JWT, retry once.
 - API routes must never return token values. Cron routes require `CRON_SECRET`. Call Log cron in `vercel.json` is `*/30 * * * *`. Roll back cadence to `0 */2 * * *` first, then `RINGCENTRAL_CALL_LOG_SYNC_ENABLED=false`.
 - Validation/probe outputs must stay sanitized and gitignored.

@@ -3,8 +3,8 @@ type: Service
 title: Catalog Service
 description: Agents and merchants read facade; Owner mutations go through Operations Registry create-or-update, activation, and dependency preview.
 tags: [catalog, operations-registry]
-status: draft
-stale_after: 2026-11-20
+status: current
+stale_after: 2027-03-31
 resource: src/services/catalog/catalog.service.ts
 applies_to:
   - src/services/catalog/catalog.service.ts
@@ -16,7 +16,7 @@ sources:
   - id: primary
     resource: src/services/catalog/catalog.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 generated:
   by: process:docs-keeper
@@ -75,11 +75,11 @@ List/detail/dependencies: `requireRegistryReadActor`. Create/update/activation: 
 
 List query (`catalogListQuerySchema`): `include_inactive=true` lists deactivated rows. Default filter is `{ active: true }`. Sort is `name` ascending.
 
-`GET /api/v1/admin/agents` and `GET /api/v1/admin/agents/:id` were the Agent browse/detail reads with Booking metrics. The 2026-10 server/admin slimming removed the Admin `/agents` page, the Agent browse resource and `exports/agents.csv`; both paths now serve the Agent catalog (the Operations Registry Agents and Users tabs read them) and still return 400 for a retired `historical`/`combined` `database_scope`. Catalog pickers and the extension list Agents at `GET /api/v1/admin/catalog/agents`.
+`GET /api/v1/admin/agents` and `GET /api/v1/admin/agents/:id` serve the Agent catalog. They return 400 for a `historical` or `combined` `database_scope`. Catalog pickers and the extension list Agents at `GET /api/v1/admin/catalog/agents`.
 
 Create (`catalogCreateSchema`): required `name`; optional `role` (agents), `granot_crm_username` (agents), `outreach_desk` (agents), `active`, `created_from`. Update is partial plus optional `reason`; at least one of `name`, `role`, `granot_crm_username`, `outreach_desk`, `active`, `created_from` is required. An Agent's `granot_crm_username: null` (or `""`) clears the username and the nested `granot_identity` (an Agent may have no Granot login). An update that changes activation, the username's presence or `outreach_desk` re-syncs the Agent's open Outreach Desk subjects in the same transaction and publishes the desk live hint after commit. Activation body is `{ active, reason? }`.
 
-Zod comments still mention a `CATALOGS` map in `catalog.service.ts`. **That map is gone.** Defaults live in `catalogRegistry.ts` (known gap vs the schema comment).
+Defaults live in `catalogRegistry.ts`. A comment in `admin.validation.ts` still names a `CATALOGS` map that no longer exists.
 
 ## Happy path — create
 
@@ -126,7 +126,7 @@ Returned `total` is the sum. Preview does not mutate.
 |----------|--------|
 | `agentAllocation.service.ts` | `resolveActiveAgentByName` — **no auto-create** |
 | `bookedLead.service.ts`, `referralBooking.service.ts`, `leadlessBooking.service.ts`, `employeeBookingPreparation.ts` | `resolveActiveMerchantName` — stores canonical display `name` on `BookedLead.merchant` |
-| `adminFacets.service.ts` | `listCatalogItems` (active only) for agent + merchant dropdowns, production only (the historical scope and its booking-snapshot scan were retired in the 2026-10 slimming). Cache TTL 5 minutes. | // pragma: allowlist secret
+| `adminFacets.service.ts` | `listCatalogItems` (active only) for agent + merchant dropdowns. Cache TTL 5 minutes. | // pragma: allowlist secret
 | `getEmployeeBookingOptions.service.ts` | Active agent + merchant lists for the public employee form |
 
 ## Invariants

@@ -3,8 +3,8 @@ type: Service
 title: Lead Messaging
 description: Persist and dispatch outbound confirmation SMS for public Form Leads and Granot create-if-missing Leads.
 tags: [lead-messaging, form-lead]
-status: draft
-stale_after: 2026-09-21
+status: current
+stale_after: 2027-03-31
 resource: src/services/leadMessaging/leadMessaging.service.ts
 applies_to:
   - src/services/leadMessaging/leadMessaging.service.ts
@@ -17,7 +17,7 @@ sources:
   - id: primary
     resource: src/services/leadMessaging/leadMessaging.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 generated:
   by: process:okf-docs-optimization
@@ -80,7 +80,7 @@ Quiet hours stay off unless `LEAD_MESSAGING_QUIET_HOURS_ENABLED=true`. When on a
 | Other Twilio errors | `failed` |
 | Expired `sending` lease on drain | `uncertain` |
 
-If `dispatchOrQueuePersistedLeadMessage` throws after Twilio already accepted, it re-reads the row and returns that status instead of `failed` when the row left the in-flight set. A later `recordMessagingEvent` failure cannot flip an accepted outcome.
+If `dispatchOrQueuePersistedLeadMessage` throws after Twilio already accepted, it re-reads the row and returns that status instead of `failed` when the row left the in-flight set.
 
 Status callbacks apply only to the current `twilio_message_sid` and never move backward. `scheduled` is rank 1 (may advance to queued, sent, or failed). Terminal `delivered` / `read` / `failed` / `undelivered` / `canceled` ignore later callbacks. Sid-mismatch history is recorded but does not change `status`.
 

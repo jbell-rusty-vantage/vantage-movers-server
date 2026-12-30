@@ -28,12 +28,6 @@ applies_to:
   - vantage-admin/server/auth/authorization.ts
 owners: [team:main-server, team:vantage-admin]
 sources:
-  - id: spec
-    resource: internal_hidden_docs/daily-operations/daily-operations-specification.md
-    title: Daily Operations specification
-  - id: release-2026-11-19
-    resource: docs/operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md
-    title: Daily Operations, canonical commands and Master Sheets release (2026-11-19)
   - id: glossary
     resource: docs/operations/shared-glossary.md
     title: Platform glossary
@@ -43,7 +37,7 @@ generated:
 ---
 **Platform glossary** · [Shared glossary snapshot](../../operations/shared-glossary.md)
 **Authority:** the Daily Operations specification, `internal_hidden_docs/daily-operations/daily-operations-specification.md`. It is the working contract and wins on every conflict. `internal_hidden_docs/` is gitignored, so the pack exists only in checkouts that have it.  
-**Latest release record:** [Daily Operations, canonical commands and Master Sheets, 2026-11-19](../../operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md)  
+**Latest release record:** [Daily Operations, canonical commands and Master Sheets, 2026-11-19](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md)  
 **Domain terms used:** [Daily Operations](../../operations/shared-glossary.md), [Daily Operations Event](../../operations/shared-glossary.md), [Daily Operations Panel](../../operations/shared-glossary.md), [Arrivals](../../operations/shared-glossary.md), [Lead Message](../../operations/shared-glossary.md), [Source Company](../../operations/shared-glossary.md), [Ingestion Origin](../../operations/shared-glossary.md)
 
 # Daily Operations
@@ -175,7 +169,7 @@ Retention: 400 days after `createdAt`, and since 2026-11-23 [validated retiremen
 - **Ops readers.** `ops/booking-job-number/sources.ts` and `ops/granot-frequency/observe-equal-date.ts` read event bodies for investigations; for retired days they find only fences and must read the packs.
 - **Measured (read-only production dry run, 2026-11-24 00:43 UTC, window to 2026-11-22 05:00 UTC, cutoff day 2026-11-21).** 279,966 live rows reviewed, all retire: 186,276,852 bytes logical (177.6 MiB) become 34,684,837 bytes of fences (33.1 MiB), about 144.6 MiB less logical data. Most index entries remain (a fence keeps an entry, with null keys, in every secondary index). Replica proof: `ops/daily-operations/event-retirement.replica.ts`.
 
-Measured baseline (release record and [`operations-command-sheets-final-stock.json`](../../operations/evidence/operations-command-sheets-final-stock.json)):
+Measured baseline (release record and [`operations-command-sheets-final-stock.json`](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/evidence/operations-command-sheets-final-stock.json)):
 
 - Stock on 2026-11-19: 276,617 documents, 175.57 MiB logical, 83.11 MiB allocated data, 147.46 MiB indexes. Indexes are larger than the data.
 - November 18 (New York day): 674 events, 462,533 BSON bytes, peak 100 in the 22:00 hour.

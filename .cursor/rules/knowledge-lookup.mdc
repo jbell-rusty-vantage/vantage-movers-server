@@ -14,4 +14,4 @@ Business logic lives in stamped Service files, not in this rule.
 5. **Glossary:** [`shared-glossary.md`](../../docs/operations/shared-glossary.md). Link terms; do not redefine.
 6. **Owner rules:** [`owner-directives.md`](../../docs/operations/owner-directives.md).
 
-Do not invent invariants from `src/` before reading the Service. After a behavior change, update the matching Service (prefer docs-keeper). `.cursor/okf-workspace/` is a session board, not knowledge.
+Do not invent invariants from `src/` before reading the Service. After a behavior change, update the matching Service (prefer docs-keeper).

@@ -36,7 +36,7 @@ sources:
   - id: lead-link
     resource: src/services/numberActivity/leadLink.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 ---
 
@@ -188,7 +188,7 @@ Production: zero `sales_outreach_assignment` EntityChanges and one `manual` rece
 | Idempotency | Conditional update on `receiver_agent: null`; context key `ringcentral:receiver-rep-call:<lead>:<interaction>`; the latest qualifying call per subject (ties by larger source id). |
 | Effects | EntityChange (`fillReceiverFromRepCall`); **Sheet: `source_lead` job enqueued** (`form_lead.update` / `call_lead.update`), so the Sales Rep cell updates on each of the Lead's required tabs. Outreach: the subject feed re-syncs it. Daily Operations: none. |
 
-Production: 124 Call and 606 Form EntityChanges, last on November 12 and November 19 (production `entity_changes` read, 2026-11-20 12:37 New York; see [COVERAGE.md](COVERAGE.md#production-command-names-read-only-2026-11-20-1237-new-york)).
+Production: 124 Call and 606 Form EntityChanges, last on November 12 and November 19 (production `entity_changes` read, 2026-11-20 12:37 New York; see [COVERAGE.md](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/knowledge/lead-lifecycle/COVERAGE.md#production-command-names-read-only-2026-11-20-1237-new-york)).
 
 The older receiver backfills `fillReceiverAgentFromAnsweredCall` (47 Call revisions, last October 4), `backfillReceiverAgent` (12 Call, 96 Form, September 25) and `backfillDeskReceiverFromGranot` (3 Call, 6 Form, October 5) have no code on `main`. They are historical-only records; the Desk and the Lead link read only their resulting `receiver_agent` values.
 
@@ -258,7 +258,7 @@ No fact is recorded when a Lead later becomes or stops being a duplicate, gets F
 | Source | `src/services/dailyOperations/recordDomainFacts.ts:recordFormLeadDailyOperationsFact` L174–L228, `recordCallLeadDailyOperationsFact` L230–L287; `src/services/dailyOperations/kinds.ts:DAILY_OPERATIONS_KIND_CATALOG` L57–L82; `src/services/dailyOperations/recordDailyOperationsFact.ts:recordDailyOperationsFact` L184–L248; `src/services/dailyOperations/leadDay.ts:leadArrivalInstant` L18–L22 |
 | Precedence | Unmatched beats duplicate beats created. |
 | Time window | The New York business day of the arrival instant. |
-| Idempotency | Unique `dedupe_key`; a duplicate insert is a no-op. After-commit and never throws. The [review](../../operations/SERVICE-REVIEW-2026-11-20.md) notes facts are skipped on an idempotent command replay. |
+| Idempotency | Unique `dedupe_key`; a duplicate insert is a no-op. After-commit and never throws. The [review](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/SERVICE-REVIEW-2026-11-20.md) notes facts are skipped on an idempotent command replay. |
 | Effects | Daily Operations event and day counters only. |
 
 **Rule O2 — Booking and Cancellation facts.** `booking.created` (or `booking.employee_pending`) with dedupe `booking:<id>:created`, and `cancellation.created` with `cancellation:<id>:created`. Emitters: `finalizeBookedLeadCreateAfterCommit` (`src/services/bookings/bookedLead.service.ts` L408, call L441), `runExistingCreateLeadlessBooking` L339 (call L381), `runExistingCreateReferralBooking` L411 (call L449), `runExistingCreateCancellation` L461 (call L541) in `src/services/domainCommands/existingWrites.ts`, `submitEmployeeBooking` (`src/services/employeeBookings/submitEmployeeBooking.service.ts` L344, L368), Granot `confirmBooking` (`src/services/granotLifecycle/bookingConfirmation.ts` L154) and `confirmCancellation` (`src/services/granotLifecycle/bookingOwnerCommands.ts` L197). Booking reconciliation records `intake.opened` / `intake.refreshed` (`src/services/granotLifecycle/bookingReconciliation.ts` L314). Detail is in [bookings-and-cancellations.md](bookings-and-cancellations.md).
@@ -384,7 +384,7 @@ The timeline does not read the Sheets disposition, `form_fill`, `bad_lead` or th
 
 ## Findings
 
-These are also listed in [COVERAGE.md](COVERAGE.md#owner-directive-findings).
+These are also listed in [COVERAGE.md](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/knowledge/lead-lifecycle/COVERAGE.md#owner-directive-findings).
 
 - **F1. The Desk does not read RingCentral qualification.** Owner directive, November 20: "only RingCentral-queue-qualified Call Leads get minted and take part in the lifecycle." `evaluateDeskEligibility` (eligibility.ts L39–L53) and `DESK_LEAD_PROJECTION` (leadFacts.ts L56–L86) never load a RingCentral qualification field or `external_call_admission` (the projection reads only the caller phone fallback from `ringcentral`). An unqualified Call with a job and a non-legacy origin could be admitted by expansion. Intake refuses only `legacy_import` and `legacy_unknown` origins (sync.ts L363, L377). Measured: no unqualified Call is a subject today.
 - **F2. Unqualified Calls still count in some Call totals.** Owner directive, November 3: "only RingCentral inbound queue qualification may create a Call Lead or make it eligible for Calls reporting and lead billing." The Daily Operations rebuild counts every non-duplicate, matched Call in `leads.call` (rebuild.ts L399–L438). The legacy `getSummary` counts every Call Lead (summary.service.ts L15). Billing filters are correct in both places.
