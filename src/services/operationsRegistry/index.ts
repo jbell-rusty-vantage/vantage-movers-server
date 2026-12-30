@@ -7,9 +7,7 @@ export {
 export {
   getLeadSourceProjection,
   listLeadSourceProjections,
-  getProjectionRoundTripCount,
   resetProjectionRoundTripCount,
-  PROJECTION_ROUND_TRIP_BOUNDS,
 } from "./queries/leadSourceProjection";
 export type {
   LeadSourceDetail,
@@ -22,8 +20,6 @@ export type {
 export {
   translateFinding,
   translateFindings,
-  FINDING_TRANSLATIONS,
-  TRANSLATED_HEALTH_CODES,
 } from "./queries/findingTranslation";
 export type { OwnerFinding } from "./queries/findingTranslation";
 export {
@@ -51,7 +47,6 @@ export {
   computeAdminActorSignature,
   verifyAdminActorSignature,
   signAdminActorPayload,
-  redactSensitiveActorSnapshot,
 } from "./trustedActor";
 
 export {
@@ -339,7 +334,6 @@ export type {
 } from "./ringCentralSnapshot";
 
 export {
-  createRingCentralAccountRouteValidator,
   validateRingCentralNumberAgainstAccount,
 } from "./ringCentralValidation";
 export type {

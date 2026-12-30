@@ -40,9 +40,6 @@ export {
   searchCallLeadsSchema,
   type CreateFormLeadInput,
   type UpdateFormLeadInput,
-  type SearchFormLeadsInput,
-  type ResolveGranotFormLeadInput,
-  type GranotFormLeadSyncInput,
   type BrowseFormLeadsQuery,
   type BrowseCallLeadsQuery,
   type CreateCallLeadInput,
@@ -113,7 +110,6 @@ export {
   catalogListQuerySchema,
   catalogUpdateSchema,
   catalogActivationSchema,
-  cplRateUpdateSchema,
   leadSourceCompanyCreateSchema,
   leadSourceCompanyUpdateSchema,
   sourceGranularityListQuerySchema,
@@ -132,19 +128,9 @@ export {
   type AdminBrowseQuery,
   type AdminSearchQuery,
   type CatalogCreateInput,
-  type CatalogListQuery,
   type CatalogUpdateInput,
-  type CatalogActivationInput,
-  type CplRateUpdateInput,
   type LeadSourceCompanyCreateInput,
   type LeadSourceCompanyUpdateInput,
-  type SourceGranularityListQuery,
-  type SourceGranularityCreateInput,
-  type SourceGranularityUpdateInput,
-  type SourceActivationInput,
-  type SourceResolutionPreviewInput,
-  type GranotCrmSourceRegistryUpdateInput,
-  type GranotCrmSourceLifecycleActivationInput,
 } from "./v1/admin.validation";
 
 export {
@@ -152,17 +138,12 @@ export {
   sourceLabelMappingActivationSchema,
   sourceLabelMappingListQuerySchema,
   sourceLabelResolutionPreviewSchema,
-  type SourceLabelMappingCreateInput,
-  type SourceLabelMappingActivationInput,
-  type SourceLabelMappingListQuery,
-  type SourceLabelResolutionPreviewInput,
 } from "./v1/sourceLabelMappings.validation";
 
 export {
   leadSourceSetupCommandSchema,
   leadSourceListQuerySchema,
   leadSourceDetailQuerySchema,
-  type LeadSourceSetupCommandInput,
 } from "./v1/leadSourceSetup.validation";
 
 export {
@@ -171,7 +152,6 @@ export {
   overviewQuerySchema,
   type AnalyticsQuery,
   type AnalyticsReport,
-  type OverviewQuery,
 } from "./v1/analytics.validation";
 
 export {
@@ -189,7 +169,6 @@ export {
   type SheetSyncQueueQuery,
   type SheetSyncRunsQuery,
   type SheetSyncRetryInput,
-  type SheetContainsInput,
 } from "./v1/sheetSync.validation";
 
 export {
@@ -232,36 +211,20 @@ export {
   ringCentralRouteUpdateSchema,
   ringCentralRouteReasonSchema,
   ringCentralRouteAssignmentSchema,
-  type RegistryChangesQuery,
-  type RegistryOverviewQuery,
-  type RegistryHealthQuery,
-  type SimpleCplScheduleInput,
-  type AdvancedCplScheduleCommandInput,
-  type CplCorrectionPreviewInput,
-  type CreateCplCorrectionInput,
-  type CancelCplCorrectionInput,
-  type RingCentralRouteListQuery,
-  type RingCentralRouteCreateInput,
-  type RingCentralRouteUpdateInput,
-  type RingCentralRouteAssignmentInput,
 } from "./v1/operationsRegistry.validation";
 
 export {
   granotLifecycleActivationCommandSchema,
   granotLifecycleRequeueCommandSchema,
-  type GranotLifecycleActivationCommandInput,
-  type GranotLifecycleRequeueCommandInput,
 } from "./v1/granotLifecycle.validation";
 
 export {
   createTariffAdjustmentsSchema,
   formatTariffEffectiveDate,
   type CreateTariffAdjustmentsInput,
-  type TariffAdjustmentRequestRow,
 } from "./v1/tariffAdjustments.validation";
 
 export {
   createExtensionUserSchema,
-  type CreateExtensionUserBody,
 } from "./v1/extensionUsers.validation";
 export * from "./v1/salesIntelligence";

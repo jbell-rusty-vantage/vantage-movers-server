@@ -40,8 +40,6 @@ export type VerifyActorInput = {
   now?: number;
 };
 
-const SECRET_KEY_PATTERN = /secret|token|password|authorization|api[_-]?key/i;
-
 export function readAdminActorHeaders(req: Request): AdminActorHeaders {
   return {
     adminUserId: req.header(ADMIN_PROXY_HEADER_NAMES.userId),
@@ -368,21 +366,4 @@ export function verifySignedDashboardActor(
 
 function requestPath(req: Request): string {
   return normalizeAdminPath((req.originalUrl ?? req.url).split("?")[0] ?? "");
-}
-
-export function redactSensitiveActorSnapshot(
-  value: Record<string, unknown> | null | undefined,
-): Record<string, unknown> | null {
-  if (!value) {
-    return null;
-  }
-  const out: Record<string, unknown> = {};
-  for (const [key, raw] of Object.entries(value)) {
-    if (SECRET_KEY_PATTERN.test(key)) {
-      out[key] = "[redacted]";
-      continue;
-    }
-    out[key] = raw;
-  }
-  return out;
 }

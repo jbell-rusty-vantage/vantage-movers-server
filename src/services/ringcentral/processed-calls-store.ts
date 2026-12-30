@@ -89,10 +89,6 @@ function ensureIndexes(): Promise<void> {
   return indexesReady;
 }
 
-export function ensureProcessedCallIndexes(): Promise<void> {
-  return ensureIndexes();
-}
-
 async function createIndexes(): Promise<void> {
   const db = await getRingCentralDb();
   await reconcileProcessedCallIndexes(

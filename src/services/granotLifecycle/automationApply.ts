@@ -153,14 +153,6 @@ export async function applyOpenAutomationPlanAction(input: ApplyAutomationAction
   return translateClaimResult(input.action_id, captured.receipt_id, claimed);
 }
 
-export function translateAutomationClaimResult(
-  actionId: string,
-  lifecycleReceiptId: string,
-  claimed: SyncClaimResult,
-): GranotAutomationActionReceipt {
-  return translateClaimResult(actionId, lifecycleReceiptId, claimed);
-}
-
 function translateClaimResult(
   actionId: string,
   lifecycleReceiptId: string,

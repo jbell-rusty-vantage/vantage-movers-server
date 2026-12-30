@@ -4,7 +4,6 @@ import type {
   JobTimelinePage,
   JobTimelineStage,
   StageAssessment,
-  StageAssessmentState,
 } from "./types.js";
 
 export const STAGE_REASON = {
@@ -346,8 +345,4 @@ export function assessStages(input: {
     ["delivery", assessDelivery(input.events)],
   ];
   return stages.map(([, assessment]) => assessment);
-}
-
-export function stageState(assessments: StageAssessment[], stage: JobTimelineStage): StageAssessmentState | undefined {
-  return assessments.find((row) => row.stage === stage)?.state;
 }

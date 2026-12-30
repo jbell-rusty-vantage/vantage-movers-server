@@ -85,11 +85,6 @@ export function recordDeploymentCommitOnce(deps: RecordDeploymentDeps = {}): Pro
   return recorded;
 }
 
-/** Test seam. */
-export function resetDeploymentStamp(): void {
-  recorded = null;
-}
-
 export async function readRecordedDeployment(): Promise<RecordedDeployment | null> {
   const row = (await getSalesIntelligenceSyncStateModel().collection.findOne({ scope: DEPLOYMENT_SYNC_SCOPE })) as
     | (Partial<RecordedDeployment> & { scope: string })

@@ -3,7 +3,6 @@ export {
   deleteCallLeadFromSheets,
   deleteCancelledLeadFromSheets,
   deleteFormLeadFromSheets,
-  ensureAllConfiguredSheetTabs,
   syncBookedLeadToSheets,
   syncCallLeadToSheets,
   syncCancelledLeadToSheets,

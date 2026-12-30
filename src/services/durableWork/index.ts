@@ -3,7 +3,6 @@ export * from "./capability";
 export * from "./checkpoints";
 export * from "./checksum";
 export * from "./leases";
-export * from "./providerRetry";
 export * from "./runTransitions";
 export * from "./schema";
 export * from "./testing";

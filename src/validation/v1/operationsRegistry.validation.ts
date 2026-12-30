@@ -39,15 +39,9 @@ export const registryChangesQuerySchema = z
   })
   .strict();
 
-export type RegistryChangesQuery = z.infer<typeof registryChangesQuerySchema>;
-
 export const registryOverviewQuerySchema = z.object({}).strict();
 
-export type RegistryOverviewQuery = z.infer<typeof registryOverviewQuerySchema>;
-
 export const registryHealthQuerySchema = z.object({}).strict();
-
-export type RegistryHealthQuery = z.infer<typeof registryHealthQuerySchema>;
 
 const businessDateSchema = z
   .string()
@@ -262,23 +256,3 @@ export const ringCentralRouteAssignmentSchema = z
     reason: reasonSchema,
   })
   .strict();
-
-export type SimpleCplScheduleInput = z.infer<typeof simpleCplScheduleSchema>;
-export type AdvancedCplScheduleCommandInput = z.infer<
-  typeof advancedCplScheduleCommandSchema
->;
-export type CplCorrectionPreviewInput = z.infer<typeof cplCorrectionPreviewSchema>;
-export type CreateCplCorrectionInput = z.infer<typeof createCplCorrectionSchema>;
-export type CancelCplCorrectionInput = z.infer<typeof cancelCplCorrectionSchema>;
-export type RingCentralRouteListQuery = z.infer<
-  typeof ringCentralRouteListQuerySchema
->;
-export type RingCentralRouteCreateInput = z.infer<
-  typeof ringCentralRouteCreateSchema
->;
-export type RingCentralRouteUpdateInput = z.infer<
-  typeof ringCentralRouteUpdateSchema
->;
-export type RingCentralRouteAssignmentInput = z.infer<
-  typeof ringCentralRouteAssignmentSchema
->;

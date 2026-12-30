@@ -35,6 +35,3 @@ export const updateExtensionUserSchema = z
 export const extensionUserIdParamSchema = z.object({
   id: objectIdSchema,
 });
-
-export type CreateExtensionUserBody = z.infer<typeof createExtensionUserSchema>;
-export type UpdateExtensionUserBody = z.infer<typeof updateExtensionUserSchema>;

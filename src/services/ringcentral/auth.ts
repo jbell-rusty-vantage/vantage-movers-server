@@ -1,7 +1,7 @@
 import { getRequiredEnv } from "../../config/domain";
 import { logger } from "../../logger";
 import { createTokenStore } from "./token-store";
-import type { RingCentralTokenCache, TokenStore } from "./types";
+import type { RingCentralTokenCache } from "./types";
 
 const TOKEN_EXPIRY_BUFFER_MS = 120_000;
 const tokenStore = createTokenStore();
@@ -87,10 +87,6 @@ export async function getValidToken(): Promise<RingCentralTokenCache> {
 
 export async function clearRingCentralTokenCache(): Promise<void> {
   await tokenStore.del();
-}
-
-export function getRingCentralTokenStore(): TokenStore {
-  return tokenStore;
 }
 
 async function postTokenRequest(

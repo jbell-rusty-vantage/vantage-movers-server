@@ -1,7 +1,5 @@
 import type { CurrentExtensionRole } from "./roles";
 
-export type ExtensionRole = CurrentExtensionRole;
-
 export type PublicExtensionUser = {
   id: string;
   email: string;

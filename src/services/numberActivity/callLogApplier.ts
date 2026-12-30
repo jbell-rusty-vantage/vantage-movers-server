@@ -74,8 +74,6 @@ export type CallLogApplierInput = {
   unchanged?: typeof unchangedRecords;
 };
 
-export type CallLogApplier = ReturnType<typeof createCallLogApplier>;
-
 export function createCallLogApplier(input: CallLogApplierInput) {
   let accountId: string | null = null;
   let directory: DirectoryLookup | null = null;

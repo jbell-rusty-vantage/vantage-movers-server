@@ -19,10 +19,6 @@ export const granotLifecycleActivationCommandSchema = z
   })
   .strict();
 
-export type GranotLifecycleActivationCommandInput = z.infer<
-  typeof granotLifecycleActivationCommandSchema
->;
-
 export const granotLifecycleRequeueCommandSchema = z
   .object({
     reason: z.string().trim().min(10).max(500),
@@ -359,10 +355,6 @@ export type GranotLifecycleTimelineQuery = z.infer<
   typeof granotLifecycleTimelineQuerySchema
 >;
 
-export type GranotLifecycleRequeueCommandInput = z.infer<
-  typeof granotLifecycleRequeueCommandSchema
->;
-
 export const EXTENSION_APPLY_BATCH_MAX = 100;
 const LOWERCASE_UUID_V4 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -478,7 +470,4 @@ export const extensionGranotApplyBatchSchema = z
 
 export type ExtensionGranotApplyItemInput = z.infer<
   typeof extensionGranotApplyItemSchema
->;
-export type ExtensionGranotApplyBatchInput = z.infer<
-  typeof extensionGranotApplyBatchSchema
 >;

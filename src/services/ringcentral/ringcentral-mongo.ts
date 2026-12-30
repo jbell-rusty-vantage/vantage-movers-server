@@ -22,7 +22,3 @@ export async function getRingCentralDb() {
   }
   return db;
 }
-
-export function isMongoConfigured(): boolean {
-  return Boolean(process.env.MONGO_URI?.trim());
-}

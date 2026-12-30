@@ -8,7 +8,6 @@ export {
   CLOUD_STORAGE_CONTROL_COLLECTION,
   CLOUD_STORAGE_NAMESPACES,
   CONTENT_TYPES,
-  GRANOT_RELEASE_EVIDENCE_KEY,
   bookingCompareObjectName,
   checkRecoveryPolicy,
   granotHistoryObjectName,

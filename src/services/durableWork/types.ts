@@ -15,18 +15,6 @@ export type StructuredRunFailure = {
   provider_status?: number;
 };
 
-export type DurableRunControl = {
-  lease_owner: string | null;
-  leased_until: Date | null;
-  lease_epoch: number;
-  checkpoint: DurableCheckpoint | null;
-  attempt_count: number;
-  last_attempt_at: Date | null;
-  started_at: Date | null;
-  completed_at: Date | null;
-  failure: StructuredRunFailure | null;
-};
-
 export type LeaseToken = {
   scope: string;
   owner: string;
@@ -97,21 +85,6 @@ export type DurableActor =
         | "vantage_admin";
     };
 
-export type DurableAuditEnvelope = {
-  actor: DurableActor;
-  initiator: DurableActor;
-  run_id: string | null;
-  command_id: string | null;
-  source_receipt_id: string | null;
-  occurred_at: Date;
-};
-
-export type DurableWorkWakeup = {
-  kind: "ingestion_wakeup";
-  reason: "manual" | "schedule" | "retry" | "cron" | "recovery";
-  run_hint: string | null;
-};
-
 export type ChecksumArtifactKind = "ingestion_plan";
 
 export type ChecksumEnvelope<T> = {
@@ -128,36 +101,3 @@ export type EffectiveCapability = {
   effective_enabled: boolean;
   reasons: readonly string[];
 };
-
-export type ProviderFailureClass =
-  | "retryable_rate_limit"
-  | "retryable_transient"
-  | "authentication"
-  | "authorization"
-  | "not_found"
-  | "invalid_request"
-  | "structural"
-  | "unknown";
-
-export type ProviderRetryPolicy = {
-  max_attempts: number;
-  base_delay_ms: number;
-  max_delay_ms: number;
-  max_elapsed_ms: number;
-  defer_delay_ms: number;
-  started_at: Date;
-  random?: () => number;
-};
-
-export type RetryDecision =
-  | {
-      action: "retry";
-      delay_ms: number;
-      failure_class: ProviderFailureClass;
-    }
-  | {
-      action: "defer";
-      not_before: Date;
-      failure_class: ProviderFailureClass;
-    }
-  | { action: "fail"; failure_class: ProviderFailureClass };

@@ -146,10 +146,6 @@ export function normalizeDimension(value: unknown, fallback = "unknown"): string
   return trimmed || fallback;
 }
 
-export function normalizeDimensionKey(value: unknown, fallback = "unknown"): string {
-  return normalizeDimension(value, fallback).toLowerCase();
-}
-
 export function normalizeSourceDimension(value: unknown): string {
   const normalized = normalizeDimension(value);
   const resolved = resolveSourceCompany(normalized);
@@ -166,15 +162,6 @@ export function rate(numerator: number, denominator: number): number {
 
 export function numberValue(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) ? value : 0;
-}
-
-export function trendDateExpression(query: AnalyticsQuery) {
-  return {
-    $dateToString: {
-      date: "$report_date",
-      format: query.granularity === "day" ? "%Y-%m-%d" : "%Y-%m",
-    },
-  };
 }
 
 function directBookedLeadMatch(query: AnalyticsQuery): PipelineStage.Match[] {
