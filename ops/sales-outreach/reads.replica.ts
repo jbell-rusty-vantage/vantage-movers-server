@@ -430,5 +430,6 @@ main()
   })
   .finally(async () => {
     if (mongoose.connection.name === database) await mongoose.connection.dropDatabase();
+    await global.__mongoLiveStreamClient?.close();
     await mongoose.disconnect();
   });

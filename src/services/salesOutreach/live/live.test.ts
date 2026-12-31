@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import mongoose from "mongoose";
+import { liveStreamDatabase } from "../../../db";
 import { publishOutreachLive, toLiveDocs, type OutreachLiveDoc } from "./publish";
 import { liveWatchPipeline, outreachLiveHint } from "./stream";
 
@@ -57,4 +59,19 @@ test("scope: a Rep receives only events naming its Agent (and configuration), an
   assert.match(repPipeline, /fullDocument\.agent_ids/);
   assert.match(repPipeline, /outreach_configuration/);
   assert.doesNotMatch(JSON.stringify(liveWatchPipeline({ role: "owner", agent_id: null })), /agent_ids":"/);
+});
+
+test("live streams never use the request connection pool", async (t) => {
+  const before = process.env.MONGO_URI;
+  process.env.MONGO_URI = "mongodb://127.0.0.1:1/";
+  t.after(async () => {
+    await global.__mongoLiveStreamClient?.close();
+    global.__mongoLiveStreamClient = undefined;
+    if (before === undefined) delete process.env.MONGO_URI;
+    else process.env.MONGO_URI = before;
+  });
+  const { client } = liveStreamDatabase();
+  assert.notEqual(client, mongoose.connection.getClient());
+  assert.equal(liveStreamDatabase().client, client, "one client per isolate");
+  assert.equal(client.options.maxPoolSize, 50);
 });

@@ -1,6 +1,7 @@
 import dns from "node:dns";
 import mongoose, { type ClientSession } from "mongoose";
 import { MONGO_DATABASE_NAME } from "./config/domain";
+import { getMongoDatabaseName } from "./config/domain/runtime";
 import { ServiceUnavailableError } from "./services/errors";
 import { logger } from "./logger";
 import { saveSheetSyncAttemptGuard } from "./services/sheetSync/saveSheetSyncCollector";
@@ -32,11 +33,21 @@ const MONGO_CONNECT_OPTIONS = {
   socketTimeoutMS: 45_000,
 } as Parameters<typeof mongoose.connect>[1];
 
+/** `maxPoolSize` is the number of live streams one isolate can serve at once. */
+export const LIVE_STREAM_CLIENT_OPTIONS = {
+  maxPoolSize: 50,
+  minPoolSize: 0,
+  maxIdleTimeMS: 60_000,
+  serverSelectionTimeoutMS: 5_000,
+  socketTimeoutMS: 45_000,
+} as const;
+
 /** How many times to (re)attempt the initial connection per cold isolate. */
 const MAX_CONNECT_ATTEMPTS = 2;
 
 declare global {
   var __mongooseCache: MongooseCache | undefined;
+  var __mongoLiveStreamClient: mongoose.mongo.MongoClient | undefined;
 }
 
 function getCache(): MongooseCache {
@@ -82,6 +93,23 @@ export async function connectMongo(): Promise<void> {
 
   await cache.promise;
   cache.conn = mongoose;
+}
+
+/**
+ * The database live streams (SSE) watch, on connections of their own.
+ *
+ * An open change stream occupies one connection almost all the time, because it waits on the server for
+ * the next change. On the shared pool, five open Desks took all five connections and every other request
+ * on that instance queued behind them. Sockets open only as streams need them.
+ */
+export function liveStreamDatabase(): mongoose.mongo.Db {
+  const uri = process.env.MONGO_URI?.trim();
+  if (!uri) throw new Error("MONGO_URI is not set");
+  if (!global.__mongoLiveStreamClient) {
+    configureMongoDnsServers();
+    global.__mongoLiveStreamClient = new mongoose.mongo.MongoClient(uri, LIVE_STREAM_CLIENT_OPTIONS);
+  }
+  return global.__mongoLiveStreamClient.db(getMongoDatabaseName());
 }
 
 /**
