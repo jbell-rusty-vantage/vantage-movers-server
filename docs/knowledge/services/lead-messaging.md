@@ -68,7 +68,7 @@ Skipped rows are never dispatched.
 
 `dispatchPersistedLeadMessage` claims `pending` / `queued` / `retry_scheduled` → `sending` with a 60s lease. Mode `disabled` or test-mode block returns `{ status: "disabled" }` without calling Twilio.
 
-Quiet hours stay off unless `LEAD_MESSAGING_QUIET_HOURS_ENABLED=true`. When on and the America/New_York hour is before 7, the Twilio create still happens immediately with Message Scheduling `sendAt` = 8:00 AM that Eastern calendar day. Requires `TWILIO_MESSAGING_SERVICE_SID` and a SendAt inside Twilio’s 15-minute / 35-day window; missing SID or an out-of-window SendAt fails closed. This is not a cron / `next_attempt_at` delay. 7:00 AM Eastern and later send immediately.
+Quiet hours stay off unless `LEAD_MESSAGING_QUIET_HOURS_ENABLED=true`. When on and the America/New_York hour is before 7, the Twilio create still happens immediately with Message Scheduling `sendAt` = 8:00 AM that Eastern calendar day. Requires `TWILIO_MESSAGING_SERVICE_SID` and a SendAt inside Twilio’s 15-minute / 35-day window; missing SID or an out-of-window SendAt fails closed. This is not a cron / `next_attempt_at` delay. 7:00 AM Eastern and later send immediately. Production has quiet hours on: on December 31, 2026, texts for quotes sent just after midnight were scheduled for 8:00 AM.
 
 | Provider / helper outcome | Persisted status |
 |---------------------------|------------------|

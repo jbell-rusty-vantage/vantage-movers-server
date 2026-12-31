@@ -8,6 +8,7 @@ The Vantage main server: an Express API on Vercel and the system of record for l
 - **Run it safely:** [local and cloud setup](CLOUD_AGENTS.md). No private `.env` is needed. Use `pnpm dev`, and check `pnpm dev:identity` before any local write. In a cloud session, also read [Cloud sessions](docs/operations/CLOUD-SESSIONS.md).
 - **How leads, calls, Granot and bookings work today:** [How it works now](docs/knowledge/lead-lifecycle/README.md#how-it-works-now). Granot's webhooks have been off since December 21, 2026; don't debug our routes for the silence.
 - **Other repositories:** the landing page form is in [`vantage-movers-clients`](https://github.com/jbell-rusty-vantage/vantage-movers-clients), the dashboard in [`vantage-admin`](https://github.com/jbell-rusty-vantage/vantage-admin), and the error emails and daily report email in [`vantage-critical-alerts`](https://github.com/jbell-rusty-vantage/vantage-critical-alerts).
+- **Use a clone made after December 30, 2026.** The Git history was rewritten that night, so never push from an older clone or worktree.
 - **Rules the Owner has set:** [owner directives](docs/operations/owner-directives.md). Words we use: [glossary](docs/operations/shared-glossary.md).
 - **Deploy, or roll back a bad deploy:** [deploy skill](.agents/skills/deploy-to-vercel/SKILL.md).
 - **Check your work:** `pnpm typecheck`, `pnpm lint`, `pnpm test`. One test file: `node --import tsx --import ./ops/test-setup.ts --test <file>`. `*.replica.*` tests need a local Mongo replica, and CI never runs them.
