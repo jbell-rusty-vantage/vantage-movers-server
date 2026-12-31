@@ -191,6 +191,11 @@ export async function drainFormIntakes() {
       let delivery: string | undefined = "pending";
       try { delivery = await sendRetainedForm(claimed.intake as FormIntake); }
       catch (err) { logger.error({ err, msg: "form_intake.retained_granot_failed", receipt: _id }); }
+      if (delivery === "closed") {
+        // The lead was saved, then deleted on purpose: there is nothing to recover.
+        await work.deleteOne({ _id, attempts: claimed.attempts });
+        continue;
+      }
       // This receipt is what retries Granot for an unsaved lead, so keep it until that delivery settles.
       const sending = delivery === "pending" || delivery === "sending";
       const review = claimed.attempts >= 12 || (isPermanentFailure(error) && !sending);
