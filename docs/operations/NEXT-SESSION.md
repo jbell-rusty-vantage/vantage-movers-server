@@ -6,7 +6,7 @@ Last checked against the code on December 29, 2026. Keep this to one page: repla
 
 1. **Outreach queue CPU.** It is the largest avoidable cost: every read of `/api/v1/admin/sales-outreach/queue` rechecks the whole shared Pool. Start in `src/services/salesOutreach/reads/queue.ts` and `pool/policy.ts` (`poolDutyWindow`). Work the day window out once per read, and look restrictions up by number. Do not cache Pool permission between requests.
 2. **Job recovery cron.** `src/services/numberActivity/webhookRecovery.ts` opens one transaction per receipt every minute only to confirm that its job exists. Check a page in one read.
-3. **Outreach live stream.** Measure one idle stream before changing `src/services/salesOutreach/live/stream.ts`.
+3. **Outreach live stream.** On December 23, 29 and 30, 2026 the server slowed for minutes whenever five or more Desks were open on one instance, because their live streams held all five shared database connections. MongoDB itself was not slow, and a bigger cluster would not have helped. Streams now have their own connections. After release, check in Vercel that `/api/webhooks/ringcentral` stays under a second while Desks are open.
 4. **Run the replica tests somewhere automatic.** CI skips every `*.replica.test.ts` and `ops/**/*.replica.ts`. `ops/sales-outreach/contact-events.replica.ts` already fails, because its last step assumes a date before December 15, 2026.
 
 Refactoring is not on this list: jbell asked for recommendations only on December 29, 2026.

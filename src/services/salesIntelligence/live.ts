@@ -1,6 +1,5 @@
-import mongoose from "mongoose";
 import type { Request, Response } from "express";
-import { getMongoDatabaseName } from "../../config/domain/runtime";
+import { liveStreamDatabase } from "../../db";
 import { csiFlag } from "../../config/domain/salesIntelligence";
 
 /** Durable committed sources only. No documents, ids, phone numbers or provider bodies cross SSE.
@@ -34,9 +33,7 @@ export interface LiveChanges {
   close(): Promise<void>;
 }
 export function watchCsiChanges(): LiveChanges {
-  const db = mongoose.connection.useDb(getMongoDatabaseName(), { useCache: true }).db;
-  if (!db) throw new Error("CSI database unavailable");
-  return db.watch([{ $match: { "ns.coll": { $in: [...CSI_LIVE_COLLECTIONS] } } }], { maxAwaitTimeMS: 1000 });
+  return liveStreamDatabase().watch([{ $match: { "ns.coll": { $in: [...CSI_LIVE_COLLECTIONS] } } }], { maxAwaitTimeMS: 1000 });
 }
 
 export type LiveFrameReason = "connect" | "reconnect" | "change" | "clock";

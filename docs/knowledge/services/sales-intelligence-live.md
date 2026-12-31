@@ -14,7 +14,7 @@ owners: [team:main-server]
 
 # Sales Intelligence live (CSI-07, slimmed 2026-10)
 
-`src/services/salesIntelligence/live.ts` watches committed changes to the retained Sales Intelligence collections in the runtime-selected Mongo database: `contact_numbers`, `call_interactions`, `sales_intelligence_contact_restrictions`, `rep_identity_links`, `owner_rep_nudges`, `sales_intelligence_audit_events`, `sales_intelligence_sync_state` and the two policy collections. It needs replica-set change streams. No new collection, durable queue or domain event writer is introduced, and there is no Redis dependency.
+`src/services/salesIntelligence/live.ts` watches committed changes to the retained Sales Intelligence collections in the runtime-selected Mongo database: `contact_numbers`, `call_interactions`, `sales_intelligence_contact_restrictions`, `rep_identity_links`, `owner_rep_nudges`, `sales_intelligence_audit_events`, `sales_intelligence_sync_state` and the two policy collections. It needs replica-set change streams, and watches through `liveStreamDatabase` in `src/db.ts`, apart from the connections requests share. No new collection, durable queue or domain event writer is introduced, and there is no Redis dependency.
 
 `GET /api/v1/admin/sales-intelligence/live` is Owner-only (`ENABLED`, signed Owner, omitted or `production` scope). The Admin role, a scoped key and a signed rep get 403 `OWNER_REQUIRED`. The `SALES_INTELLIGENCE_LIVE_SSE` flag and the rep topic filter were removed in the 2026-10 slimming.
 
