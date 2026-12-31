@@ -25,6 +25,8 @@ export type RecordData = SheetContainsRecordFlags & {
   cancel_date?: Date;
   job_no?: string | null;
   refund_amount?: number;
+  deposit_amount?: number;
+  total_binder_amount?: number;
   sheet_sync?: { target: string; status: string; row_number?: number }[];
 };
 type Row = { row: number; cells: Record<string, string> };
@@ -70,6 +72,8 @@ function expected(model: Model, d: RecordData, get: (r: Reference) => RecordData
       "Job No": d.job_no ?? "",
       "Book Date": date(d.book_date),
       "Mongo Lead ID": String(d.lead_ref ?? ""),
+      "Binder Amount": formatNumber(d.total_binder_amount),
+      "Deposit Amount": formatNumber(d.deposit_amount),
       Cancelled: cancelledCell(Boolean(d.cancelled)),
     };
   return {
@@ -115,7 +119,7 @@ function normalize(field: string, input: string) {
     const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);
     if (m) return m[3] + "-" + m[1].padStart(2, "0") + "-" + m[2].padStart(2, "0");
   }
-  if (field === "Refund Amount" && /^\$?-?\d+(?:,\d{3})*(?:\.\d+)?$/.test(v)) return Number(v.replace(/[$,]/g, "")).toFixed(2);
+  if (field.endsWith("Amount") && /^\$?-?\d+(?:,\d{3})*(?:\.\d+)?$/.test(v)) return Number(v.replace(/[$,]/g, "")).toFixed(2);
   return v.toLowerCase();
 }
 

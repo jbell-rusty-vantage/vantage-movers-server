@@ -26,12 +26,6 @@ export const APPROVED_REGISTRY_READ_ROLES = ["owner", "admin"] as const;
  */
 export const TRUSTED_ADMIN_ACTOR_ROLES = ["owner", "admin", "manager", "rep"] as const;
 
-export type TrustedAdminActorRole = (typeof TRUSTED_ADMIN_ACTOR_ROLES)[number];
-
-export function isTrustedAdminActorRole(role: string): role is TrustedAdminActorRole {
-  return (TRUSTED_ADMIN_ACTOR_ROLES as readonly string[]).includes(role);
-}
-
 export type ApprovedRegistryReadRole = (typeof APPROVED_REGISTRY_READ_ROLES)[number];
 
 export type CanonicalAdminActorFields = {

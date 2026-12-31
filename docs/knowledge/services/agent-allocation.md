@@ -3,8 +3,8 @@ type: Service
 title: Agent Allocation Service
 description: Resolve agent names, split binder credit, and snapshot allocations on bookings.
 tags: [agent-allocation, booking]
-status: draft
-stale_after: 2026-11-20
+status: current
+stale_after: 2027-03-31
 resource: src/services/agents/agentAllocation.service.ts
 applies_to:
   - src/services/agents/agentAllocation.service.ts
@@ -16,18 +16,15 @@ sources:
   - id: primary
     resource: src/services/agents/agentAllocation.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:docs-keeper
   at: 2026-08-24T18:20:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/agents/agentAllocation.service.ts`  
-**Domain terms used:** [Agent Allocation](../../../../CONTEXT.md), [Agent](../../../../CONTEXT.md), [Active Agent](../../../../CONTEXT.md), [Binder](../../../../CONTEXT.md), [Booking](../../../../CONTEXT.md), [Cancellation](../../../../CONTEXT.md)
+**Domain terms used:** [Agent Allocation](../../operations/shared-glossary.md), [Agent](../../operations/shared-glossary.md), [Active Agent](../../operations/shared-glossary.md), [Binder](../../operations/shared-glossary.md), [Booking](../../operations/shared-glossary.md), [Cancellation](../../operations/shared-glossary.md)
 
 # Agent Allocation Service
 
@@ -49,7 +46,7 @@ Schema requires **at least one** **Agent Allocation**. **Primary agent** = first
 
 ## Name normalization (`agentName.ts`)
 
-`normalizeAgentName`: trim → collapse whitespace → lowercase. Used for duplicate detection within a list and for `split_agent` vs `agent` equality checks. Catalog lookup uses the same normalization via `normalizeCatalogName` and also matches `name_aliases`.
+`normalizeAgentName`: trim → collapse whitespace → lowercase. Used for duplicate detection within a list and for `split_agent` vs `agent` equality checks. Catalog lookup uses the same normalization and also matches `name_aliases`.
 
 Display/storage names are trimmed/collapsed but preserve caller casing until resolved; `agent_name_snapshot` stores the catalog’s canonical `name`.
 
@@ -58,18 +55,18 @@ Display/storage names are trimmed/collapsed but preserve caller casing until res
 | Caller | How allocations are built |
 |--------|----------------------------|
 | `POST /api/v1/booked-leads` | Request supplies `agent_allocations[]` (`agent_name`, `binder_amount`) |
-| `createBookedLeadFromSource` | `deriveBookedLeadAgentAllocations({ agent, split_agent, binder_amount })` → `createBookedLead` |
+| `createBookedLeadFromSourceInTransaction` | `deriveBookedLeadAgentAllocations({ agent, split_agent, binder_amount })` → `createBookedLeadInTransaction` |
 | `createReferralBooking` / `createLeadlessBooking` | Same derive helper; `binder_amount` input = `total_binder_amount` |
 | Granot Owner confirm / update / referral | `officialBookingAllocations({ primary_agent_id, secondary_agent_id?, total_binder_amount })` — Owner sends one Binder and at most two Agent IDs |
 | `PATCH /api/v1/booked-leads/:id` | Optional `agent_allocations` + `agent_allocation_mode` |
 
 All create/update paths call `resolveAgentAllocations` **before** the booking transaction (agent catalog writes stay outside the booking txn). Best Relocation import passes `{ includeInactive: true }`.
 
-There is **no** `upsertAgentByName` in this module anymore. Standard API requires a pre-existing catalog agent. Historical repair scripts may still upsert agents on their own.
+Standard API requires a pre-existing catalog agent.
 
 ## `splitBinderEvenly` / `officialBookingAllocations`
 
-Shared integer-cent Binder split. Authority for the Granot Owner path: [`owner-booking-intake-and-lead-attachment-specification.md`](../../granot-lead-lifecycle/owner-booking-intake-and-lead-attachment-specification.md) §5 only.
+Shared integer-cent Binder split. The Granot Owner path uses it too.
 
 - `splitBinderEvenly(total, 1 | 2)` — one Agent keeps the full Binder. Two Agents: secondary gets `floor(total_cents / 2)`; primary gets the remainder (`$100.01` → `$50.01` / `$50.00`).
 - `officialBookingAgentIds` — `[primary]` or `[primary, secondary]`.
@@ -118,7 +115,7 @@ When `agent_allocation_mode` is omitted or `"patch"`:
 
 When `agent_allocation_mode === "replace"`: incoming list replaces the full set.
 
-Referral and leadless booking updates are blocked (409) in `updateBookedLead` — allocations are not editable there.
+Referral and leadless bookings take the same allocation update through `PATCH /api/v1/booked-leads/:id`. An inactive agent is refused unless the Owner sends `allow_former_agents: true` ([bookings](./bookings.md#update-updatebookedlead)).
 
 Booking-update warnings come from the **incoming** resolved list (`buildBookedLeadWarnings(resolvedAllocations)`), not the merged patch result.
 
@@ -140,7 +137,7 @@ Best Relocation from-source create may stamp the source lead’s receiver from a
 - Do not bypass `normalizeAgentName`, `resolveAgentAllocations`, or `resolveTotalBinderAmount` for booking writes.
 - Duplicate agents in one request are forbidden (case/whitespace insensitive).
 - Split bookings always use a 50/50 binder split; primary agent is list index 0.
-- Inactive agents can be allocated only when the caller passes `includeInactive` (Best Relocation import). Ordinary public booking still requires an active agent.
+- Inactive agents can be allocated only when the caller passes `includeInactive`: the Best Relocation import, or a Booking update with `allow_former_agents: true`. Other booking paths require an active agent.
 
 ## Tests
 
@@ -152,7 +149,6 @@ Best Relocation from-source create may stamp the source lead’s receiver from a
 - Agent catalog CRUD + lookup: [`catalog.md`](./catalog.md) (`resolveAgentByName`, admin routes)
 - Cancellations: [`cancelled-lead.md`](./cancelled-lead.md) (`primaryAgentName`)
 - Validation: `validation/v1/bookings.validation.ts` (`agentAllocationInputSchema`, `agent_allocation_mode`)
-- Historical repair scripts (`scripts/historical/`) were deleted with the historical database in the 2026-10 server/admin slimming (SLIM-03).
 
 ## Operational notes
 

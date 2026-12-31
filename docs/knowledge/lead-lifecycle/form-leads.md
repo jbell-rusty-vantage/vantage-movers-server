@@ -35,7 +35,7 @@ sources:
   - id: code
     resource: src/services/leads/formLead.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
   - id: service-doc
     resource: docs/knowledge/services/form-lead.md
@@ -44,7 +44,7 @@ sources:
 
 # Form Lead minting and lifecycle
 
-This page covers how a [Form Lead](../../../../CONTEXT.md) is minted, normalized, attributed, priced, routed to Master Leads tabs, corrected and deleted. The intake walkthrough and production traces cite their November baseline. Form routing and correction rules below were checked at `95743490`. The pack index is [README.md](README.md). The duplicate rule is in [duplicates-and-form-fill.md](duplicates-and-form-fill.md#form-duplicate-rule). Bad Forms are in [bad-leads.md](bad-leads.md#bad-form-leads). What Granot does to a Form after minting is in [granot-effects.md](granot-effects.md). The full tab and billing table is in [reporting-and-sheets.md](reporting-and-sheets.md).
+This page covers how a [Form Lead](../../operations/shared-glossary.md) is minted, normalized, attributed, priced, routed to Master Leads tabs, corrected and deleted. The intake walkthrough and production traces cite their November baseline. Form routing and correction rules below were checked at `95743490`. The pack index is [README.md](README.md). The duplicate rule is in [duplicates-and-form-fill.md](duplicates-and-form-fill.md#form-duplicate-rule). Bad Forms are in [bad-leads.md](bad-leads.md#bad-form-leads). What Granot does to a Form after minting is in [granot-effects.md](granot-effects.md). The full tab and billing table is in [reporting-and-sheets.md](reporting-and-sheets.md).
 
 Paths below are relative to the server repository root. "NY" means America/New_York.
 
@@ -55,13 +55,13 @@ Paths below are relative to the server repository root. "NY" means America/New_Y
 | M1 | Landing page / WordPress quote form | `POST /api/v1/form-leads` with the API secret or a source-scoped key, no Admin headers | `createFormLead` | `wordpress_form` | Current. 2,454 production create revisions (Aug 20 – Nov 20). |
 | M2 | Admin Manual create | `POST /api/v1/form-leads` with an owner or admin actor | `createFormLead` | `vantage_admin` | Current. 1 production Form. |
 | M3 | Test create | `POST /api/v1/create-form-test` | `createFormLead` | `wordpress_form` | Test mode and legacy Sheet mode forced per request. |
-| M4 | Granot `lead_created` | Granot lifecycle processor (`granot-lifecycle-drain` cron / queue consumer) → `createLeadFromGranot` | `createLeadFromGranot` | `granot_lead_created` | Current. 2,078 production Forms. |
+| M4 | Granot `lead_created` | Granot lifecycle processor (`granot-lifecycle-drain` cron / queue consumer) → `createLeadFromGranot` | `createLeadFromGranot` | `granot_lead_created` | Closed December 30, 2026: the webhook is [only stored](../granot-lifecycle/capture.md#webhooks-that-are-only-stored). The code remains. 2,078 production Forms on November 20. |
 | M5 | Booking reconciliation "create and attach" | `POST /api/v1/admin/booking-lead-reconciliations/:id/resolve` with `action: "create_and_attach"` | `resolveBookingLeadReconciliation` (Lead change recorder) | **none set** (see M5) | Current code. Zero production Forms carry this command. |
 | M6 | Best Relocation final reconciliation exception Forms | Retired operator run `ops/best-relocation-retirement/run.ts` (deleted in `226dba24`) → `createFormLead` with `external_sheet_ingestion` origin | `createFormLead` | `best_relocation_sheet` | Historical only: Nov 3–4, 2026. 272 production Forms. New writes are refused. |
 
 Production counts were read on 2026-11-20 at 12:49 NY (`form_leads` total 9,044: 4,511 `legacy_unknown`, 2,182 `wordpress_form`, 2,078 `granot_lead_created`, 272 `best_relocation_sheet`, 1 `vantage_admin`). `legacy_unknown` comes only from the Lead provenance migration, never from a live path (`src/models/granotLifecycleSchemas.ts:applyLeadProvenanceGuards` L566–L602 rejects it on insert).
 
-No Form is minted by RingCentral, by a Call, by Sheet Sync, by Form Fill, or by the Granot browser extension. The exported compatibility aliases `ingestFormLead`, `createFormLead` (service), `removeFormLead` and `updateFormLead` in `formLead.service.ts` have no production caller at `9955430d`.
+No Form is minted by RingCentral, by a Call, by Sheet Sync, by Form Fill, or by the Granot browser extension.
 
 ## M1–M3: `createFormLead`
 
@@ -69,7 +69,7 @@ No Form is minted by RingCentral, by a Call, by Sheet Sync, by Form Fill, or by 
 
 | Rule | Source | Detail |
 |---|---|---|
-| Route | `src/routes/v1.routes.ts` L534 (`router.post("/api/v1/form-leads", handleCreateFormLead)`), `handleCreateFormLeadRequest` L2163–L2277 | Parses `createFormLeadSchema`, builds the context with `existingWriteContextFromRequest`, calls `runExistingCreateFormLead`, returns 201. `/api/v1/create-form-test` (L533, `handleCreateFormLeadTest` L2153–L2161) runs the same handler under `{ testMode: true, sheetSyncMode: "legacy" }`. |
+| Route | `src/routes/v1.routes.ts` L534 (`router.post("/api/v1/form-leads", handleCreateFormLead)`), `handleCreateFormLeadRequest` L2163–L2277 | Parses `createFormLeadSchema`, builds the context with `existingWriteContextFromRequest`, calls `runExistingCreateFormLead`, returns 201. Our own website forms go through `createWebsiteFormWithRecovery` and can return 202 when the lead was retained instead of created ([delivery and recovery](../services/form-lead.md#delivery-and-recovery)). `/api/v1/create-form-test` (L533, `handleCreateFormLeadTest` L2153–L2161) runs the same handler under `{ testMode: true, sheetSyncMode: "legacy" }`. |
 | Payload contract | `src/validation/v1/leads.validation.ts:createFormLeadSchema` L129–L153 | Strict. `source_company` defaults to `not_provided`; `post_to_granot` defaults `false`; `crm_company_label` defaults `"Main Site Forms"` (logged only). `local` is refused unless `ingestion_source === "best_relocation_sheet"`. Requires a name, first name or last name. Clients cannot send `duplicate`, `bad_lead`, `ingestion_origin`, `external_sheet_review`, `cpl` or any snapshot. |
 | Actor | `src/services/domainCommands/existingWriteContext.ts:compatibilityActorFromAuth` L86–L142 | Extension user with the owner role → owner. API secret plus `x-vantage-admin-role: owner|admin`, user ID and email headers → owner/admin. Scoped key → system actor `vantage-scoped-api-key:<fingerprint>` with the fingerprint lower-cased (`existingWriteContext.ts` L63–L80, `types.ts` L73). Bare API secret → system actor. Anything else throws. |
 | Provenance origin | same file L21–L49 | Always `vantage_admin` for this route. |
@@ -93,7 +93,7 @@ All steps run inside the canonical command transaction (`existingWrites.ts` L122
 | 6. Source Company and Source Granularity | L346–L355 → `leadSourceCompany.ts:resolveLeadSourceAssignment` L14–L87 → `operationsRegistry/sourceResolution.ts:previewSourceAttribution` | Company slug = `company_slug`, else `source_company`, else `main_site` when blank or `not_provided`. Granularity, in order: exact `granularity_key` → exact CRM label (the `source_company` value when no explicit slug) → `source_company_site` → the granularity whose `local` equals the derived Move Type → alias fallback by priority → company default. Only active companies and active `form` granularities are candidates. Not found or ambiguous → `ValidationError` on `source_company` (HTTP 4xx, no Lead). Writes `source_company`, `lead_source_company`, `source_granularity_id`, `source_granularity_key` and the three label snapshots. |
 | 7. Timestamp | L356 → `src/utils/easternTime.ts:toFloridaTimestamp` L175–L188 | `timestamp` = the NY wall-clock parts of the client `timestamp` (or now), stored as if they were UTC. A form submitted at 12:42 NY is stored as `…T12:42:…Z`. |
 | 8. Duplicate classification | L357–L368 → `duplicateLead.service.ts:findDuplicateFormLeadMatch` L78–L151 | Exact `source_granularity_id`, phone **or** email, earlier non-duplicate Form in the cohort. Full rule: [duplicates-and-form-fill.md](duplicates-and-form-fill.md#form-duplicate-rule). |
-| 9. CRM Posting decision | `decideWhetherToPostToGranot` L412–L417 | `post_to_granot = requested && !duplicate`. |
+| 9. CRM Posting decision | `prepareTheQuoteForIngestion` | `post_to_granot` as requested. Duplicates post too (Owner rule, 2026-12-28). |
 | 10. CPL snapshot | L374–L379 → [CPL at creation](#cpl-at-creation) | Called without `duplicate`, so a Duplicate Form gets the full rate. |
 | 11. Lead ID text | `giveTheLeadAnIdentity` L419–L421 | `lid` = trimmed client `lid` or `generateLeadId()`. |
 | 12. WordPress receipt | `beginFormLeadIngestion` L175–L232 → `wordpressFormSubmissionReceipt.ts:captureWordpressReceiptThenCreateLead` L244+ | Writes a receipt only when origin is `wordpress_form`, `TEST_MODE` is on and the database name matches `^testvantagemovers…` (`wordpressReceiptWriteAuthorized` L53–L61). **In production no receipt is written and there is no submission-key dedupe.** On the test path a reused key returns the existing Lead with `reusedExistingLead: true`: no EntityChange, no Sheet job, no CRM post, no message. |
@@ -111,25 +111,27 @@ Fields written at insert (`writeTheFormLead` L428–L463):
 | contact, move, ZIP, state fields | normalized input and step 4 |
 | `local` | step 5 |
 | source fields and snapshots | step 6 |
-| `ref_no` | Trimmed partner reference. Missing references stay empty for the proprietary Top 10 form at `vantagemoves.com/top10`. Other sources default to `"not provided"`. [Tracking Reference](../../../../CONTEXT.md) |
+| `ref_no` | Trimmed partner reference. Missing references stay empty for the proprietary Top 10 form at `vantagemoves.com/top10`. Other sources default to `"not provided"`. [Tracking Reference](../../operations/shared-glossary.md) |
 | `timestamp` | step 7 |
 | `move_date` | client `move_date`, else the transaction `now` |
 | `cpl`, `cpl_rate_period`, `cpl_resolution_status`, `cpl_resolved_at`, `cpl_resolution_version` | step 10 |
 | `duplicate` | step 8 |
 | `post_to_granot` | step 9 |
 | `outreach_automation_suppressed` | `true` only for `best_relocation_sheet`; immutable (`FormLead.ts` L94) |
-| `ingestion_origin`, `job_no` (absent), `normalized_job_no`, `ingested_contact_snapshot`, `ingested_move_snapshot` | `leadIngestionProvenance.ts:formLeadCreationProvenanceFields` L181–L203. Snapshots carry `captured_at = now` and `evidence_status: "captured_at_ingestion"`. They are the immutable [Ingested Contact Snapshot](../../../../CONTEXT.md); `ingested_*`, `ingestion_origin` and the other `PUBLIC_LEAD_FORBIDDEN_LIFECYCLE_FIELDS` can never be patched. |
+| `ingestion_origin`, `job_no` (absent), `normalized_job_no`, `ingested_contact_snapshot`, `ingested_move_snapshot` | `leadIngestionProvenance.ts:formLeadCreationProvenanceFields` L181–L203. Snapshots carry `captured_at = now` and `evidence_status: "captured_at_ingestion"`. They are the immutable [Ingested Contact Snapshot](../../operations/shared-glossary.md); `ingested_*`, `ingestion_origin` and the other `PUBLIC_LEAD_FORBIDDEN_LIFECYCLE_FIELDS` can never be patched. |
 | `no_sync` | `leadIngestionProvenance.ts:noSyncOnCreate` L171–L179: `vantage_admin` → client value, default **`true`**; every other origin → `false` (a client `true` is ignored). |
 | `bad_lead`, `booked`, `cancelled`, `receiver_agent*`, `granot_*`, `form_fill` | not set |
 
 ### After commit (`completeFormLeadIngestion` L235–L324)
+
+**Superseded order (December 1, 2026).** Granot now runs first, through `crm/formLeadDelivery.ts:deliverFormLead`. The pending delivery row is written in the lead's own transaction, and Sheets, messaging and reporting failures are isolated from it. `postTheLeadToGranotWhenDue` no longer exists. Retry and review states are in [delivery and recovery](../services/form-lead.md#delivery-and-recovery). The table keeps the November order for the other effects. Since December 29, 2026 our own website forms run all of these effects in the background, after the 201 answer.
 
 | Order | Effect | Source |
 |---|---|---|
 | 1 | `lead.cpl.missing_rate` error log when the snapshot status is `missing_rate` | `reportAMissingCplRate` L516–L531 |
 | 2 | Lead message dispatch or queue (never throws) | L276 |
 | 3 | `finalizeSheetSync` for every job from step 16 (in queued mode this wakes the drain) | L280–L282 |
-| 4 | CRM Posting: `submitFormLeadToCrm` when `post_to_granot`; otherwise log `crm.form_lead.submit.skipped` | `postTheLeadToGranotWhenDue` L533–L559 |
+| now first | Granot: `submitFormLeadToCrm` when `post_to_granot`, duplicates included; otherwise log `crm.form_lead.submit.skipped` | `crm/formLeadDelivery.ts:deliverFormLead` |
 | 5 | Structured logs `lead.form.created`, `lead.form.duplicate_detected`, `lead.form.call_leads_marked_form_fill` | `logWhatTheOwnerNeedsToKnow` L561–L602 |
 | 6 | Daily Operations fact `form_lead.created` or `form_lead.duplicate`, dedupe key `form_lead:<id>:created|duplicate` | `dailyOperations/recordDomainFacts.ts:recordFormLeadDailyOperationsFact` L173–L215 |
 | 7 | Contact Number `lead_link` wake (bounded, never throws) | `existingWrites.ts` L156–L163 |
@@ -254,6 +256,7 @@ Route `DELETE /api/v1/form-leads/:id?cascade=true|false` (`v1.routes.ts` L538–
 | Booked guard | A Booked Form without `cascade=true` → 409 (`refuseRemovalIfBookedWithoutCascade` L986–L1003). |
 | Cascade | With `cascade=true`, `deleteBookedLeadInTransaction` deletes the Booking (and its chain) in the same transaction; its mutations join the command. |
 | Tombstone | Queued mode: `delete_source_lead` / `delete_form_lead` with `previous_targets` from `sheet_sync[]`, `source_company` and `duplicate` (`tombstoneSheetSync` L1005–L1029). The planner adds every Form tab title anyway. |
+| Granot | An unfinished Granot send is closed in the same transaction ([delivery and recovery](../services/form-lead.md#delivery-and-recovery)). Nothing is deleted in Granot. |
 | EntityChange | `$deleted` mutation on the Form, plus the cascade's mutations. Deletion does **not** schedule `form_fill_work`. |
 | Idempotency | `request:deleteFormLead:<request id>`; payload `{ id, cascade }`. |
 | Not touched | Calls already flagged `form_fill` because of this Form keep the flag. Later Forms classified `duplicate` against it stay duplicates. Granot Record Links and lead messages are not removed here. |

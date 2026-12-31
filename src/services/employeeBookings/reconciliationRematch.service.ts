@@ -335,7 +335,8 @@ function preparedFromCase(caseDoc: any): PreparedEmployeeBookingSubmission {
     sourceDisplayLabel:
       caseDoc.submission.source_assignment.crm_source_label_snapshot ||
       caseDoc.submission.source_assignment.source_granularity_label_snapshot ||
-      caseDoc.submission.source_assignment.source_company_label_snapshot,
+      caseDoc.submission.source_assignment.source_company_label_snapshot ||
+      caseDoc.submission.source_assignment.source_company,
     local: undefined,
     agentAllocations: [],
   };

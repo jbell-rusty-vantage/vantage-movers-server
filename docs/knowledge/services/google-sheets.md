@@ -17,7 +17,6 @@ applies_to:
   - src/services/googleSheets/projections/formLeadRow.ts
   - src/services/googleSheets/projections/callLeadRow.ts
   - src/services/googleSheets/leadReportingTargets.ts
-  - src/services/googleSheets/tabMigration.ts
   - src/services/sheetSync/writerFence.ts
   - src/services/googleSheets/expectedSheetTabs.ts
   - src/services/googleSheets/sheetContains.ts
@@ -31,27 +30,21 @@ sources:
   - id: primary
     resource: src/services/googleSheets/googleSheets.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
-  - id: release-2026-11-19
-    resource: docs/operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md
-    title: Daily commands and Master Sheets release record
 generated:
   by: process:docs-keeper
   at: 2026-11-19T23:30:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/googleSheets/googleSheets.service.ts` (facade: `src/services/googleSheets.service.ts`)  
-**Domain terms used:** [Sheet Sync](../../../../CONTEXT.md), [Reporting Sheets](../../../../CONTEXT.md), [Master Sheets](../../../../CONTEXT.md), [Source Company Sheet](../../../../CONTEXT.md), [Duplicate Lead](../../../../CONTEXT.md), [Bad Lead](../../../../CONTEXT.md), [No-Sync Lead](../../../../CONTEXT.md), [Unmatched Call Lead](../../../../CONTEXT.md), [Lead ID](../../../../CONTEXT.md)
+**Domain terms used:** [Sheet Sync](../../operations/shared-glossary.md), [Reporting Sheets](../../operations/shared-glossary.md), [Master Sheets](../../operations/shared-glossary.md), [Source Company Sheet](../../operations/shared-glossary.md), [Duplicate Lead](../../operations/shared-glossary.md), [Bad Lead](../../operations/shared-glossary.md), [No-Sync Lead](../../operations/shared-glossary.md), [Unmatched Call Lead](../../operations/shared-glossary.md), [Lead ID](../../operations/shared-glossary.md)
 
 # Google Sheets Service
 
-**Role:** Projects Mongo Form Leads, reporting-eligible Call Leads, official Bookings and Cancellations into Reporting Sheets. Mongo remains the System of Record. On November 19 a read-only production read-back found all eight canonical tabs (Forms, Calls, Duplicate Forms, Duplicate Calls, Bad Form Leads, Bad Call Leads, Booked Deals, Cancelled Deals), and 40 sampled identities matched their canonical projections. That record does not qualify derivative IMPORTRANGE/QUERY formulas. [Release record](../../operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md#master-leads-and-master-booked)
+**Role:** Projects Mongo Form Leads, reporting-eligible Call Leads, official Bookings and Cancellations into Reporting Sheets. Mongo remains the System of Record. On November 19 a read-only production read-back found all eight canonical tabs (Forms, Calls, Duplicate Forms, Duplicate Calls, Bad Form Leads, Bad Call Leads, Booked Deals, Cancelled Deals), and 40 sampled identities matched their canonical projections. That record does not qualify derivative IMPORTRANGE/QUERY formulas. [Release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md#master-leads-and-master-booked)
 
-**Best Relocation reconciliation is complete:** the approved final exception cohort and official Bookings are verified in the [final reconciliation report](../../lead-reporting-retirement/FINAL-RECONCILIATION-2026-11-03.md). Recurring ingestion and Granot creation remain retired; this recovery slice authorizes no new import. Keep the Source Company active for the Owner's separate deactivation.
+**Best Relocation reconciliation is complete:** the approved final exception cohort and official Bookings are verified in the [final reconciliation report](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/lead-reporting-retirement/FINAL-RECONCILIATION-2026-11-03.md). Recurring ingestion and Granot creation remain retired; this recovery slice authorizes no new import. Keep the Source Company active for the Owner's separate deactivation.
 
 **Facade:** `src/services/googleSheets.service.ts` re-exports `googleSheets/googleSheets.service.ts`. Legacy sync uses the facade; queued `sheetSync/drainer/jobPlanner.ts` uses the same reporting policy and target definitions through the batch writer.
 
@@ -72,11 +65,11 @@ On Master Leads, Forms, Duplicate Forms and Bad Form Leads show the stored cubic
 
 The stored `bad_lead` determines placement when present. Otherwise, `expectedFormTabs` uses the raw note from a trusted `bad_form` review. Historical `Duplicate` and `Duplicate Form` notes match the duplicate reason. Bad reasons take precedence over `duplicate` and `no_sync`, including on booked Forms. Clearing the stored reason exposes a surviving trusted note. With neither, ordinary routing resumes. The planner has no date cutoff. [Form routing](../lead-lifecycle/reporting-and-sheets.md#form-leads) · [Column U precedence](../lead-lifecycle/reporting-and-sheets.md#managed-and-operator-cells) · [December 7 backfill](../lead-lifecycle/README.md#december-7-backfill)
 
-Ordinary `no_sync` leads are suppressed. Effective duplicate/bad Calls and bad/duplicate Forms still project. An ordinary No-Sync Call cleans all three Call destinations. An ordinary No-Sync Form cleans Forms, Duplicate Forms and Bad Form Leads, including old Form titles; this also removes stale membership after a bad fact is cleared. Excluded Call sync returns no writes; an operator removing preexisting excluded rows must explicitly invoke `deleteCallLeadFromSheets`.
+Calls dialed on (888) 477-9232 never reach a lead tab ([rule](../lead-lifecycle/reporting-and-sheets.md#lines-kept-off-the-lead-sheets)). Ordinary `no_sync` leads are suppressed. Effective duplicate/bad Calls and bad/duplicate Forms still project. An ordinary No-Sync Call cleans all three Call destinations. An ordinary No-Sync Form cleans Forms, Duplicate Forms and Bad Form Leads, including old Form titles; this also removes stale membership after a bad fact is cleared. Excluded Call sync returns no writes; an operator removing preexisting excluded rows must explicitly invoke `deleteCallLeadFromSheets`.
 
 ## Bookings and Cancellations
 
-Official Bookings project to Master Booked / Booked Deals (`master_booked`), and Cancellations to Cancelled Deals (`master_cancelled`). Their financial values and independent reporting eligibility do not change with source Lead disposition. Booking/Cancellation Chain jobs refresh the official rows and then use the current source Lead policy. Referral/leadless jobs can write only the official row.
+Official Bookings project to Master Booked / Booked Deals (`master_booked`), and Cancellations to Cancelled Deals (`master_cancelled`). Their financial values and independent reporting eligibility do not change with source Lead disposition. Booking/Cancellation Chain jobs refresh the official rows and then use the current source Lead policy. Referral/leadless jobs can write only the official row. Booked Deals' Source cell comes from `bookedLeadSourceCell`: the booking's `source_granularity.label` first ([booking source](../lead-lifecycle/booking-intake.md#booking-source)).
 
 ## Delivery and recovery
 
@@ -99,7 +92,7 @@ Canonical `SHEET_TAB_NAMES` are Forms, Calls, Duplicate Forms, Duplicate Calls, 
 
 `resolveCompatibleSheetTitle` temporarily uses the existing old Form tab before cutover and resolves historical old-title requests to the new title afterwards. Both titles existing is an explicit topology conflict; writers do not silently pick one. Legacy aliases are never cached, so warm remote isolates observe cutover without an operator-local reset. Canonical resolution/header caches are cleared with `resetEnsuredTabsCache` after migration.
 
-`tabMigration.ts` provides a pure checksummed numeric-ID plan, read-only inspection, and explicit fenced apply. Existing tabs are renamed in place, preserving formatting, filters, protections and history; only the new Bad Call Leads tab is added when needed. The apply helper rejects topology drift/conflicts, repairs headers, verifies topology, and a repeated successful apply does no writes. Legacy source Bad Calls can be renamed in place. Derivative IMPORTRANGE/QUERY strings require a separate inventory/repair and representative readback; the helper does not claim that qualification.
+The November 3 rename ran once by numeric sheet ID, so formatting, filters, protections and history survived. Its helper was removed after the migration. Derivative IMPORTRANGE/QUERY strings need a separate inventory and readback before any future rename.
 
 ## Temporary writer fence
 
@@ -115,7 +108,7 @@ Master targets always come first. Source Company Sheets are normally derivatives
 
 ## Public operations and verification
 
-`syncFormLeadToSheets`, `syncCallLeadToSheets`, `syncBookedLeadToSheets`, `syncCancelledLeadToSheets` return target outcomes. Corresponding delete functions remove matching IDs. `ensureAllConfiguredSheetTabs` provisions reporting containers. Owner-only `POST /api/v1/admin/sheet-sync/contains` is read-only and does not trust metadata or enqueue writes (maximum 25 IDs).
+`syncFormLeadToSheets`, `syncCallLeadToSheets`, `syncBookedLeadToSheets`, `syncCancelledLeadToSheets` return target outcomes. Corresponding delete functions remove matching IDs. Owner-only `POST /api/v1/admin/sheet-sync/contains` is read-only and does not trust metadata or enqueue writes (maximum 25 IDs).
 
 Focused offline tests: `googleSheets/**/*.test.ts` and `sheetSync/**/*.test.ts`, including migration replay, ambiguous titles, qualification/no-sync routing, inert imported notes, destination/delete interruption recovery, physical duplicate repair and writer-fence lease boundaries. Production release still requires independent per-ID membership, formula and billing readback.
 
@@ -131,7 +124,7 @@ Google read paths:
 | Legacy/direct sync (`rowLookup.ts`) | `values.get` of `A:ZZ` | Reads the whole tab for each lookup |
 | Sheet Contains (`sheetContains.ts`) | `values.get` of `A:ZZ` | Reads whole tabs, up to 25 IDs per request |
 
-On November 19, across the first 101 rows or fewer of each of the eight tabs, the wide and narrow responses were 124,885 and 21,055 uncompressed UTF-8 bytes. Identity counts that day were Forms 8,364, Calls 1,677, Duplicate Forms 195, Duplicate Calls 359, Bad Form Leads 1,040, Bad Call Leads 19, Booked Deals 1,071 and Cancelled Deals 47. The queued identity read grows with these counts. Legacy and Contains reads grow with full tab width as well. [Eight-tab baseline](../../operations/evidence/operations-command-sheets-verified-before.json)
+On November 19, across the first 101 rows or fewer of each of the eight tabs, the wide and narrow responses were 124,885 and 21,055 uncompressed UTF-8 bytes. Identity counts that day were Forms 8,364, Calls 1,677, Duplicate Forms 195, Duplicate Calls 359, Bad Form Leads 1,040, Bad Call Leads 19, Booked Deals 1,071 and Cancelled Deals 47. The queued identity read grows with these counts. Legacy and Contains reads grow with full tab width as well. [Eight-tab baseline](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/evidence/operations-command-sheets-verified-before.json)
 
 Observation for the read phase: the legacy/direct facade and Sheet Contains still read `A:ZZ`. Their call frequency is unmeasured.
 
@@ -142,4 +135,4 @@ Observation for the read phase: the legacy/direct facade and Sheet Contains stil
 - [Bookings](./bookings.md), [Cancellations](./cancelled-lead.md): official outcome chains.
 - [Sheet Sync rule](../../../.cursor/rules/sheet-sync-process.mdc): modes, envs and quotas.
 
-**November 4 Call parity review:** [canonical billing policy](../../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) owns company-scoped Form Fill, bounded transactional follow-up and final-result ordering. Reporting exclusions remain separate from Booking/Cancellation reporting and Desk eligibility. [Evidence and release limits](../../call-billing-review-2026-11-04.md).
+**November 4 Call parity review:** [canonical billing policy](../../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) owns company-scoped Form Fill, bounded transactional follow-up and final-result ordering. Reporting exclusions remain separate from Booking/Cancellation reporting and Desk eligibility. [Evidence and release limits](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/call-billing-review-2026-11-04.md).

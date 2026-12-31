@@ -21,19 +21,14 @@ applies_to:
   - ops/sales-outreach/job-retirement.ts
 owners: [team:main-server]
 sources:
-  - id: audit
-    resource: docs/operations/VALIDATED-RETIREMENT-AUDIT-2026-11-22.md
-    title: Cross-service audit, 2026-11-22
   - id: cloud-storage
     resource: docs/knowledge/services/cloud-storage.md
   - id: granot
     resource: docs/knowledge/granot-lifecycle/storage-retention-operations.md
-  - id: si-brief
-    resource: docs/operations/SI-JOBS-VOLUME-BRIEF-2026-11-22.md
 ---
 # Validated retirement
 
-**Owner directive (2026-11-22, standing).** Keeping MongoDB storage low is a serious priority. A record that grows with operation volume leaves MongoDB only when the system can say: *this record was used for its purpose, its lifecycle effect exists, and it can be reliably retired.* Before it leaves, it is in GCS, verified, catalogued and restorable by original ID for validation. GCS keeps it **60–90 days** (90 by default). Every service that retires such records follows this page, and next session reviews and optimizes every service against it ([audit](../operations/VALIDATED-RETIREMENT-AUDIT-2026-11-22.md)).
+**Owner directive (2026-11-22, standing).** Keeping MongoDB storage low is a serious priority. A record that grows with operation volume leaves MongoDB only when the system can say: *this record was used for its purpose, its lifecycle effect exists, and it can be reliably retired.* Before it leaves, it is in GCS, verified, catalogued and restorable by original ID for validation. GCS keeps it **60–90 days** (90 by default). Every service that retires such records follows this page, and next session reviews and optimizes every service against it ([audit](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/VALIDATED-RETIREMENT-AUDIT-2026-11-22.md)).
 
 ## The rule
 
@@ -87,11 +82,11 @@ A failure at any step changes nothing in MongoDB. A record whose effect is not f
   - Proven routine jobs become receipts that leave at the end of their replay window (3 days; captures 7). Held and ordinary rows are not written.
 - **Lookup.** `pnpm outreach:job-retirement lookup --target=vantagemovers --id=<job>` restores a job byte for byte.
 - **Proof.** `ops/sales-outreach/job-retirement.replica.ts` (local replica, fake bucket). Production dry run on 2026-11-22: 221,388 completed full rows; 103,677 proven and retirable (90.1 MB logical), 117,711 ordinary, 0 held.
-- **Live since 2026-11-23 01:09 New York** ([release record](../operations/SI-VALIDATED-RETIREMENT-RELEASE-2026-11-23.md)). The first supervised run proved and archived 1,000 jobs (843 retired, 157 kept, 0 held; 8.3× compression), and a lookup restored a retired job from GCS. The first attempt found a Cloud Storage multipart-upload defect, fixed in #266: an archive that cannot be written changes nothing.
+- **Live since 2026-11-23 01:09 New York** ([release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/SI-VALIDATED-RETIREMENT-RELEASE-2026-11-23.md)). The first supervised run proved and archived 1,000 jobs (843 retired, 157 kept, 0 held; 8.3× compression), and a lookup restored a retired job from GCS. The first attempt found a Cloud Storage multipart-upload defect, fixed in #266: an archive that cannot be written changes nothing.
 
 ## Owner decisions (2026-11-23)
 
-The [release record](../operations/SI-VALIDATED-RETIREMENT-RELEASE-2026-11-23.md#owner-decisions-for-next-session-2026-11-23-about-0055-new-york) lists them in full.
+The [release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/SI-VALIDATED-RETIREMENT-RELEASE-2026-11-23.md#owner-decisions-for-next-session-2026-11-23-about-0055-new-york) lists them in full.
 - **Approved to implement:**
   - 90 days for every namespace;
   - Granot end of life: clock at retirement, locators expire, the extension fence stays compact;
@@ -102,7 +97,7 @@ The [release record](../operations/SI-VALIDATED-RETIREMENT-RELEASE-2026-11-23.md
 
 ## Where every service stands (2026-11-22)
 
-From the [audit](../operations/VALIDATED-RETIREMENT-AUDIT-2026-11-22.md). Verdicts: **Adopted**, **Partial**, **Should adopt**, **Not applicable**.
+From the [audit](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/VALIDATED-RETIREMENT-AUDIT-2026-11-22.md). Verdicts: **Adopted**, **Partial**, **Should adopt**, **Not applicable**.
 
 | Collection | Today | Verdict and gap |
 | --- | --- | --- |
@@ -116,4 +111,4 @@ From the [audit](../operations/VALIDATED-RETIREMENT-AUDIT-2026-11-22.md). Verdic
 | `domain_command_executions` | Phase 2 built 2026-11-23 (`domainCommands/retirement/commandExecutions.ts`, off until enabled): Granot processor receipts whose source receipt and Observation Granot retention removed; referenced records must exist; GCS 90 days; no fence row, because no producer can rebuild those keys. Phase 1 held: `external_sheet_ingestion` receipts stay as Best Relocation billing evidence | **Adopted** once enabled (phase 2). Dry run: 162,370 receipts, 196.2 MB logical. Next: phases 3–4, RingCentral and Admin keys, Owner-approved 30-day bound (Admin keeps a compact fence) ([Domain Commands](services/domain-commands.md#domain_command_executions)) |
 | Sales Outreach business collections, `call_interactions` | Business records | **Not applicable**: they are the lifecycle effects |
 
-Cross-cutting: every namespace uses 90 days, in code and on the live bucket (metageneration 9, 2026-11-23), except `booking-compare` (30 days, recomputable results); `ops/cloud/mongodb-backup/lifecycle.json` mirrors all seven live rules (`compare/booking/v1/` was added on 2026-12-21, metageneration 12), plus two not yet on the live bucket: `history/daily-operations-events/v1/` (`pnpm dailyops:event-retirement install` adds it) and `history/domain-records/v1/` (`pnpm domain:entity-change-retirement install` adds it). [Release record](../operations/VALIDATED-RETIREMENT-RELEASE-2026-11-23.md). The real-bucket contract proof of the Cloud Storage module has not run.
+Cross-cutting: every namespace uses 90 days, in code and on the live bucket (metageneration 9, 2026-11-23), except `booking-compare` (30 days, recomputable results); `ops/cloud/bucket-lifecycle.json` mirrors all seven live rules (`compare/booking/v1/` was added on 2026-12-21, metageneration 12), plus two not yet on the live bucket: `history/daily-operations-events/v1/` (`pnpm dailyops:event-retirement install` adds it) and `history/domain-records/v1/` (`pnpm domain:entity-change-retirement install` adds it). [Release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/VALIDATED-RETIREMENT-RELEASE-2026-11-23.md). The real-bucket contract proof of the Cloud Storage module has not run.

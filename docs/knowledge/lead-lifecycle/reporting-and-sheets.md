@@ -29,7 +29,7 @@ sources:
   - id: targets
     resource: src/services/googleSheets/leadReportingTargets.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 ---
 
@@ -43,6 +43,7 @@ Form routing and column U were verified at `95743490` (December 7, 2026). The No
 
 - **Call Lead billing, 2026-11-03:** "only RingCentral inbound queue qualification may create a Call Lead or make it eligible for Calls reporting and lead billing." Preserved historical RingCentral qualification and the Best Relocation inventory and final import are the only other admissions. Official Booking and Cancellation rows remain reportable.
 - **Master Leads Calls tab, 2026-11-20:** "No backfill or major change on the Master Leads Calls tab. The Owner handles removals and inspection there manually. Rule: only RingCentral-queue-qualified Call Leads get minted and take part in the lifecycle." This page therefore documents current behavior for excluded rows and proposes no Sheet Sync change that would remove Calls-tab rows automatically. See [Excluded Leads and their existing rows](#excluded-leads-and-their-existing-rows).
+- **Main Site line, 2026-12-28:** Call Leads dialed on **(888) 477-9232** are tracked in Mongo only, because they clog the billing sheets. See [Lines kept off the lead sheets](#lines-kept-off-the-lead-sheets).
 
 ## The eight tabs
 
@@ -61,13 +62,13 @@ Sheet Sync writes only the two Master Sheets. Source Company Sheets import from 
 
 **Source:** `src/config/domain/sheets.ts` `SHEET_TAB_NAMES` L11–L20, headers L52–L75, L101–L117, L119–L135, L137–L147; `src/services/googleSheets/leadReportingTargets.ts:CALL_REPORTING_TARGETS` L6–L10 @ `9955430d`.
 
-The old titles `Duplicates`, `Bad Leads` and `Bad Calls` were renamed on November 3 (`6febe214`) by numeric sheet ID, so their rows survived the rename (`src/services/googleSheets/tabMigration.ts:planLeadTabMigration`). Code still accepts the old Form titles for reads and deletes (`src/services/googleSheets/tabs.ts:RENAMED_FORM_TABS` L30–L33, `resolveCompatibleSheetTitle` L37–L51; `leadReportingTargets.ts:allFormLeadTargets` L54–L62).
+The old titles `Duplicates`, `Bad Leads` and `Bad Calls` were renamed on November 3 (`6febe214`) by numeric sheet ID, so their rows survived the rename. Code still accepts the old Form titles for reads and deletes (`src/services/googleSheets/tabs.ts:RENAMED_FORM_TABS` L30–L33, `resolveCompatibleSheetTitle` L37–L51; `leadReportingTargets.ts:allFormLeadTargets` L54–L62).
 
 ## Routing table
 
 ### Call Leads
 
-The Call decision is one pure function, `getCallLeadReportingDecision`. The planner adds two checks in front of it.
+The Call decision is one pure function, `getCallLeadReportingDecision`. The planner adds three checks in front of it.
 
 **Source:** `src/services/leads/callLeadReportingDisposition.ts:getCallLeadReportingDecision` L18–L39, `isOvernightCallArrival` L9–L16; `src/services/sheetSync/drainer/jobPlanner.ts:planSourceLead` L128–L194; `src/services/sheetSync/noSyncLead.ts:noSyncAppliesToNormalTabs` L13–L34; `src/services/googleSheets/expectedSheetTabs.ts:planExpectedSheetTabs` L142–L204 @ `9955430d`. **Time window:** none, except the overnight rule's America/New_York hour. **Idempotency:** pure functions of the saved Lead; every re-delivery recomputes them.
 
@@ -76,6 +77,7 @@ The Call decision is one pure function, `getCallLeadReportingDecision`. The plan
 | # | Condition | Disposition | Tab | Billable | Sheet Sync action on re-delivery |
 |---|---|---|---|---|---|
 | 1 | `no_sync === true`, `duplicate !== true`, and the decision is **not** `duplicate_calls` or `bad_call_leads` (this includes excluded and Unmatched Calls without `duplicate: true`) | `calls` or `excluded` (unchanged) | none | unchanged by No-Sync: `calls` stays billable | Delete the row from all three Call tabs. No upsert. |
+| 1a | Dialed on a [line kept off the lead sheets](#lines-kept-off-the-lead-sheets) | unchanged | none | unchanged | Nothing. No upsert, no delete. |
 | 2 | `created_on_unmatched === true` | `excluded`, reason `created_on_unmatched` | none | false | Nothing. No upsert, no delete. |
 | 3 | No reporting admission: `hasReportingEligibleCall` is false | `excluded`, reason `missing_call_reporting_admission` | none | false | Nothing. No upsert, no delete. |
 | 4 | `duplicate === true` (90-day repeat), or `form_fill === true`, or a trusted external review of kind `duplicate_call` | `duplicate_calls` | Duplicate Calls | false | Upsert Duplicate Calls, then delete Calls and Bad Call Leads rows. |
@@ -262,6 +264,16 @@ The five legacy June 9 Calls left after the formula-phone repair (Calls rows 234
 
 **Owner decision, November 20.** The Owner handles removals and inspection on the Calls tab manually, with no backfill. The review's open option to "have Sheet Sync remove the rows of any Lead whose disposition is `excluded`" is superseded by that directive for the Calls tab. Canonical deletion and `no_sync` would also remove rows in code; both are Owner choices and are not proposed here.
 
+## Lines kept off the lead sheets
+
+`noSyncLead.ts:isLeadSheetExcludedCall` matches a Call Lead by the line it was dialed on (`ringcentral.target_phone_number`). The Owner's list holds one line: (888) 477-9232, since 2026-12-28.
+
+- No create, enrichment, Granot update, booking or cancellation writes these Calls to Calls, Duplicate Calls or Bad Call Leads. The job completes with no Lead writes.
+- Their Bookings and Cancellations still reach Booked Deals and Cancelled Deals.
+- Lead creation, CPL, duplicates, the Desk and Mongo reports are unchanged. Main Site **Forms** still reach the sheets.
+- No backfill: rows written before the rule stay as they were, neither updated nor removed. Setting `no_sync` or deleting the Lead still removes its row.
+- Sheet checks return `not_expected` with reason `excluded_number`.
+
 ## No-Sync
 
 `no_sync === true` keeps an ordinary Lead off the normal tabs. Missing, `false` or `null` stay syncable (`noSyncLead.ts:isNoSyncLead` L9–L11). It does not apply to any Lead with `duplicate: true` (Form or Call, including an excluded Call), a Bad Form, or a Call routed to Duplicate Calls or Bad Call Leads (L28–L33). When it applies, the planner deletes every row of the Lead's type and upserts nothing. No-Sync changes neither Call billing nor the Form Insights price. Booked Deals still writes for the Lead's Booking. Writers of `no_sync` are documented in [form-leads.md](form-leads.md) and [call-leads.md](call-leads.md).
@@ -284,6 +296,7 @@ Cell rules:
 - **Phone cells are text.** `textCell` adds a leading apostrophe to any value starting with `=`, `+`, `-` or `@` (`projections/cells.ts:textCell` L16–L19). Form and Call phone cells use it since PR #240 (`70581961`). Before that fix, an E.164 phone was stored as a formula and showed without its `+`, or as `#ERROR!`.
 - Form Name and Email, and the Booked Deals Customer Name, are written raw. A value starting with `=`, `+`, `-` or `@` would be parsed by Sheets (a minor finding).
 - `FormFill` on the Call tabs is `TRUE`/`FALSE` from `form_fill`. `Sales Rep` is `receiver_agent_name_snapshot`, so a receiver change shows only after the Lead's next delivery. `Source Company` prefers the CRM label snapshot, then the feed label snapshot, then the company label.
+- Booked Deals `Source` prints the booking's `source_granularity.label` (our `crm_label`, or "Referral") since December 21, 2026. It can differ from the Lead's `Source Company`, because Granot picks the booking's source. [Booking source](booking-intake.md#booking-source)
 - Column U (`Bad Lead`) uses the same display rule on every required Form tab. A stored `duplicate_form` always displays `Duplicate Forms`. With a trusted `bad_form` review, duplicate-like text displays the stored reason’s label if present, or `Duplicate Forms` otherwise. Other trusted text is written with a leading apostrophe so Sheets displays it literally, even when a different non-duplicate reason is stored. With no trusted review, the cell shows the stored reason’s label or stays blank. [Form row projection](../../../src/services/googleSheets/projections/formLeadRow.ts) · [Reason labels](../../../src/config/domain/sheets.ts)
 
 **Operator content** (`batchWriter.ts:rowRemovalRequests` L357–L366 @ `25aecf5e`) is anything on the row that Sheet Sync did not write: a value in a column whose header is not a managed header (columns to the right and blank-header columns), or a note, rich-text run or data-validation rule in any cell. Since PR #237 a formula in a managed column counts as managed, because Google stores a `USER_ENTERED` `+…` phone as a formula. Operator content never blocks an upsert. It only changes a removal into "clear the managed cells, keep the row".
@@ -353,7 +366,6 @@ Read-only scans: the coordinator's tab scan at 12:38:49 New York and reconciliat
 - All 592 jobs synced. Every Forms row was removed, and each Lead was on Bad Form Leads exactly once at readback.
 - Forms went from 8,406 to 7,814 rows. Bad Form Leads stayed at 1,040 rows.
 - A repeat dry run found 0 remaining.
-- Evidence (script and JSON): `vantage-main-server/.tmp/bad-form-cleanup-2026-11-20/` in the main checkout. That folder is not in the repository.
 - `bad_form_primary_cleanup` is an operation label on the job only. No code path branches on it, because the planner ignores the operation name.
 
 On December 7, commit `71766c79` replaced the November rule with the current [Form routing table](#form-leads). The one-time backfill used a date window for copying other bad reasons. Ordinary re-delivery uses the current reason at any age. [December 7 backfill receipt](README.md#december-7-backfill)

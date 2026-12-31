@@ -3,7 +3,6 @@ import { getMongoDatabaseName } from "../config/domain/runtime";
 import {
   createGranotDiscrepancyModel,
   type GranotDiscrepancyDocument,
-  type GranotDiscrepancyEvidence,
 } from "./granotDiscrepancyModel";
 
 export const RELEASE_DISCREPANCY_REASON_CODES = [
@@ -13,11 +12,7 @@ export const RELEASE_DISCREPANCY_REASON_CODES = [
   "release_source_scope_conflict",
 ] as const;
 
-export type GranotReleaseDiscrepancyReasonCode =
-  (typeof RELEASE_DISCREPANCY_REASON_CODES)[number];
 export type GranotReleaseDiscrepancyDocument = GranotDiscrepancyDocument;
-export type GranotReleaseDiscrepancyEvidence = GranotDiscrepancyEvidence;
-
 export const GRANOT_RELEASE_DISCREPANCY_COLLECTION =
   "granot_release_discrepancies";
 export const GRANOT_RELEASE_DISCREPANCY_MODEL_NAME =

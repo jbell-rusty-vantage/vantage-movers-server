@@ -89,10 +89,6 @@ function ensureIndexes(): Promise<void> {
   return indexesReady;
 }
 
-export function ensureProcessedCallIndexes(): Promise<void> {
-  return ensureIndexes();
-}
-
 async function createIndexes(): Promise<void> {
   const db = await getRingCentralDb();
   await reconcileProcessedCallIndexes(
@@ -240,7 +236,7 @@ export function processedCallIdentityKey(input: {
       : null;
 }
 
-export async function assertProcessedCallAdoptionIndexes(): Promise<void> {
+export async function assertProcessedCallIdentityIndexes(): Promise<void> {
   const collection = await getCollection();
   const indexes = await collection.indexes();
   const hasUniqueSession = indexes.some(
@@ -259,12 +255,7 @@ export async function assertProcessedCallAdoptionIndexes(): Promise<void> {
   );
   if (!hasUniqueSession || !hasUniqueCallLog) {
     throw new Error(
-      "RingCentral adoption requires unique processed-call session and call-log identity indexes.",
+      "RingCentral lead creation requires unique processed-call session and call-log identity indexes.",
     );
   }
-}
-
-export async function listProcessedCalls(limit: number) {
-  const collection = await getCollection();
-  return collection.find({}).sort({ updatedAt: -1 }).limit(limit).toArray();
 }

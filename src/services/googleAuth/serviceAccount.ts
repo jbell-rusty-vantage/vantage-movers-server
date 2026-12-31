@@ -1,5 +1,5 @@
 import path from "node:path";
-import { google } from "googleapis";
+import { google } from "./googleClient";
 import {
   getGoogleServiceAccountJsonBase64EnvVar,
   getGoogleServiceAccountJsonEnvVar,

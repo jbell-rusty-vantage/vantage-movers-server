@@ -130,6 +130,43 @@ test("[AC-07] replica identity is read-only across lifecycle and aggregate colle
   }
 });
 
+test("replica: Granot's job for a repeat form never looks like a new customer", async (t) => {
+  if (!(await replicaReady(t))) return;
+  const FormLead = getFormLeadModel();
+  const companyId = new mongoose.Types.ObjectId();
+  const granularityId = new mongoose.Types.ObjectId();
+  const lead = (fields: Record<string, unknown>) => ({
+    _id: new mongoose.Types.ObjectId(), name: "Synthetic Repeat", pickup_zip: "00000", destination_zip: "00000",
+    ref_no: "not provided", duplicate: false, lead_source_company: companyId, source_granularity_id: granularityId,
+    cpl: 0, move_date: new Date("2026-12-28T00:00:00.000Z"), timestamp: new Date("2026-12-28T00:00:00.000Z"),
+    source_company: "main_site", ...fields,
+  });
+  const rows = [["5550001501", {}], ["5550001502", { normalized_job_no: "P7000001" }], ["5550001503", { bad_lead: "spam" }]]
+    .flatMap(([phone, original]) => [
+      lead({ normalized_phone_number: phone, ...(original as object) }),
+      lead({ normalized_phone_number: phone, duplicate: true }),
+    ]);
+  await FormLead.collection.insertMany(rows);
+  try {
+    for (const [phone, original, outcome, reason] of [
+      ["5550001501", rows[0], "linked", "record_link_confirmed"],
+      ["5550001502", rows[2], "conflict", "job_number_conflict"],
+      ["5550001503", rows[5], "unmatched", "duplicate_form_lead_ineligible"],
+    ] as const) {
+      const result = await resolveLeadIdentity({
+        observation: { identity: { normalized_job_no: "P7000002" }, contact: { normalized_phone: phone }, agent_identity: {} },
+        policy: { ...formPolicy(String(companyId), String(granularityId)), lead_created_policy: "create_if_missing" },
+      }, createMongoLeadIdentityStore());
+      assert.equal(result.outcome, outcome, phone);
+      assert.equal(result.reason_code, reason, phone);
+      // Any candidate stops createLeadFromGranot, so none of these can mint another Form Lead.
+      assert.deepEqual(result.candidates.map((row) => row.target.id), [String(original!._id)], phone);
+    }
+  } finally {
+    await FormLead.collection.deleteMany({ _id: { $in: rows.map((row) => row._id) } });
+  }
+});
+
 test("[AC-39] replica Booking without Lead delegates and writes no case", async (t) => {
   if (!(await replicaReady(t))) return;
   const job = `U14 JOB ${Date.now().toString(36).toUpperCase()}`;

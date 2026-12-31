@@ -48,7 +48,8 @@ test("request telemetry and auth decisions stay in structured logs without secre
       // URI before invoking the handler; its failure must be entirely offline.
       delete process.env.MONGO_URI;
       const path = '/api/v1/admin/catalog/agents';
-      const route = router.stack.find(layer => layer.route?.path === path);
+      const find = (stack) => stack.flatMap(layer => layer.route?.path === path ? [layer] : layer.handle.stack ? find(layer.handle.stack) : []);
+      const [route] = find(router.stack);
       assert.ok(route, 'real catalog route is registered');
       app.get(path, route.route.stack[0].handle);
       const api = app.listen(0, '127.0.0.1');

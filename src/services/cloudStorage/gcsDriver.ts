@@ -1,5 +1,6 @@
 import { Readable } from "node:stream";
-import { google, type storage_v1 } from "googleapis";
+import type { storage_v1 } from "googleapis";
+import { google } from "../googleAuth/googleClient";
 import { createGoogleServiceAccountAuth } from "../googleAuth/serviceAccount";
 import { CloudStorageError, type LifecycleRule } from "./contract";
 import type { BucketDriver, RawObject } from "./driver";

@@ -3,9 +3,6 @@ import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { canonicalJson } from "../durableWork/checksum";
 import {
-  fillLegacyWebhookReceiptV2Fields,
-} from "./receiptCompatibility";
-import {
   hashCredentialRedactedPayload,
 } from "./receiptEvidence";
 
@@ -34,37 +31,4 @@ test("[AC-02][AC-35] hashes canonical credential-redacted JSON as lowercase SHA-
     event_type: "lead_created",
     nested: { priority: "1" },
   });
-});
-
-test("[AC-02][AC-35] legacy webhook fill uses 34.1 mapping, legacy_unknown, and count-only redaction", () => {
-  const receivedAt = new Date("2026-08-14T15:00:00.000Z");
-  const filled = fillLegacyWebhookReceiptV2Fields({
-    event_type: "priority_updated",
-    received_at: receivedAt,
-    processing_status: "received",
-    processing_attempts: 0,
-    payload_kind: "object",
-    headers: { "x-api-secret": "must-not-be-stored", "content-type": "application/json" },
-    payload: { event_type: "priority_updated", authorization: "must-not-be-stored" },
-  });
-
-  assert.equal(filled.ok, true);
-  if (!filled.ok) return;
-  assert.equal(filled.already_current, false);
-  assert.equal(filled.fields.source_system, "granot");
-  assert.equal(filled.fields.observation_channel, "granot_webhook");
-  assert.equal(filled.fields.captured_at.toISOString(), receivedAt.toISOString());
-  assert.equal(filled.fields.route_event_class, "priority_updated");
-  assert.equal(filled.fields.evidence_version, 2);
-  assert.equal(filled.fields.authentication_method, "legacy_unknown");
-  assert.equal(filled.fields.processing.state, "pending");
-  assert.equal(filled.fields.processing.match_attempt, 0);
-  assert.equal(filled.fields.processing.manual_requeue_count, 0);
-  assert.equal(
-    filled.fields.processing.next_attempt_at.toISOString(),
-    receivedAt.toISOString(),
-  );
-  assert.equal(filled.removed_key_counts["x-api-secret"], 1);
-  assert.equal(filled.removed_key_counts.authorization, 1);
-  assert.equal(JSON.stringify(filled).includes("must-not-be-stored"), false);
 });

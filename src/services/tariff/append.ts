@@ -12,9 +12,6 @@ import { withSheetsRetry } from "../googleSheets/retry";
 import { columnLetter, ensureTabsAndHeaders } from "../googleSheets/tabs";
 import { resolveTariffCarrierCell } from "./resolveCarrier";
 
-export const TARIFF_SERVICES = ["Linehaul", "Additional Services"] as const;
-export type TariffService = (typeof TARIFF_SERVICES)[number];
-
 export type TariffAdjustmentRow = {
   effectiveDate: string;
   pickupZone: string;

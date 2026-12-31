@@ -255,7 +255,6 @@ function memoryDeps(input: {
   synchronizeLead?: GranotLifecycleProcessorDeps["synchronizeLead"];
   createLead?: GranotLifecycleProcessorDeps["createLead"];
   reconcileBooking?: GranotLifecycleProcessorDeps["reconcileBooking"];
-  reconcileRelease?: GranotLifecycleProcessorDeps["reconcileRelease"];
   reconcileDiscrepancy?: GranotLifecycleProcessorDeps["reconcileDiscrepancy"];
 }): GranotLifecycleProcessorDeps & {
   decisions: SynchronizationDecisionDocument[];
@@ -350,7 +349,6 @@ function memoryDeps(input: {
         }
       : undefined,
     reconcileBooking: input.reconcileBooking,
-    reconcileRelease: input.reconcileRelease,
     reconcileDiscrepancy: input.reconcileDiscrepancy,
     withTransaction: async (fn) => fn({} as never),
   };
@@ -472,9 +470,6 @@ test("[AC-25][AC-26][AC-27][AC-P5] processor invokes Booking reconciliation for 
         reason_code: "booking_case_opened",
       };
     },
-    reconcileRelease: async () => {
-      throw new Error("Release owner path must not invoke reconcileRelease");
-    },
   });
   const result = await processGranotObservation({ receipt_id: String(row.receipt_id) }, deps);
   assert.equal(bookingCalls, 1);
@@ -492,9 +487,6 @@ test("[AC-25][AC-26][AC-27][AC-P5] processor invokes Booking reconciliation for 
     flags: { ...GRANOT_LIFECYCLE_FLAG_DEFAULTS, shadow_mode: false },
     reconcileBooking: async () => {
       throw new Error("disabled Booking gate must not invoke reconciliation");
-    },
-    reconcileRelease: async () => {
-      throw new Error("Release owner path must not invoke reconcileRelease");
     },
   });
   await processGranotObservation({ receipt_id: String(row.receipt_id) }, disabled);
@@ -524,9 +516,6 @@ test("[AC-26][AC-27][AC-36][AC-R6] processor persists Release identity conflict 
           kind: "booking_discrepancy_required",
           reason_code: "release_record_link_conflict",
         };
-      },
-      reconcileRelease: async () => {
-        throw new Error("Release identity conflict must not invoke reconcileRelease");
       },
       reconcileDiscrepancy: async (request, prepared) => {
         discrepancyCalls += 1;
@@ -1187,4 +1176,33 @@ test("booking status evidence is processed independently of a companion Priority
     assert.deepEqual(result.effects.map((e) => e.kind), ["booking_case_opened"]);
     assert.equal(deps.createLeadCalls, 0);
   }
+});
+
+test("a booked row synced from the browser extension updates its lead and opens no case or discrepancy", async () => {
+  const row = observation({
+    kind: "booking_action_snapshot",
+    priority: { raw: "5", canonical: "5", valid: true },
+    booking_action: { raw: "Booked", normalized: "booked" },
+  });
+  const leadId = String(objectId());
+  const deps = memoryDeps({
+    observation: row,
+    channel: "browser_extension",
+    activation: { activated_at: new Date("2026-08-17T14:00:00Z") },
+    flags: { ...GRANOT_LIFECYCLE_FLAG_DEFAULTS, shadow_mode: false, lead_writes_enabled: true, booking_cases_enabled: true },
+    identity: matchedFormIdentity(leadId),
+    lead: currentLead(leadId, { granot_priority: "1" }),
+    reconcileBooking: async () => { throw new Error("The extension must not open a booking intake."); },
+    reconcileDiscrepancy: async () => { throw new Error("The extension must not open a discrepancy."); },
+    synchronizeLead: async (input) => {
+      assert.equal(input.lead_ref.id, leadId);
+      assert.equal(input.desired_state.set.granot_priority, "5");
+      return { status: "applied", entity_refs: [input.lead_ref], warnings: [] };
+    },
+  });
+  const initiator = { actor_type: "owner", actor_id: "owner-1", actor_role: "owner", origin: "browser_extension" } as never;
+  const result = await processGranotObservation({ receipt_id: String(row.receipt_id), initiator }, deps);
+  assert.equal(result.outcome, "applied");
+  assert.equal(deps.synchronizeCalls, 1);
+  assert.equal(deps.createLeadCalls, 0);
 });

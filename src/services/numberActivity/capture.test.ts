@@ -165,14 +165,13 @@ test("coverage: gap repair removes a repaired gap, narrows a partially repaired 
   assert.equal(bounded.gaps.at(-1)!.reason, "provider_throttled");
 });
 
-test("import boundary: numberActivity never imports qualification, ingest, convergence or Lead write services", () => {
+test("import boundary: numberActivity never imports qualification, ingest or Lead write services", () => {
   const dir = path.join(process.cwd(), "src", "services", "numberActivity");
   const forbidden = [
     "ringcentral-call-lead-ingest.service",
     "call-log-vetting",
     "call-candidate-",
     "call-session-",
-    "callLeadConvergence.service",
     "call-log-sync",
     "/leads/",
   ];

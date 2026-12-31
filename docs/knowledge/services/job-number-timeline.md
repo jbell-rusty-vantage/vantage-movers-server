@@ -14,23 +14,17 @@ owners: [team:main-server]
 sources:
   - id: primary
     resource: src/services/jobNumberTimeline/module.ts
-  - id: release-2026-11-19
-    resource: docs/operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md
-    title: Daily Operations, canonical commands and Master Sheets release (2026-11-19)
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:docs-keeper
   at: 2026-08-28T01:50:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/jobNumberTimeline/` (`createJobNumberTimelineModule`)  
-**Latest release record:** [2026-11-19 release, "Daily Operations and job number timeline"](../../operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md)  
-**Domain terms used:** [Job Number](../../../../CONTEXT.md), [Form Lead](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [Booking](../../../../CONTEXT.md), [Cancellation](../../../../CONTEXT.md), [Granot Record Link](../../../../CONTEXT.md), [Entity Change](../../../../CONTEXT.md)
+**Latest release record:** [2026-11-19 release, "Daily Operations and job number timeline"](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/DAILY-COMMANDS-MASTER-SHEETS-RELEASE-2026-11-19.md)  
+**Domain terms used:** [Job Number](../../operations/shared-glossary.md), [Form Lead](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [Booking](../../operations/shared-glossary.md), [Cancellation](../../operations/shared-glossary.md), [Granot Record Link](../../operations/shared-glossary.md), [Entity Change](../../operations/shared-glossary.md)
 
 # Job Number timeline
 
@@ -144,7 +138,7 @@ Retired incident revisions (validated retirement, 2026-11-23, off until enabled)
 
 ## CLI
 
-`package.json` still defines `prototype:job-number-timeline` and `test:prototype:job-number-timeline` under `scripts/prototypes/job-number-timeline/`. `scripts/` has been local-only since ce5f856c (2026-09-24), so the CLI is not in a clean checkout. It is not a supported path.
+The prototype CLI under `scripts/prototypes/job-number-timeline/` left the repo on September 24, 2026, and its commands followed on December 29. It is not a supported path.
 
 ## Related
 

@@ -29,12 +29,6 @@ sources:
   - id: service
     resource: docs/knowledge/services/sales-outreach-desk.md
     title: Sales Outreach Desk Service doc (as built, per module)
-  - id: packet
-    resource: docs/sales-outreach-desk/
-    title: Build contract (SPECIFICATION, FINAL-POLICY-REVIEW, RINGCENTRAL-CAPTURE, DECISIONS)
-  - id: repair
-    resource: outreach-lifecycle-repair/
-    title: Outreach lifecycle repair workspace (vantage root, outside this repo) — plan, findings, decisions, LEDGER
 ---
 
 # Sales Outreach Desk lifecycle
@@ -243,7 +237,7 @@ The lead-change, reconcile and evaluate crons answer `{ ok, skipped: true }` whi
 
 Routine evaluation causes (`…:r<rev>` and `…:estimates-refresh:…`) go through `enqueueOutreachWork`. With `refresh_requests.mode: active` they advance one generation row per subject in `sales_outreach_refresh_requests` instead of inserting a job; the evaluate drain claims that row and consumes only the claimed generation. Every other key above is a CSI job.
 
-Retention of completed jobs ([release record](../operations/SALES-INTELLIGENCE-JOBS-RELEASE-2026-11-19.md), [classifier](../../src/services/salesIntelligence/routineJobExpiry.ts)): a proven routine result becomes a compact completion receipt under its original ID and expires three days after completion. Routine results are an Estimates lead-change refresh, an `r<rev>`, Estimates, `contacts`, `due` or `coverage` evaluation, a call `r<n>` contact change, a rep-day recount and a capture whose every session projected (seven days, the webhook receipt TTL, instead of three), each with a result of the expected shape and a matching subject. A routine result after a retry keeps its full row but still leaves after three days. Every other completion keeps its row and result for 14 days; `GET /enrollment/admissions` reads those. Pending, leased, retry, paused and dead-letter rows never expire. A retired stage is refused at enqueue and never claimed. The configuration pointer is re-read at job admission and inside each job transaction; a moved pointer retries.
+Retention of completed jobs ([release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/SALES-INTELLIGENCE-JOBS-RELEASE-2026-11-19.md), [classifier](../../src/services/salesIntelligence/routineJobExpiry.ts)): a proven routine result becomes a compact completion receipt under its original ID and expires three days after completion. Routine results are an Estimates lead-change refresh, an `r<rev>`, Estimates, `contacts`, `due` or `coverage` evaluation, a call `r<n>` contact change, a rep-day recount and a capture whose every session projected (seven days, the webhook receipt TTL, instead of three), each with a result of the expected shape and a matching subject. A routine result after a retry keeps its full row but still leaves after three days. Every other completion keeps its row and result for 14 days; `GET /enrollment/admissions` reads those. Pending, leased, retry, paused and dead-letter rows never expire. A retired stage is refused at enqueue and never claimed. The configuration pointer is re-read at job admission and inside each job transaction; a moved pointer retries.
 
 ## 6. Operating the desk
 
@@ -281,8 +275,6 @@ All production writes pass the production-writer guard (local HEAD must equal th
 | Re-sync every open subject (after a rule PATCH) | `node --env-file=.env --import tsx ops/numbers-v2/desk-resync.ts --target=vantagemovers --all-open` → `--apply` |
 | Recount rep-days (both scopes, zero rows) | `pnpm outreach:recount-rep-days --target=vantagemovers --from=<day> [--materialize-roster]` → `--apply` |
 | Re-derive contact events (reasons, association rule change) | `pnpm outreach:rederive-contact-events --target=vantagemovers --from=<day>` → `--apply` (off-peak, after 20:30 ET) |
-| Repair late first periods (pre-B1 rows) | `pnpm outreach:repair-late-first-periods --target=vantagemovers` → `--apply` (done; re-run reports 0) |
-| Settle pre-CC-04 calls | `pnpm outreach:settle-pre-cc04 --target=vantagemovers` (done 2026-10-06, 1,360 calls; a second apply matches 0) |
 | Subscriptions | `node --env-file=.env --import tsx ops/ringcentral/outreach-subscriptions.ts --target=<RingCentral account id> --database=vantagemovers --purpose=calls\|rep_sms\|all` → `--apply`; a plan reading `replace` creates first, then deletes |
 | Numbers phase-B cleanup | `pnpm numbers:cleanup --target=vantagemovers` (already complete; the dry run plans nothing) |
 | SMS access proof | `node --env-file=.env --import tsx ops/ringcentral/prove-rep-sms-access.ts --target=<account id> --database=vantagemovers` |
@@ -348,7 +340,7 @@ The original `DECISIONS.md` packet is historical. Follow [the service amendments
 - **Not covered by the C4 wake:** a subject created later does not re-derive a number where its Lead is only in `other_leads`.
 
 
-**November 4 Call billing review:** zero-cost Duplicate Calls/Bad Call Leads are reporting dispositions, not physical deletion or Desk closure. `form_fill` alone does not merge/exclude a subject. Verified `granot_form_sibling` still makes the Form the Desk subject/job holder; jobless Calls wait for their job while Forms keep their approved cadence. Overnight reporting-bad does not set canonical `bad_lead`. Official Bookings/Cancellations, contacts and rep attribution retain their existing authority. See [billing policy](../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) and [review evidence](../call-billing-review-2026-11-04.md).
+**November 4 Call billing review:** zero-cost Duplicate Calls/Bad Call Leads are reporting dispositions, not physical deletion or Desk closure. `form_fill` alone does not merge/exclude a subject. Verified `granot_form_sibling` still makes the Form the Desk subject/job holder; jobless Calls wait for their job while Forms keep their approved cadence. Overnight reporting-bad does not set canonical `bad_lead`. Official Bookings/Cancellations, contacts and rep attribution retain their existing authority. See [billing policy](../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) and [review evidence](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/call-billing-review-2026-11-04.md).
 
 
 ## Granot cadence convergence (November 4)
@@ -359,4 +351,4 @@ The consumer validates both refs and the current marker in its transaction. `rel
 
 The Desk consumes current facts. Same workflow (including 2/3) and fresh same-value observations preserve periods/deadlines, although accepted metadata and evaluator bookkeeping may change. For 0-to-5-to-0, consuming 5 closes the subject permanently; consuming only final 0 retains the original New period. This is not lossless intermediate Priority history. Form Fill is a reporting disposition, not sibling authority.
 
-RingCentral schedules, staffed windows, capture/derivation coverage and settlement allowance are unchanged. See [Number Activity capture](services/number-activity-capture.md) for provider authority. Late evidence repairs evaluation through contact wake/sweep; Granot retries never manufacture contact credit or verified misses beyond coverage. [Cadence proof and capacity/release gates](../granot-automation-frequency/IMPLEMENTATION-LEDGER.md).
+RingCentral schedules, staffed windows, capture/derivation coverage and settlement allowance are unchanged. See [Number Activity capture](services/number-activity-capture.md) for provider authority. Late evidence repairs evaluation through contact wake/sweep; Granot retries never manufacture contact credit or verified misses beyond coverage. [Cadence proof and capacity/release gates](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/granot-automation-frequency/IMPLEMENTATION-LEDGER.md).

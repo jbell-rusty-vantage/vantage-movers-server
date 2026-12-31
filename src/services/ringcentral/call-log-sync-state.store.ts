@@ -68,6 +68,7 @@ export type RingCentralCallLogSyncStateDocument = {
   leased_until?: Date;
   lease_acquired_at?: Date;
   last_runtime_ms?: number;
+  /** Written until December 2026, when adoption of Granot-created Calls was retired. */
   last_adopted_count?: number;
   last_adoption_conflict_count?: number;
   last_throttled_count?: number;
@@ -94,8 +95,6 @@ export type RingCentralCallLogLeaseRenewal = {
 
 export type RingCentralCallLogRunTelemetry = {
   runtimeMs: number;
-  adoptedCount: number;
-  adoptionConflictCount: number;
   throttledCount: number;
 };
 
@@ -129,7 +128,7 @@ export async function getCallLogSyncState(): Promise<RingCentralCallLogSyncState
 
 /**
  * Fails closed when the singleton key index is missing. Runtime never creates
- * indexes; `pnpm migration:granot-lifecycle:indexes` owns that deployment.
+ * indexes; see "Retired commands" in docs/operations/README.md to recreate one.
  */
 export async function assertCallLogSyncStateSingletonIndex(): Promise<void> {
   const collection = await getCollection();
@@ -306,10 +305,6 @@ export async function recordCallLogSyncSuccess(params: {
       lastQualifiedCount: params.qualifiedCount,
       lastLeadActionCount: params.leadActionCount,
       last_runtime_ms: nonNegativeInteger(params.telemetry.runtimeMs),
-      last_adopted_count: nonNegativeInteger(params.telemetry.adoptedCount),
-      last_adoption_conflict_count: nonNegativeInteger(
-        params.telemetry.adoptionConflictCount,
-      ),
       last_throttled_count: nonNegativeInteger(params.telemetry.throttledCount),
       updatedAt: now,
     },

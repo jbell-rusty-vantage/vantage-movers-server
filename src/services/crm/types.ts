@@ -22,6 +22,7 @@ export type CrmFormLeadPayload = {
   movedte: string;
   notes: string;
   leadno: string;
+  servtypeid: string;
 };
 
 /**
@@ -37,6 +38,6 @@ export type CrmSubmitResult = {
   responseText: string;
   payload: CrmFormLeadPayload;
   error?: string;
-  /** Granot explicitly throttled this request, or the connection never opened. */
-  safeToRetry?: boolean;
+  /** Granot gave no final answer: a timeout, connection error, error page, throttle or 5xx. */
+  retryable?: boolean;
 };

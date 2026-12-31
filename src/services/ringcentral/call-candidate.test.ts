@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveRingCentralInboundSource } from "./call-lead-sources";
 import { normalizeRingCentralWebhookPayload } from "./webhook-event-normalizer";
 
 const sampleAnsweredInboundEvent = {
@@ -56,18 +55,6 @@ const sampleAnsweredInboundEvent = {
     },
   },
 };
-
-test("RingCentral inbound target numbers resolve to configured source metadata", () => {
-  assert.deepEqual(resolveRingCentralInboundSource("(888) 316-4387"), {
-    sourceLabel: "10best Inbounds",
-    sourceCompany: "tbm_leads",
-  });
-  assert.deepEqual(resolveRingCentralInboundSource("(888) 397-1005"), {
-    sourceLabel: "GetMovers Inbounds",
-    sourceCompany: "get_movers_leads",
-  });
-  assert.equal(resolveRingCentralInboundSource("+15555555555"), null);
-});
 
 test("normalizer uses an explicit provider call start and never notification time", () => {
   const payload = structuredClone(sampleAnsweredInboundEvent);

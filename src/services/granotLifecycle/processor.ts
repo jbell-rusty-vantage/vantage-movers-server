@@ -69,11 +69,6 @@ import {
   type PreparedBookingReconciliationDecision,
 } from "./bookingReconciliation";
 import {
-  type PreparedReleaseReconciliationDecision,
-  type ReleaseCaseEffectResult,
-  type ReleaseReconciliationPersistenceStore,
-} from "./releaseReconciliation";
-import {
   createGranotDiscrepancies,
   type DiscrepancyEffectResult,
   type DiscrepancyPersistenceStore,
@@ -208,11 +203,6 @@ export type GranotLifecycleProcessorDeps = {
     ids: { observation_id: string; decision_id: string },
     prepared: PreparedBookingReconciliationDecision,
   ) => Promise<CaseEffectResult>;
-  releaseReconciliationStore?: ReleaseReconciliationPersistenceStore;
-  reconcileRelease?: (
-    ids: { observation_id: string; decision_id: string },
-    prepared: PreparedReleaseReconciliationDecision,
-  ) => Promise<ReleaseCaseEffectResult>;
   discrepancyStore?: DiscrepancyPersistenceStore;
   reconcileDiscrepancy?: (
     input: {
@@ -568,6 +558,9 @@ async function maybeReconcileBooking(input: {
 }): Promise<ReturnType<typeof toProcessorResult> | undefined> {
   const action = input.observation.booking_action?.normalized;
   const actualBookingAction = action === "booked" || action === "release";
+  // A booked row synced from the browser extension only updates its lead (jbell, December 30, 2026). Bookings are filed
+  // in Admin, so it opens no case and no discrepancy.
+  if (input.receipt.observation_channel === "browser_extension") return undefined;
   if (
     !actualBookingAction ||
     !input.observation.identity?.normalized_job_no ||
@@ -672,7 +665,7 @@ async function persistProcessorDiscrepancy(input: {
   discrepancy_kind: "booking" | "release";
   reason_code: import("./types").GranotDiscrepancyReasonCode;
   decision_id: mongoose.Types.ObjectId;
-  prepared: PreparedBookingReconciliationDecision | PreparedReleaseReconciliationDecision;
+  prepared: PreparedBookingReconciliationDecision;
   observation: GranotObservationDocument;
   receipt: ProcessorReceipt;
   deps: GranotLifecycleProcessorDeps;
@@ -1464,9 +1457,7 @@ function snapshotEligibleGates(
         : requested_effect === "booking_reconciliation"
           ? flags.booking_cases_enabled &&
             (snapshot.lifecycle_disposition !== "referral_booking" || flags.referral_booking_enabled)
-          : requested_effect === "release_reconciliation"
-            ? flags.release_cases_enabled
-            : false;
+          : false;
   return evaluateEffectGates({
     global_effect_flag: globalFlag,
     receipt_post_activation: mode !== "historical_shadow",

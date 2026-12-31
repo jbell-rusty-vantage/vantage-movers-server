@@ -1,6 +1,6 @@
 /**
  * Insights reads (doc 09) and the live lead-cost reads built on them. Mounted behind `requireApiSecret` in
- * `v1.routes.ts`. Analytics and Reviews follow the existing analytics access (Owner and Admin); money per rep, the
+ * `v1.routes.ts`. Analytics follows the existing analytics access (Owner and Admin); money per rep, the
  * live daily spend and the Money tab are Owner-only (signed Owner actor, like the Operations Registry).
  */
 import { Router, type Request, type Response } from "express";
@@ -12,22 +12,18 @@ import {
   getDailyLeadSpend,
   getInsightsAllocation,
   getInsightsAnalytics,
-  getInsightsReviews,
   getMoneySpend,
   insightsQuerySchema,
   InsightsPeriodError,
   moneySpendQuerySchema,
 } from "../services/insights";
-import { createReport, loadReport, reportId, reportInput, revisionFor } from "../services/insights/reports";
-import { mongoTodaySummaryLoaders } from "../services/today/todaySummary";
 import { websiteMetrics } from "../services/insights/websites";
-import { getWorkspaceWindow, workspaceQuery } from "../services/insights/workspace";
+import { workspaceQuery } from "../services/insights/workspace";
 import { isRegistryError, requireRegistryReadActor, requireRegistryOwnerActor } from "../services/operationsRegistry";
 
 export type InsightsAdminRouteDeps = {
   connect?: typeof connectMongo;
   analytics?: typeof getInsightsAnalytics;
-  reviews?: typeof getInsightsReviews;
   allocation?: typeof getInsightsAllocation;
   dailyLeadSpend?: typeof getDailyLeadSpend;
   moneySpend?: typeof getMoneySpend;
@@ -69,28 +65,13 @@ export function createInsightsAdminRouter(deps: InsightsAdminRouteDeps = {}): Ro
     }
   };
 
-  router.post("/api/v1/admin/insights/reports", read(req=>createReport(reportInput.parse(req.body)), true));
-  router.get("/api/v1/admin/insights/reports/:id", read(req=>loadReport(reportId.parse(req.params.id)), true));
   router.get("/api/v1/admin/insights/websites", read(async req => {
     requireRegistryReadActor(req, auth(req));
     return websiteMetrics(workspaceQuery.parse(req.query));
   }, false));
-  router.get("/api/v1/admin/insights/window", read(async req => {
-    const actor = requireRegistryReadActor(req, auth(req));
-    const window = await getWorkspaceWindow(workspaceQuery.parse(req.query));
-    const r = window.current.range;
-    const pulse = actor.actorRole === "owner" && window.unit === "day" && r.partial
-      ? await mongoTodaySummaryLoaders.countTotals(r.start, new Date(r.cutoff)).catch(() => null)
-      : null;
-    return {...window, pulse, revision: revisionFor(window)};
-  }, false));
   router.get(
     "/api/v1/admin/insights/analytics",
     read((req) => (deps.analytics ?? getInsightsAnalytics)(insightsQuerySchema.parse(req.query)), false),
-  );
-  router.get(
-    "/api/v1/admin/insights/reviews",
-    read((req) => (deps.reviews ?? getInsightsReviews)(insightsQuerySchema.parse(req.query)), false),
   );
   router.get(
     "/api/v1/admin/insights/allocation-cost",

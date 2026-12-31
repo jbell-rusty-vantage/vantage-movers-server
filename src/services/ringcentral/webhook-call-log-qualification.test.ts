@@ -25,7 +25,7 @@ async function run(records: unknown[]) {
     ingest: async (qualified) => {
       ingested.push(qualified);
       return { action: "dry_run", duplicate: false, duplicateReason: null, callLeadId: null,
-        telephonySessionId: qualified.telephonySessionId, callLogId: qualified.callLogId, convergenceOutcome: "not_found" };
+        telephonySessionId: qualified.telephonySessionId, callLogId: qualified.callLogId };
     },
   });
   return { action, ingested };

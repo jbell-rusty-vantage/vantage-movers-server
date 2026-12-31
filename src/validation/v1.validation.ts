@@ -30,6 +30,7 @@ export {
   createFormLeadSchema,
   updateFormLeadSchema,
   searchFormLeadsSchema,
+  granotDeliveryIssuesQuerySchema,
   resolveGranotFormLeadSchema,
   granotFormLeadSyncSchema,
   browseFormLeadsQuerySchema,
@@ -39,9 +40,6 @@ export {
   searchCallLeadsSchema,
   type CreateFormLeadInput,
   type UpdateFormLeadInput,
-  type SearchFormLeadsInput,
-  type ResolveGranotFormLeadInput,
-  type GranotFormLeadSyncInput,
   type BrowseFormLeadsQuery,
   type BrowseCallLeadsQuery,
   type CreateCallLeadInput,
@@ -54,8 +52,10 @@ export {
   createBookedLeadFromSourceSchema,
   createReferralBookingSchema,
   createLeadlessBookingSchema,
+  OWNER_ONLY_BOOKING_UPDATE_FIELDS,
   updateBookedLeadSchema,
   type CreateBookedLeadInput,
+  type CreateAutoBookingInput,
   type CreateBookedLeadFromSourceInput,
   type CreateReferralBookingInput,
   type CreateLeadlessBookingInput,
@@ -88,12 +88,6 @@ export {
   type UpdateCancelledLeadInput,
 } from "./v1/cancellations.validation";
 
-export {
-  createCustomerSchema,
-  updateCustomerSchema,
-  type CreateCustomerInput,
-  type UpdateCustomerInput,
-} from "./v1/customers.validation";
 
 export {
   callLeadEnrichmentBatchSchema,
@@ -110,7 +104,6 @@ export {
   catalogListQuerySchema,
   catalogUpdateSchema,
   catalogActivationSchema,
-  cplRateUpdateSchema,
   leadSourceCompanyCreateSchema,
   leadSourceCompanyUpdateSchema,
   sourceGranularityListQuerySchema,
@@ -129,19 +122,9 @@ export {
   type AdminBrowseQuery,
   type AdminSearchQuery,
   type CatalogCreateInput,
-  type CatalogListQuery,
   type CatalogUpdateInput,
-  type CatalogActivationInput,
-  type CplRateUpdateInput,
   type LeadSourceCompanyCreateInput,
   type LeadSourceCompanyUpdateInput,
-  type SourceGranularityListQuery,
-  type SourceGranularityCreateInput,
-  type SourceGranularityUpdateInput,
-  type SourceActivationInput,
-  type SourceResolutionPreviewInput,
-  type GranotCrmSourceRegistryUpdateInput,
-  type GranotCrmSourceLifecycleActivationInput,
 } from "./v1/admin.validation";
 
 export {
@@ -149,17 +132,12 @@ export {
   sourceLabelMappingActivationSchema,
   sourceLabelMappingListQuerySchema,
   sourceLabelResolutionPreviewSchema,
-  type SourceLabelMappingCreateInput,
-  type SourceLabelMappingActivationInput,
-  type SourceLabelMappingListQuery,
-  type SourceLabelResolutionPreviewInput,
 } from "./v1/sourceLabelMappings.validation";
 
 export {
   leadSourceSetupCommandSchema,
   leadSourceListQuerySchema,
   leadSourceDetailQuerySchema,
-  type LeadSourceSetupCommandInput,
 } from "./v1/leadSourceSetup.validation";
 
 export {
@@ -168,7 +146,6 @@ export {
   overviewQuerySchema,
   type AnalyticsQuery,
   type AnalyticsReport,
-  type OverviewQuery,
 } from "./v1/analytics.validation";
 
 export {
@@ -186,7 +163,6 @@ export {
   type SheetSyncQueueQuery,
   type SheetSyncRunsQuery,
   type SheetSyncRetryInput,
-  type SheetContainsInput,
 } from "./v1/sheetSync.validation";
 
 export {
@@ -209,12 +185,6 @@ export {
 
 
 export {
-  leadMessagesQuerySchema,
-  leadMessageRetrySchema,
-  type LeadMessagesQuery,
-} from "./v1/leadMessaging.validation";
-
-export {
   registryChangesQuerySchema,
   registryOverviewQuerySchema,
   registryHealthQuerySchema,
@@ -229,36 +199,20 @@ export {
   ringCentralRouteUpdateSchema,
   ringCentralRouteReasonSchema,
   ringCentralRouteAssignmentSchema,
-  type RegistryChangesQuery,
-  type RegistryOverviewQuery,
-  type RegistryHealthQuery,
-  type SimpleCplScheduleInput,
-  type AdvancedCplScheduleCommandInput,
-  type CplCorrectionPreviewInput,
-  type CreateCplCorrectionInput,
-  type CancelCplCorrectionInput,
-  type RingCentralRouteListQuery,
-  type RingCentralRouteCreateInput,
-  type RingCentralRouteUpdateInput,
-  type RingCentralRouteAssignmentInput,
 } from "./v1/operationsRegistry.validation";
 
 export {
   granotLifecycleActivationCommandSchema,
   granotLifecycleRequeueCommandSchema,
-  type GranotLifecycleActivationCommandInput,
-  type GranotLifecycleRequeueCommandInput,
 } from "./v1/granotLifecycle.validation";
 
 export {
   createTariffAdjustmentsSchema,
   formatTariffEffectiveDate,
   type CreateTariffAdjustmentsInput,
-  type TariffAdjustmentRequestRow,
 } from "./v1/tariffAdjustments.validation";
 
 export {
   createExtensionUserSchema,
-  type CreateExtensionUserBody,
 } from "./v1/extensionUsers.validation";
 export * from "./v1/salesIntelligence";

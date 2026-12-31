@@ -125,9 +125,6 @@ export function estimateCallElapsedSeconds(
   return Math.max(0, Math.floor((end.getTime() - startedAt.getTime()) / 1000));
 }
 
-/** Compatibility for local diagnostic scripts. */
-export const estimateAnsweredDurationSeconds = estimateCallElapsedSeconds;
-
 function reject(decisionReason: string): CandidateDecision {
   return {
     wouldCreateCallLead: false,

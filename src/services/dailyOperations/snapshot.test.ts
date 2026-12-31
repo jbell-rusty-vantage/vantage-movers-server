@@ -37,7 +37,6 @@ test("yesterday_by_now is hourly 0..currentNyHour, not the full yesterday", asyn
       day === "2026-09-06" ? (today as never) : (yesterday as never),
     countOpenIntakes: async () => 2,
     countHeldMessages: async () => 3,
-    redisConfigured: () => false,
   });
 
   assert.equal(easternHour(new Date("2026-09-06T18:14:00.000Z")), 14);
@@ -71,7 +70,6 @@ test("intakes.still_open and texts.held_now are live queries, not day increments
       heldQueryCalls += 1;
       return 9;
     },
-    redisConfigured: () => false,
   });
 
   assert.equal(snapshot.metrics.intakes.opened_today, 3);

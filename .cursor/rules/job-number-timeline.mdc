@@ -1,6 +1,6 @@
 ---
 description: Job Number timeline enhancement — production module, read-only projection, no prototype imports from src/
-globs: src/services/jobNumberTimeline/**/*,src/routes/job-number-timeline-admin.routes.ts,scripts/prototypes/job-number-timeline/**/*,docs/job-number-timeline/**/*.md,docs/knowledge/services/job-number-timeline.md
+globs: src/services/jobNumberTimeline/**/*,src/routes/job-number-timeline-admin.routes.ts,docs/knowledge/services/job-number-timeline.md
 alwaysApply: false
 ---
 
@@ -15,7 +15,7 @@ Service doc:
 ## Workspace
 
 Enhancement work is the delivery pack
-[`docs/job-number-timeline/README.md`](../../docs/job-number-timeline/README.md).
+`docs/job-number-timeline/README.md`.
 Start there → `AGENT-PROTOCOL.md` → `PROGRESS.md`. There is no
 `ready` issue. Specification wins on additive behavior; the prototype
 spec wins on event truth, correlation, and masking.

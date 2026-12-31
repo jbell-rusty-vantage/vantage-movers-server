@@ -9,6 +9,7 @@ import { getFormLeadModel } from "../../models/FormLead";
 import { getGranotRecordLinkModel, type GranotRecordLinkDocument } from "../../models/GranotRecordLink";
 import { newObjectIdHex, toObjectId } from "../../utils/objectId";
 import { canonicalJson } from "../durableWork/checksum";
+import { leadSourceLabel, statedBookingSource } from "../bookings/bookingSource";
 import type { DurableActor } from "../durableWork/types";
 import {
   BOOKED_LEAD_CHANGE_PATHS,
@@ -159,12 +160,6 @@ async function applyConnect(input: {
     }).session(input.session),
   );
   const linkBefore = await loadActiveLink(bookingBefore, input.session);
-  const openCase = bookingBefore
-    ? await BookingLeadReconciliationCase.exists({
-        booking: bookingBefore._id,
-        status: "pending",
-      }).session(input.session)
-    : null;
   const evaluation = evaluateConnectPreconditions({
     booking: bookingBefore,
     expected_booking_revision: input.input.expected_booking_revision,
@@ -175,7 +170,6 @@ async function applyConnect(input: {
       ? bookingSourceAssignment(bookingBefore, linkBefore?.source_scope)
       : undefined,
     out_of_scope_override_reason: input.input.out_of_scope_override_reason,
-    hasOpenReconciliationCase: Boolean(openCase),
   });
   if (evaluation.kind === "reject") {
     throw lifecycle(
@@ -198,6 +192,8 @@ async function applyConnect(input: {
     throw lifecycle("Booking or Lead disappeared during Connect", "IDENTITY_CONFLICT", 409, input.input.request_id);
   }
 
+  // A booking filed without a source takes its lead's. A stated source stays as typed.
+  const adoptedSource = statedBookingSource(bookingBefore.source) ? undefined : leadSourceLabel(leadBefore);
   const bookingWrite = await BookedLead.collection.updateOne(
     {
       _id: bookingBefore._id,
@@ -219,6 +215,7 @@ async function applyConnect(input: {
         lead_ref: toObjectId(selected.lead_id),
         lead_model: selected.lead_model,
         is_leadless_booking: false,
+        ...(adoptedSource ? { source: adoptedSource } : {}),
       },
     },
     { session: input.session },
@@ -255,6 +252,16 @@ async function applyConnect(input: {
   }
   const leadAfter = await loadLead(selected, input.session);
   if (!leadAfter) throw new Error("Selected Lead disappeared during Connect.");
+
+  await resolvePendingLeadCase({
+    booking_id: bookingBefore._id,
+    selected_lead: selected,
+    in_scope: evaluation.kind === "connect" && evaluation.in_scope,
+    out_of_scope_override_reason: input.input.out_of_scope_override_reason,
+    owner: input.input.owner,
+    now: input.now,
+    session: input.session,
+  });
 
   const link = await persistConnectLink({
     current: linkBefore,
@@ -315,6 +322,42 @@ async function applyConnect(input: {
     entity_refs: connectRefs(bookingBefore._id, selected, link?.after._id),
     warnings: [],
   };
+}
+
+/** A form Booking saved without a Lead has a pending case. Connecting answers it, so the rematch cron must stop. */
+async function resolvePendingLeadCase(input: {
+  booking_id: mongoose.Types.ObjectId;
+  selected_lead: ConnectSelectedLead;
+  in_scope: boolean;
+  out_of_scope_override_reason?: string;
+  owner: DurableActor;
+  now: Date;
+  session: ClientSession;
+}): Promise<void> {
+  await BookingLeadReconciliationCase.updateOne(
+    { booking: input.booking_id, status: "pending" },
+    {
+      $set: { status: "resolved" },
+      $unset: {
+        "retry.next_attempt_at": 1,
+        "retry.leased_until": 1,
+        "retry.lease_owner": 1,
+      },
+      $push: {
+        resolution_history: {
+          action: "attach_existing",
+          lead_model: input.selected_lead.lead_model,
+          lead_id: toObjectId(input.selected_lead.lead_id),
+          overridden_warnings: input.in_scope ? [] : ["source_conflict"],
+          actor: input.owner.actor_label,
+          notes: input.out_of_scope_override_reason?.trim(),
+          occurred_at: input.now,
+        },
+      },
+      $inc: { revision: 1, __v: 1 },
+    },
+    { session: input.session },
+  ).exec();
 }
 
 async function loadActiveLink(

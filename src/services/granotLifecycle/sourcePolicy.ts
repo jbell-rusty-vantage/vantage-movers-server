@@ -101,17 +101,6 @@ export type EvaluatedGate = {
   allowed: boolean;
 };
 
-export const EFFECT_GATE_NAMES = [
-  "global_effect_flag",
-  "post_activation_live_mode",
-  "operational_enabled",
-  "lifecycle_enabled",
-  "disposition_permits_effect",
-  "source_company_active",
-  "source_granularity_active",
-  "policy_permits_effect",
-] as const;
-
 export type EffectGateEvaluation = {
   evaluated_gates: EvaluatedGate[];
   allowed: boolean;

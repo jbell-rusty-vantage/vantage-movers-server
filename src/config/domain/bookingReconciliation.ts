@@ -138,6 +138,3 @@ function parsePositiveInteger(
   }
   return parsed;
 }
-
-export const BOOKING_RECONCILIATION_AUTO_REMATCH_REASONS =
-  ALLOWED_AUTO_REMATCH_REASONS;

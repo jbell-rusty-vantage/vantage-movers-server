@@ -93,7 +93,6 @@ export const salesOutreachOtherOutboundBreakdownSchema = z
     unknown: z.number().int().min(0),
   })
   .strict();
-export type SalesOutreachOtherOutboundBreakdownDto = z.infer<typeof salesOutreachOtherOutboundBreakdownSchema>;
 export const SALES_OUTREACH_GOAL_STATE_LABELS = {
   goal: null,
   no_goal_today: "No goal today",
@@ -767,7 +766,6 @@ export type SalesOutreachQueueDto = z.infer<typeof salesOutreachQueueSchema>;
 // GET /outreach/:id (SRV-8; CONTRACTS "GET /outreach/:id")
 // ---------------------------------------------------------------------------
 
-export const salesOutreachSubjectIdParamSchema = subjectIdSchema;
 export const salesOutreachDetailQuerySchema = z.object({ scope: z.literal("production").optional() }).strict();
 
 const planRowSchema = z

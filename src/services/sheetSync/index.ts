@@ -13,9 +13,6 @@ export {
   persistSheetSyncIntent,
   runFullSheetSyncProcess,
   runSheetSyncWrite,
-  scheduleBookedLeadSheetSync,
-  scheduleBookingChainSheetSync,
-  scheduleCallLeadSheetSync,
   scheduleFullSheetSyncProcess,
 } from "./sheetSyncCoordinator";
 

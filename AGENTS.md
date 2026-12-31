@@ -1,29 +1,43 @@
 # AGENTS.md
 
-Start with a task and a verified target:
+The Vantage main server: an Express API on Vercel and the system of record for leads, bookings and cancellations.
 
-- **[Today, callbacks and Outreach Desk](docs/operations/implementation-map.md#today-callbacks-and-outreach-desk)** traces the signed Pulse summary and its cutoff, callback credit and restoration, priority changes, Pool visibility, rep binder and performance versus lead cost. It links the current DTO fixtures and [offline checks](docs/operations/implementation-map.md#offline-checks-for-today-and-the-desk). Admin 7b records, 7c sign-in and Desk layouts live in `vantage-admin`. There is no new API for those visual changes.
+**Start here**
 
-- **[Workflow implementation map](docs/operations/implementation-map.md)** — exact routes, queues, primary services and proof paths for Form Leads and Call Leads through Booking, Granot schedules and webhooks, document retirement with GCS, and Master Sheets. Its **"Admin dashboard upgrade (December 2026)"** table lists the reads, save receipts and refusals the new Admin relies on: `sheet_sync` save receipts, `sheet-sync/job-status`, `record-status` and `queue`, Book lead's `require_unbooked_lead` refusals, the repeat-cancellation 409 and the SMS "off hours" chip.
+- **What to work on next:** [NEXT-SESSION](docs/operations/NEXT-SESSION.md), one page.
+- **Run it safely:** [local and cloud setup](CLOUD_AGENTS.md). No private `.env` is needed. Use `pnpm dev`, and check `pnpm dev:identity` before any local write. In a cloud session, also read [Cloud sessions](docs/operations/CLOUD-SESSIONS.md).
+- **How leads, calls, Granot and bookings work today:** [How it works now](docs/knowledge/lead-lifecycle/README.md#how-it-works-now). Granot's webhooks have been off since December 21, 2026; don't debug our routes for the silence.
+- **Other repositories:** the landing page form is in [`vantage-movers-clients`](https://github.com/jbell-rusty-vantage/vantage-movers-clients), the dashboard in [`vantage-admin`](https://github.com/jbell-rusty-vantage/vantage-admin), and the error emails and daily report email in [`vantage-critical-alerts`](https://github.com/jbell-rusty-vantage/vantage-critical-alerts).
+- **Rules the Owner has set:** [owner directives](docs/operations/owner-directives.md). Words we use: [glossary](docs/operations/shared-glossary.md).
+- **Deploy, or roll back a bad deploy:** [deploy skill](.agents/skills/deploy-to-vercel/SKILL.md).
+- **Check your work:** `pnpm typecheck`, `pnpm lint`, `pnpm test`. One test file: `node --import tsx --import ./ops/test-setup.ts --test <file>`. `*.replica.*` tests need a local Mongo replica, and CI never runs them.
+- **Something is broken:** pick the symptom in [Operate the server](docs/operations/README.md).
 
-- **[Optimization sequence and progress](docs/operations/SERVICE-OPTIMIZATION-ROADMAP.md)** — canonical service-by-service ledger. [Next-session prompt](docs/operations/NEXT-SESSION.md) names the current bounded work; update both at session close.
+## Find it fast
 
-- **[Operate the server](docs/operations/README.md)** — workflow map, supported commands and remaining proof.
-- **[Cloud sessions (Claude Code on the web)](docs/operations/CLOUD-SESSIONS.md)**: environments, variables, runtimes and the first-session checklist. Cloud clones do not include the workspace root, so read the **[Owner directives snapshot](docs/operations/owner-directives.md)** for the locked Owner rules.
-- **[Local/Cloud setup](CLOUD_AGENTS.md)** — clean checkout, safe local API launch and real replica tests. No private `.env` is required. Use `pnpm dev` and verify `pnpm dev:identity` before any scoped local write.
-- **[Granot operator runbook](docs/operations/granot.md)** — trace one sealed action on a verified local replica.
-- **[Sheet Sync runbook](docs/operations/sheet-sync.md)** — the first supported service CLI slice. Help works offline: `pnpm vantage -- help`. Diagnostics never authorize repair or production access.
-- **[Form–Call siblings (second Granot job)](docs/knowledge/lead-lifecycle/form-call-siblings.md)** — one customer with a Form and a Form Fill Call: the booking credits the original Form even on a different job number. One Booking, the Call shows `booked_via` on Duplicate Calls, Move to the original Form for past sales. Rule: `src/services/leads/formCallPair.ts`.
-- **[The Owner's booking workbook](docs/knowledge/lead-lifecycle/owner-booking-workbook.md)** — the Owner's hand-made "Booked Deal Form (Responses)" sheet (Booked Deals, QA Deals, Auto Deals, Refunds). It is his source of truth for sales and refunds, separate from Master Booked. Cross-check Mongo, Master Leads and Master Booked against it, read-only.
-- **[Lead processing and Master Leads placement](docs/knowledge/lead-lifecycle/README.md)** — current rules for duplicate calls, Form Fill, RingCentral minting, bad reasons and duplicate forms. The November vocabulary snapshot predates the December 7 routing change.
-- **[Shared vocabulary snapshot](docs/operations/shared-glossary.md)** — exact canonical workspace glossary for standalone clones; [provenance](docs/operations/shared-glossary.provenance.json). Internal relative links retain workspace semantics; use the task guide for executable navigation.
+`pnpm routes <text>` finds a route: login guard, handler and `file:line`. The [implementation map](docs/operations/implementation-map.md) follows each workflow from route to proof. For any other rule, search `docs/knowledge/` first and then confirm it in the code: when they disagree, the code wins and the doc needs fixing.
 
-For deeper domain guidance:
+| Question | Rule explained in | Code that decides |
+| --- | --- | --- |
+| How a quote form becomes a Form Lead | [form-lead](docs/knowledge/services/form-lead.md) | `src/services/leads/formLead.service.ts` |
+| How a call becomes a Call Lead, and duplicates | [call qualification](docs/knowledge/services/ringcentral-call-lead-qualification.md) | `src/services/ringcentral/ringcentral-call-lead-ingest.service.ts`, `ringcentral-duplicate-guard.ts` |
+| Which sheet tab a call lands on | [lead placement](docs/knowledge/lead-lifecycle/README.md) | `src/services/leads/callLeadReportingDisposition.ts` |
+| Same customer, Form and Call, second Granot job | [Form and Call siblings](docs/knowledge/lead-lifecycle/form-call-siblings.md) | `src/services/leads/formCallPair.ts` |
+| What we send to Granot, and what counts as accepted | [form-lead](docs/knowledge/services/form-lead.md) | `src/services/crm/formLeadPayload.ts`, `crm.service.ts` |
+| How bookings get in, and what waits on whom | [booking intake](docs/knowledge/lead-lifecycle/booking-intake.md) | `src/services/bookings/` |
+| Why a new booking is refused | [bookings](docs/knowledge/services/bookings.md) | `src/services/bookings/newBookingGuard.ts`, `bookingJobNumber.ts` |
+| Cancellations and refunds | [cancelled-lead](docs/knowledge/services/cancelled-lead.md) | `src/services/cancellations/` |
+| Differences from the Owner's workbook | [Booking Compare](docs/knowledge/services/booking-compare.md), [the workbook](docs/knowledge/lead-lifecycle/owner-booking-workbook.md) | `src/services/bookingCompare/` |
+| Scheduled Granot runs | [Granot collector](docs/knowledge/services/granot-http-collector.md) | `src/services/granotHttpCollector/estimatesCron.ts` |
+| One Granot action from start to finish | [Granot runbook](docs/operations/granot.md) | `src/services/granotLifecycle/processor.ts` |
+| A sheet row is missing or late | [Sheet Sync runbook](docs/operations/sheet-sync.md) | `src/services/sheetSync/drainer/runSheetSyncDrain.ts` |
+| Outreach calls owed, cadence and the shared Pool | [Outreach lifecycle](docs/knowledge/sales-outreach-lifecycle.md) | `src/services/salesOutreach/engine/`, `pool/policy.ts` |
+| Lead cost | [Operations Registry](docs/knowledge/services/operations-registry.md) | `src/services/leads/leadCplResolution.ts` |
+| Text messages to customers | [lead messaging](docs/knowledge/services/lead-messaging.md) | `src/services/leadMessaging/` |
+| Who may call a route | [implementation map](docs/operations/implementation-map.md) | `src/middleware/requireApiSecret.ts` |
+| When a job runs | `vercel.json` (times are UTC) | the matching `src/routes/*-cron.routes.ts` |
 
-- **`docs/index.md`** — OKF v0.2 catalog. Start here for Service / ADR / Reference concepts. Query with `pnpm okf:query`.
-- **`.cursor/rules/`** — workspace rules (`*.mdc`) covering project organization, API/service
-  boundaries, schema/CRUD contracts, the form-lead → Granot CRM flow, the Google Sheets sync
-  process, RingCentral integration, and the branch/test/Vercel workflow.
+`pnpm okf:query --type Service` lists every service document. Rules under `.cursor/rules/` load by file path.
 
 ## Quality checkpoints
 

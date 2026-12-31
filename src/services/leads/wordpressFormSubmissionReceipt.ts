@@ -1,9 +1,5 @@
 import type { ClientSession } from "mongoose";
 import {
-  getMongoDatabaseName,
-  isTestMode,
-} from "../../config/domain/runtime";
-import {
   getWordpressFormSubmissionReceiptModel,
 } from "../../models/WordpressFormSubmissionReceipt";
 import { ServiceUnavailableError, ValidationError } from "../errors";
@@ -58,16 +54,6 @@ export function wordpressReceiptWriteAuthorized(
     input.testMode === true &&
     TEST_WORDPRESS_RECEIPT_DATABASE.test(input.databaseName)
   );
-}
-
-export function isWordpressReceiptWriteAuthorized(
-  ingestionOrigin: FormLeadIngestionOrigin | string,
-): boolean {
-  return wordpressReceiptWriteAuthorized({
-    ingestionOrigin,
-    testMode: isTestMode(),
-    databaseName: getMongoDatabaseName(),
-  });
 }
 
 export function resolveWordpressSubmissionKey(

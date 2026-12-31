@@ -6,11 +6,5 @@
  * any dependency on the booking lifecycle (which itself imports it).
  */
 
-export {
-  createCustomer,
-  deleteCustomer,
-  findAllCustomers,
-  updateCustomer,
-} from "./customer.service";
 
 export { upsertCustomerFromBookingContact, upsertCustomerFromLead } from "./customerFromLead.service";

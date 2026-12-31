@@ -227,7 +227,18 @@ test("a used receipt leaves MongoDB per channel, reads back by ID, and keeps dup
   await assert.rejects(action({ priority: "3" }), OperationIdempotencyConflictError);
 
   // Their Observations and Decisions follow through the evidence pass and still read back by ID.
-  for (let page = 0; page < 20; page++) { const pass = await retireLeadEvidence(db, storage.store, storage.read); if ("wrapped" in pass && pass.wrapped) break; }
+  // One retired receipt stays held by a message. Held receipts are never downloaded: in production they
+  // cost about 165 downloads per run (December 29, 2026).
+  const held = await seed({ channel: "browser_extension" });
+  assert.equal((await retireReceipt(db, held.receipt, storage)).status, "retired");
+  await db.collection("lead_messages").insertOne({ observation_id: held.observation });
+  const downloaded = new Set<string>();
+  const read: typeof storage.read = (database, hash, generation) => { downloaded.add(hash); return storage.read(database, hash, generation); };
+  for (let page = 0; page < 20; page++) { const pass = await retireLeadEvidence(db, storage.store, read); if ("wrapped" in pass && pass.wrapped) break; }
+  const objectOf = async (id: ObjectId) => String((await archivedReceipts(db).findOne({ _id: id }))?.hash);
+  assert.equal(await db.collection("granot_observations").countDocuments({ _id: held.observation }), 1);
+  assert.equal(downloaded.has(await objectOf(held.receipt)), false, "a held receipt is not downloaded");
+  assert.equal(downloaded.has(await objectOf(ext.receipt)), true, "a released receipt is checked against its original");
   for (const row of [web, ext, http]) {
     assert.equal(await db.collection("granot_observations").countDocuments({ _id: row.observation }), 0);
     assert.equal(String((await readGranotObservation(db, row.observation))?.receipt_id), String(row.receipt));

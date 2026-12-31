@@ -1,7 +1,6 @@
 import mongoose, { Schema, type InferSchemaType, type Model } from "mongoose";
 import {
   CURRENT_EXTENSION_ROLES,
-  type CurrentExtensionRole,
 } from "../auth/extension/roles";
 
 export const EXTENSION_ROLES = CURRENT_EXTENSION_ROLES;
@@ -10,8 +9,6 @@ export const STORED_EXTENSION_ROLES = [
   ...EXTENSION_ROLES,
   ...LEGACY_EXTENSION_ROLES,
 ] as const;
-export type ExtensionRole = CurrentExtensionRole;
-
 const ExtensionUserSchema = new Schema(
   {
     email: { type: String, required: true, trim: true, lowercase: true },

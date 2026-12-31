@@ -1,7 +1,7 @@
 ---
 type: Reference
 title: Environment variables
-description: Every environment variable the main server reads, by owning module, plus the names retired by the 2026-10 server/admin slimming. Read this instead of searching process.env. Values are never stored here.
+description: Every environment variable the main server reads, by owning module, plus the names nothing reads any more. Read this instead of searching process.env. Values are never stored here.
 tags: [environment, configuration]
 status: draft
 stale_after: 2027-03-31
@@ -22,9 +22,6 @@ sources:
     title: Mode-aware domain configuration modules
   - id: sales-intelligence-flags
     resource: src/config/domain/salesIntelligence.ts
-  - id: slimming-env
-    resource: docs/server-admin-slimming/evidence/INTEGRATION-SERVER.md
-    title: Slimming integration evidence (obsolete names from lanes S-AI, S-OUT, S-OBS)
 generated:
   by: process:docs-keeper
   at: 2026-11-17T17:00:00Z
@@ -32,7 +29,7 @@ generated:
 
 # Environment variables
 
-This is the inventory for `vantage-main-server`. Do not grep `process.env` to discover a name. **Values are never stored here**; "default" means the code default when the name is unset.
+This is the inventory for this server. Do not grep `process.env` to discover a name. **Values are never stored here**; "default" means the code default when the name is unset.
 
 Rebuilt on 2026-10-04 from the configuration code on branch `slim/server-admin` (`src/config/domain/**` and the few modules that own their own settings, listed in each section). A flag is on only when its trimmed value is the literal the row describes (usually `true`). "Required" means the process throws or refuses that feature when the value is blank at use time. "Secret" means never log or commit it.
 
@@ -99,17 +96,12 @@ The network POST lands on `mp~netlogonret`. The user POST lands on `mp~loginret`
 | `RINGCENTRAL_ACCOUNT_ID` | empty | no | Configured account: capture fallback, Accounts messages. |
 | `RINGCENTRAL_WEBHOOK_URL` | none | no | Public webhook URL for subscription create/renew. |
 | `RINGCENTRAL_NGROK_WEBHOOK_URL` | none | no | Local tunnel URL, only when the caller allows it. |
-| `RINGCENTRAL_DEV_DEBUG_TOKEN` | none | yes | Debug gate on the local webhook route. |
 | `RINGCENTRAL_WEBHOOK_ENABLED` | `true` | no | Run qualification on telephony webhooks. |
 | `RINGCENTRAL_CALL_LOG_SYNC_ENABLED` | `false` | no | Qualified-call Call Log sync cron. |
 | `RINGCENTRAL_ANALYTICS_RECONCILE_ENABLED` | `false` | no | Analytics reconcile cron (count-only). |
 | `RINGCENTRAL_CREATE_CALL_LEADS` | `false` | no | Insert real `call_leads`. |
 | `RINGCENTRAL_SHADOW_CALL_LEADS` | `false` | no | Write the shadow collection instead. |
-| `RINGCENTRAL_GRANOT_ADOPTION_ENABLED` | `false` | no | Adopt qualified calls onto Granot-created Call Leads. |
-| `RINGCENTRAL_WEBHOOK_CALL_LOG_VALIDATE` | `false` | no | Legacy diagnostic flag; finished Call Log confirmation is mandatory regardless of its value. |
 | `RINGCENTRAL_COLLECTION_MODE` | `test` | no | `production` or test-suffixed collections. |
-| `RINGCENTRAL_WEBHOOK_FILTER_MODE` | `account` | no | `per-number` or `account`. |
-| `RINGCENTRAL_DUPLICATE_WINDOW_HOURS` | `24` | no | Duplicate Lead window. |
 | `RINGCENTRAL_CALL_LOG_SYNC_LOOKBACK_MINUTES` / `_OVERLAP_MINUTES` / `_ROLLING_LOOKBACK_MINUTES` | `30` / `15` / `720` | no | Qualified-call sync window. |
 | `RINGCENTRAL_ANALYTICS_END_BUFFER_MINUTES` | `2` | no | Trims Analytics `timeTo`. |
 | `RINGCENTRAL_ROUTE_VALIDATION_MAX_AGE_MS` | `86400000` | no | Freshness of a validated inbound route. |
@@ -227,11 +219,11 @@ Twilio (`leadMessaging.ts`). The account SID, primary auth token, from number an
 | `DEPLOYMENT_COMMIT_SHA` | none | no | Same stamp for CLI deploys (`vercel deploy --prod -e DEPLOYMENT_COMMIT_SHA=...`). |
 | `GRANOT_LIFECYCLE_QUEUE_TOPIC` | `granot-lifecycle-events` in Vercel production, else `-dev` | no | Lifecycle queue topic. |
 
-Granot lifecycle flags (`granotLifecycle.ts`), each `true` or `false` if set: `GRANOT_LIFECYCLE_PROCESSING_ENABLED` (default `true`), `GRANOT_LIFECYCLE_SHADOW_MODE` (`true`), and the eight effect flags `GRANOT_LIFECYCLE_{LEAD_WRITES,LEAD_CREATION,BOOKING_CASES,BOOKING_COMMANDS,RELEASE_CASES,RELEASE_COMMANDS,REFERRAL_BOOKING,EMAIL}_ENABLED` (default `false`). Granot Health state (`granot_lifecycle_health_state`) has no environment settings; its windows and thresholds are code constants.
+Granot lifecycle flags (`granotLifecycle.ts`), each `true` or `false` if set: `GRANOT_LIFECYCLE_PROCESSING_ENABLED` (default `true`), `GRANOT_LIFECYCLE_SHADOW_MODE` (`true`), and the six effect flags `GRANOT_LIFECYCLE_{LEAD_WRITES,LEAD_CREATION,BOOKING_CASES,BOOKING_COMMANDS,REFERRAL_BOOKING,EMAIL}_ENABLED` (default `false`). Granot Health state (`granot_lifecycle_health_state`) has no environment settings; its windows and thresholds are code constants.
 
 ## Daily Operations, bookings and Granot CSV
 
-Daily Operations transport retired (2026-10-23): no runtime module constructs a Redis client or reads the Redis credentials. Existing `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN` and `KV_REST_API_URL` / `KV_REST_API_TOKEN` may remain configured during rollout; values are secrets and are not needed by Daily Operations. `getDailyOperationsRedis()` and `shouldPublishDailyOperationsRedis()` are compatibility helpers returning null/false. There is no environment flag that can re-enable this retired transport. The authenticated board uses a shared Mongo read view; see [efficiency specification](../daily-operations-efficiency/PROPOSAL.md) and [release runbook](../daily-operations-efficiency/RELEASE.md). The snapshot `redis.configured=false` field is legacy compatibility data, not a service-health probe.
+Redis is retired (2026-10-23) and its client was removed in December 2026. `UPSTASH_REDIS_*` and `KV_REST_API_*` may still be set in Vercel; the server does not read them.
 
 Booking reconciliation (`bookingReconciliation.ts`, `employeeBookingMatching.ts`): `BOOKING_RECONCILIATION_AUTO_REMATCH_ENABLED` (on unless `false`), `BOOKING_RECONCILIATION_AUTO_REMATCH_REASONS`, `BOOKING_RECONCILIATION_AUTO_REMATCH_DELAYS_MINUTES`, `BOOKING_RECONCILIATION_AUTO_REMATCH_BATCH_SIZE`, `EMPLOYEE_BOOKING_PUBLIC_THROTTLE_WINDOW_SECONDS`, `EMPLOYEE_BOOKING_PUBLIC_THROTTLE_PER_CLIENT_LIMIT`, `EMPLOYEE_BOOKING_PUBLIC_THROTTLE_GLOBAL_LIMIT`, `EMPLOYEE_BOOKING_AUTO_MATCH_POLICY_VERSION`, `EMPLOYEE_BOOKING_AUTO_MATCH_RULES`. Optional, not secrets.
 
@@ -243,7 +235,6 @@ Booking Job Number validation has **no environment variable**. Its mode is runti
 
 Read under `ops/` or the gitignored `scripts/`, never by the API process. Do not add them to the server's Vercel environment.
 
-- `ops/slimming/**` (one-time purge): `MONGO_URI`, `MONGO_DNS_SERVERS` and `BLOB_READ_WRITE_TOKEN` from the server `.env`, `MONGODB_URI` and `ADMIN_AUTH_DB_NAME` from the Admin `.env`.
 - `ops/quality/**` (developer quality checkpoints, local only):
   - `AGENT_QUALITY_CHILD`: set in model children.
   - `AGENT_QUALITY_HOME`, `AGENT_QUALITY_WORK`: state locations; tests override them.
@@ -252,18 +243,17 @@ Read under `ops/` or the gitignored `scripts/`, never by the API process. Do not
   - OS variables such as `LOCALAPPDATA`.
 
   `ANTHROPIC_API_KEY` is deliberately never passed to children. This is developer tooling, not a server AI pipeline.
-- `ops/cloud/mongodb-backup/`: `CLOUD_RUN_EXECUTION` and its own job configuration ([mongodb-backup.md](services/mongodb-backup.md)).
 - `ops/dev-server.ts`: `PORT`.
 
-## Retired by slimming
+## Names nothing reads any more
 
-The 2026-10 server/admin slimming removed every reader of the names below. Status 2026-10-04: the slim server is live (`6123f85e`) and the purge has run, but the [slimming ledger](../server-admin-slimming/LEDGER.md) does not yet record these deletions; [CUTOVER.md](../server-admin-slimming/CUTOVER.md) §10 deletes them after the +1 day recreation check (`BLOB_READ_WRITE_TOKEN` last). After the slim server deployment is **Ready** and its observation window has passed, the operator deletes them from the `vantage-movers-main-server` Vercel project (Production, Preview and Development). Never print values while doing it. Do **not** delete `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL` or `ALERT_EMAIL_REPLY_TO` (Admin invitations still use them) or `KV_REST_API_*` / `UPSTASH_*` (Daily Operations). Sources: [INTEGRATION-SERVER.md](../server-admin-slimming/evidence/INTEGRATION-SERVER.md), [S-AI.md](../server-admin-slimming/evidence/S-AI.md), [S-OUT.md](../server-admin-slimming/evidence/S-OUT.md), [S-OBS.md](../server-admin-slimming/evidence/S-OBS.md).
+No code reads the names below. If one is still set in the `vantage-movers-main-server` Vercel project, it can be deleted there; ask jbell first, and never print a value. Keep `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL` and `ALERT_EMAIL_REPLY_TO` (Admin invitations) and `KV_REST_API_*` / `UPSTASH_*` (Daily Operations).
 
 **OperationalEvents and alert email** (`config/domain/observability.ts`, deleted): `OBSERVABILITY_ENABLED`, `OBSERVABILITY_WRITE_MODE`, `OBSERVABILITY_COLLECTION_MODE`, `OBSERVABILITY_COLLECTION_PREFIX`, `OBSERVABILITY_EVENTS_COLLECTION`, `OBSERVABILITY_INCIDENTS_COLLECTION`, `OBSERVABILITY_NOTIFICATIONS_COLLECTION`, `OBSERVABILITY_REPORT_RUNS_COLLECTION`, `OBSERVABILITY_EVENT_MIN_LEVEL`, `OBSERVABILITY_CAPTURE_OWNER_EVENTS`, `OBSERVABILITY_CAPTURE_INFO_EVENTS`, `OBSERVABILITY_CAPTURE_HTTP_5XX`, `OBSERVABILITY_CAPTURE_AUTH_EVENTS`, `OBSERVABILITY_CAPTURE_ZIP_STATE_EVENTS`, `OBSERVABILITY_SLOW_REQUEST_MS`, `OBSERVABILITY_DETAILS_MAX_BYTES`, `OBSERVABILITY_BULK_BATCH_SIZE`, `EMAIL_PROVIDER`, `EMAIL_NOTIFICATIONS_ENABLED`, `EMAIL_NOTIFICATIONS_MODE`, `SENDGRID_TO_EMAIL`, `SENDGRID_DEVELOPER_TO_EMAIL`, `ALERT_EMAIL_MIN_LEVEL`, `ALERT_EMAIL_IMMEDIATE_LEVELS`, `ALERT_EMAIL_THROTTLE_MINUTES`, `ALERT_EMAIL_DAILY_DIGEST_ENABLED`, `ALERT_EMAIL_DAILY_DIGEST_CRON_TIME`, `ALERT_EMAIL_OWNER_EVENTS`, `ALERT_EMAIL_NEAR_WORTHY_DIGEST_EVENTS`. Test-only: `ALLOW_PRODUCTION_OBSERVABILITY_IN_TESTS`, `ALLOW_TEST_EMAIL_NOTIFICATIONS`, `ALLOW_TEST_OBSERVABILITY`.
 
 **Server AI, media and transcription:** `AI_GATEWAY_API_KEY`, `BLOB_STORE_ID`, `BLOB_STORE_NAME`, `SALES_INTELLIGENCE_MCP_ENDPOINT`, `SALES_INTELLIGENCE_MCP_API_SECRET`, `SALES_INTELLIGENCE_RUN_TOKEN_SECRET`, `SALES_INTELLIGENCE_EXTRACTION_MODEL`, `SALES_INTELLIGENCE_STT_MODEL`, `SALES_INTELLIGENCE_STT_CENTS_PER_SECOND`, `SALES_INTELLIGENCE_MEDIA_MAX_BYTES`, `SALES_INTELLIGENCE_ANALYSIS_V3`, `SALES_INTELLIGENCE_ANALYSIS_PRICING_VERSION`, `SALES_INTELLIGENCE_ANALYSIS_INPUT_CENTS_PER_MILLION`, `SALES_INTELLIGENCE_ANALYSIS_OUTPUT_CENTS_PER_MILLION`, `SALES_INTELLIGENCE_ANALYSIS_LIMITS_JSON`, `SALES_INTELLIGENCE_PERSONAL_LEDGER`, `SALES_INTELLIGENCE_LEGACY_CONVERSATION_FALLBACK_DISABLED`, `SALES_INTELLIGENCE_AI_MONTHLY_CEILING_CENTS`, `SALES_INTELLIGENCE_AI_PER_RECORDING_CEILING_CENTS`, `SALES_INTELLIGENCE_RETENTION_AUDIO_DAYS`, `SALES_INTELLIGENCE_RETENTION_TRANSCRIPT_DAYS`.
 
-**`BLOB_READ_WRITE_TOKEN`:** no server reader remains, but the one-time purge (`ops/slimming`) reads it from the local `.env` to back up and delete the `conversations/` Blob objects. Delete it from Vercel after the purge has run and its backup is verified.
+**`BLOB_READ_WRITE_TOKEN`:** nothing reads it. The one-time purge that did ran on October 4, 2026, and its tool was deleted on December 29. Delete the name from Vercel if it is still there.
 
 **Retired Sales Intelligence flags:** `SALES_INTELLIGENCE_{MEDIA_ENABLED,STT_ENABLED,EXTRACTION_ENABLED,EXACT_EVIDENCE_VERIFICATION,PROVIDER_READS,MOVE_ASSESSMENT,CITATION_HANDLES,CASE_FILE,OUTREACH_ENSURE,ATTENTION_MANIFEST,ATTENTION_V2,ATTENTION_EVOLUTION,LEAD_PROGRESS,PROGRESS_PLAN,PRIORITY5_CLOSURE,RECEIVER_ASSIGNMENT,OVERVIEW,TIMELINE_V2,LIVE_SSE}`.
 
@@ -273,6 +263,6 @@ The 2026-10 server/admin slimming removed every reader of the names below. Statu
 
 **Later, not with this deploy:** `SALES_INTELLIGENCE_SCOPED_KEY_NAME` and the Sales Intelligence entry inside `VANTAGE_SCOPED_API_KEYS` stay until no caller sends that key; the server refuses it meanwhile. Edit `VANTAGE_SCOPED_API_KEYS` by removing only that entry, never by replacing the whole value.
 
-**Not server names:** `SALES_INTELLIGENCE_SCOPED_API_KEY`, `SALES_INTELLIGENCE_API_BASE_URL`, `SALES_INTELLIGENCE_DATABASE` (and the MCP's own `SALES_INTELLIGENCE_RUN_TOKEN_SECRET`, `SALES_INTELLIGENCE_DEPLOYMENT_ID` copies) belonged to the retired `/api/intelligence-mcp` endpoint of the `vantage-movers-mcp` project. They are removed from that project per its [deploy skill](../../../.agents/skills/deploy-vantage-movers-mcp/SKILL.md). The server's own `SALES_INTELLIGENCE_DEPLOYMENT_ID` stays.
+**Not server names:** `SALES_INTELLIGENCE_SCOPED_API_KEY`, `SALES_INTELLIGENCE_API_BASE_URL`, `SALES_INTELLIGENCE_DATABASE` (and the MCP's own `SALES_INTELLIGENCE_RUN_TOKEN_SECRET`, `SALES_INTELLIGENCE_DEPLOYMENT_ID` copies) belonged to the retired `/api/intelligence-mcp` endpoint of the `vantage-movers-mcp` project. They are removed from that project per its deploy skill. The server's own `SALES_INTELLIGENCE_DEPLOYMENT_ID` stays.
 
 **Historical database tooling:** `HISTORICAL_IMPORT_BATCH_ID`, `HISTORICAL_IMPORT_RECONCILE`, `HISTORICAL_AGENT_REPAIR_DRY_RUN` were read only by the deleted local historical scripts.

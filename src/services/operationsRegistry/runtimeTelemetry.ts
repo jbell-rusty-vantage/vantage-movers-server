@@ -126,13 +126,6 @@ export function getRegistryRuntimeTelemetry(
   };
 }
 
-export function resetRegistryRuntimeTelemetryForTests(): void {
-  resolverStates.source = initialResolverState("direct_db");
-  resolverStates.cpl = initialResolverState("direct_db");
-  resolverStates.ringcentral = initialResolverState("snapshot");
-  compatibilityReads.clear();
-}
-
 function initialResolverState(mode: RegistryResolverMode): ResolverState {
   return {
     mode,

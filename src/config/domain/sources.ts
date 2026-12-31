@@ -10,8 +10,8 @@ import {
  *
  * This module deliberately holds no `process.env` reads so it can be
  * imported from tests, scripts, and validation without requiring runtime
- * env configuration. CPL values (the only previously env-derived per-source
- * fields) live in `./cpl.ts` and are looked up via `getCplForSource`.
+ * env configuration. Lead costs come from the dated CPL periods, resolved by
+ * `services/leads/leadCplResolution.ts`.
  */
 
 export const SOURCE_COMPANIES = [
@@ -44,8 +44,6 @@ export const CRM_SOURCE_LABELS = [
   "Main Site Inbounds",
   "Paid Overflow",
 ] as const;
-
-export type CrmSourceLabel = (typeof CRM_SOURCE_LABELS)[number];
 
 export const SOURCE_LABEL_TO_COMPANY = {
   "Main Site Forms": "main_site",
@@ -269,12 +267,4 @@ export function getCallLeadSourceCompanyLabel(sourceCompany: SourceCompany | str
     default:
       return sourceCompany;
   }
-}
-
-/** Granot CRM `label` for a saved form lead (source company + local move type). */
-export function getCrmFormLeadSourceCompanyLabel(
-  sourceCompany: SourceCompany,
-  local: LocalType,
-): CrmSourceLabel {
-  return getFormLeadSourceCompanyLabel(sourceCompany, local) as CrmSourceLabel;
 }

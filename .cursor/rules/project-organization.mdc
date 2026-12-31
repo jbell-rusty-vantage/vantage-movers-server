@@ -1,168 +1,43 @@
 ---
-description: Compact map of the Vantage main server structure and ownership boundaries
+description: Short map of the Vantage main server and who owns what
 alwaysApply: true
 ---
 
-# Vantage Movers Server Organization
+# Server map
 
-- `vantage-main-server` is the Vercel-hosted Express REST API. Production: `https://vantage-movers-main-server.vercel.app`.
-- Runtime code: `src/`. Tooling: `scripts/`. Architecture/schema notes: `docs/`.
-- Before changing write paths, identify `TEST_MODE`, selected Mongo DB, target Google Sheet env vars, and whether the code can touch CRM, Postman, Twilio, Drive, or production customer data.
+Express API on Vercel. Production: `https://vantage-movers-main-server.vercel.app`. MongoDB is the source of truth; Google Sheets, Granot, RingCentral and Twilio follow it.
 
-## API Launch Map
+**Find a route:** `pnpm routes <text>` lists the real routes with their login guard and `file:line`. Do not keep a route list by hand.
+**Find a rule:** `docs/knowledge/services/<service>.md`, or the "Find it fast" table in `AGENTS.md`.
 
-- **Entry:** `api/index.ts` re-exports `src/app.ts` (Express bootstrap, CORS, JSON 5mb, health/db, route mounts).
-- **Local dev:** `ops/dev-server.ts` (`pnpm dev` / `dev:local` / `dev:granot`).
-- `src/routes/` owns HTTP boundaries — keep thin: auth → Zod → service → response.
-- `src/routes/v1.routes.ts` is the main surface (public v1 + admin browse/search/export/analytics/registry + extension workflows). Mounted after most cron/webhook routes.
-- Before the `/api/v1` guard inside v1: `extension-auth.routes.ts` (`/api/v1/extension/auth/*`, no secret) and `google-drive-oauth.routes.ts` (mounted **inside** `v1.routes.ts`, not a separate `app.use`). OAuth callback is unguarded; other `/api/v1/admin/google-drive/*` routes attach per-route `requireApiSecret` + owner gate.
-- After the guard, Sales Intelligence first: `sales-intelligence-history.routes.ts` (MCP canonical history reads; broad secret or signed-in user, never the scoped key), `sales-intelligence-boundary.routes.ts` (flag + Owner + scope boundary) and `sales-intelligence-admin.routes.ts` (Owner-only Numbers and RingCentral Accounts: numbers, attachments, reps, nudges, coverage, settings, live SSE; see [`number-activity-reads.md`](../../docs/knowledge/services/number-activity-reads.md)). Then `ringcentral-registry.routes.ts` (`/api/v1/admin/ringcentral/inbound-routes*`), `granot-lifecycle-admin.routes.ts` (`/api/v1/admin/granot-lifecycle/*`, plus Owner-only `GET /api/v1/admin/bookings/:bookingId/connect-lead-candidates` and `POST .../connect-lead`; the receipt list `GET .../receipts` and Live Events SSE `GET .../receipts/live` were retired in the 2026-10 slimming and return 404), `daily-operations-admin.routes.ts` (Owner-only Daily Operations snapshot / events / live SSE / rebuild — pointer [`daily-operations.md`](../../docs/knowledge/services/daily-operations.md)), `job-number-timeline-admin.routes.ts` (`GET /api/v1/admin/job-number-timeline` and `GET .../recent-official-bookings`), and `extension-users-admin.routes.ts` (Owner-only `GET/POST /api/v1/admin/extension-users`), and `admin-invite-email-internal.routes.ts` (signed-Owner `POST /api/v1/internal/admin-invite-email`).
-- Separate admin routers mounted from `src/app.ts` (still under `/api/v1/admin/...`, with `requireApiSecret`):
-  - `granot-automation.routes.ts` — Granot HTTP automation (mounted **before** v1)
-  - `reporting.routes.ts` — reporting definitions/destinations/runs (after v1)
-- Cron/webhook mounts from `src/app.ts` (before v1): RC webhooks (`/api/webhooks/ringcentral`, `/api/webhooks/ringcentral-local`, `/api/dev/ringcentral/*`), Granot webhooks (`/api/webhooks/granot/{lead-created,priority-updated,booking-status-changed}`), RC crons (`ringcentral-call-log-sync`, `ringcentral-analytics-reconcile`), booking-reconciliation rematch, sheet-sync drain, lead-messaging drain, CPL-corrections drain, Twilio status/voice, reporting crons (`reporting-delivery-heartbeat`, `reporting-health-scan`, `reporting-cleanup-janitor`, `reporting-test-artifact-janitor`), Granot automation heartbeat, Estimates in Process cron (`/api/cron/granot-estimates-in-process`, `0 * * * *`, admission follows the [New York schedule](../../docs/knowledge/services/granot-http-collector.md)), Granot lifecycle drain (`/api/cron/granot-lifecycle-drain`), Daily Operations close (`/api/cron/daily-operations-close`), Sales Intelligence crons (`sales-intelligence-{job-recovery,attachment-refresh,call-log-reconcile,call-log-sweep,directory-sync,nudge-repair,retention,webhook-subscription}`). The notification-digest cron and the AI/media/Outreach crons were retired in the 2026-10 slimming.
-- `app.ts` also calls `registerReportingStage4Foundation()` at Express bootstrap. Queue consumers do not inherit this — they must re-register foundations themselves.
-- **Queue consumers** (`api/queues/`): `sheet-sync-consumer`, `lead-messaging-consumer`, `reporting-consumer`, `granot-automation-consumer`, `granot-lifecycle-consumer` (`granot-lifecycle-events*`, `{ receipt_id }` only), `sales-intelligence-consumer` (`sales-intelligence-events*`, `{ job_id }` only; retained stages only, a late retired-stage job is terminalized as `retired`). Mongo remains the durable work source; the consumer is a wake-up.
-- `src/validation/` — Zod schemas (`v1.validation.ts` barrel + `src/validation/v1/` + reporting validators).
-- `src/models/` — runtime Mongoose schemas (`snake_case`); Google Sheets projections produce Title Case columns. `GranotObservationReceipt` lives here; collection `granot_webhook_receipts` is retained. `GranotObservation` lives here; collection `granot_observations`. `SynchronizationDecision`, `GranotLifecycleActivation`, and `GranotRecordLink` are Unit 07 evidence/current-state models. `GranotBookingReconciliationCase` and the separate `GranotReleaseReconciliationCase` are append-only owner-work/evidence models; neither is an official Booking or Cancellation. `GranotLifecycleHealthState` (`granot_lifecycle_health_state`) holds the bounded Health counters, last runs and alert state. `DailyOperationsDay` and `DailyOperationsEvent` are the Mongo book for Daily Operations (pointer [`daily-operations.md`](../../docs/knowledge/services/daily-operations.md)).
-- `src/config/domain/` — mode-aware domain config; re-exported by `src/config/domain.ts` **except** `reporting.ts` (import `./domain/reporting` directly). Prefer focused modules over scattering `process.env`. `granotLifecycle.ts` owns the ten centralized lifecycle flags (processing/shadow default true; all eight effect flags stay false).
-- `src/db.ts` — shared Mongo helper; preserve `TEST_MODE` DB boundary.
-- `src/middleware/` — `requireApiSecret` / `requireVantageAuth`, `requireGranotWebhookSecret`, HTTP logging.
-- `src/auth/extension/` — Granot extension login, JWT, password hashing, `ExtensionUser`.
+| Path | Owns |
+| --- | --- |
+| `api/index.ts`, `src/app.ts` | Starts the app and mounts every router. Webhooks and crons are mounted before the `/api/v1` login guard |
+| `api/queues/` | Six queue consumers. A message only wakes a worker; the work itself is in Mongo |
+| `vercel.json` | Cron times, queue triggers and function limits |
+| `src/routes/` | HTTP only: check the caller, validate with Zod, call a service, answer |
+| `src/validation/` | Zod schemas. `v1.validation.ts` re-exports `v1/` |
+| `src/services/<domain>/` | Business rules and side effects. Import from the folder, not from old top-level files such as `v1.service.ts` |
+| `src/models/` | Mongoose schemas (`snake_case`) |
+| `src/config/domain/` | Settings and constants. Read env vars here, not in services |
+| `src/db.ts` | The Mongo connection. Keep its `TEST_MODE` database boundary |
+| `ops/` | Operator tools and local proofs. `scripts/` is local and not committed, except the OKF tools |
 
-## Auth Surface
+## Services
 
-| Mechanism | Scope |
-|-----------|--------|
-| `x-api-secret` → extension Bearer (Owner on data routes; default-deny for non-owner. Customer Service and leftover Employee only on `POST /api/v1/tariff-adjustments`; Sales is 403 on every protected route) → scoped keys (`VANTAGE_SCOPED_API_KEYS`) | Protected `/api/v1/*` after extension mount. Sets `req.vantageAuth`: `secret` \| `scoped_key` \| `user`. Scoped keys may also constrain Source Company + Source Granularity. |
-| Extension auth (unguarded) | `/api/v1/extension/auth/{login,refresh,me,logout}` |
-| Admin proxy actors | Trusted `x-vantage-admin-*` (+ optional HMAC). Registry/source/CPL/RC/granot/booking-recon/extension-users owner gates use `requireRegistry*Actor` patterns |
-| Google Drive owner gate | Drive OAuth/Picker admin routes |
-| Employee booking | Secret-only; submit also needs `x-public-client-key-hash` |
-| Cron | Bearer or `x-cron-secret` |
-| Granot / Twilio / RingCentral webhooks | Their own secret/signature validators |
+- **Leads:** `leads`, `leadSourceCompanies`, `cpl`, `enrichment`, `reconciliation`, `search`
+- **Sales:** `bookings`, `cancellations`, `customers`, `employeeBookings`, `bookingCompare`, `agents`, `catalog`, `tariff`
+- **Granot:** `crm` posts our quotes to Granot. `granotHttpCollector` reads Granot on a schedule. `granotLifecycle` turns what Granot tells us into decisions. `granotHistory` archives old evidence
+- **RingCentral:** `ringcentral` turns qualified calls into Call Leads. `numberActivity` records every call and text. `salesIntelligence` holds number identity and Owner tools
+- **Outreach Desk:** `salesOutreach`
+- **Sheets:** `sheetSync` queues the work and `googleSheets` writes it
+- **Owner screens:** `admin`, `analytics`, `insights`, `today`, `dailyOperations`, `jobNumberTimeline`, `systems`, `operationsRegistry`
+- **Shared:** `domainCommands` (one transaction, one receipt, one change log per write), `durableWork` (leases, checksums, actors), `cloudStorage`, `validatedRetirement`, `errors`
 
-Do not bypass the v1 auth guard for new data endpoints.
+## Before you change a write
 
-## Services by Domain
-
-Prefer `src/services/<domain>/` imports over legacy barrels (`v1.service.ts`, `*Search.service.ts`, enrichment/reconciliation/crm/googleSheets top-level barrels).
-
-### Core
-- `leads/` — Form/call CRUD, duplicates, source match, location enrichment, CPL snapshot via `leadCplResolution.ts`, trusted Ingestion Origin + immutable ingested snapshots via `leadIngestionProvenance.ts`. Models: `FormLead`, `CallLead`
-- `leadSourceCompanies/` — legacy embedded source-company document helpers and CPL reads; admin writes go through `operationsRegistry/`. Lead write paths still call this via `leads/leadSourceCompany.ts`.
-- `bookings/` — Booked CRUD, from-source, referral/leadless, mirrors. Model: `BookedLead`
-- `cancellations/` — Cancelled CRUD + sheet mirrors. Model: `CancelledLead`
-- `customers/` — Customer CRUD/upsert. Model: `Customer`
-- `agents/` — Receiver-agent CRM username attribution. Model: `Agent`
-- `catalog/` — Admin agents/merchants catalog
-- `cpl/` — CPL rate reads (schedules/corrections live in ops registry)
-- `testimonials/`, `movingCarriers/` — Testimonials + carrier admin. Moving Carrier may store a Granot Carrier Code.
-- `tariff/` — Append-only tariff adjustment rows to `TARIFF_SHEET_ID` / `Master`. Carrier is the Moving Carrier name and DOT for the Granot Carrier Code. Not Sheet Sync.
-- `search/` — Extension browse/search for form/call leads
-- `extensionUsers/` — Owner-only Admin Dashboard create/list of Extension User logins. Model: `ExtensionUser`. Service: [`extension-users.md`](../../docs/knowledge/services/extension-users.md)
-- `errors/` — `AppError`, codes, registry error shapes
-
-### Extension & Granot
-- `enrichment/` — Call-lead enrichment preview/sync from Granot Follow Up rows
-- `reconciliation/` — Booked call-lead reconciliation from Granot Booked Jobs rows
-- `granotWebhooks/` — Compatibility adapter only; webhook capture implementation lives in `granotLifecycle/capture`
-- `granotHttpCollector/` — HTTP session collector + automation runs/sources/workflows. Approved apply captures `granot_http_automation` receipts and enters `claimAndProcessOrPoll`. Preview matching stays guidance-only. See `docs/knowledge/services/granot-http-collector.md`.
-- `granotLifecycle/` — Shared lifecycle vocabulary, receipt evidence helpers, webhook capture, channel-neutral operation-ID capture, Owner extension apply (`extensionApply.ts`), HTTP automation apply (`automationApply.ts`), receipt-ID queue wake-up publisher, callable Observation normalization (`normalization.ts`), fail-closed source-policy/gate evaluation (`sourcePolicy.ts`), read-only source-scoped identity (`identity.ts`), desired-state planner (`leadDesiredState.ts`, `granotTemporal.ts`), channel-neutral processor (`processor.ts`, `operations.ts`, `projections.ts`, `creatingObservation.ts`), the Unit 08 claim/drainer (`drainer.ts`), the Unit 09 revision CAS primitive (`aggregateRevision.ts`), trusted Granot create validators (`trustedLeadCreateValidation.ts`), matched-Lead command (`synchronizeLeadFromGranot.ts`), authorized create-if-missing command (`createLeadFromGranot.ts`), Booking-case open/refresh (`bookingReconciliation.ts`), explicit no-Lead Referral Booking command (`referralBooking.ts`), separate Release-case open/refresh (`releaseReconciliation.ts`), gated Owner Booking commands (`bookingConfirmation.ts`, `bookingOwnerCommands.ts`, `connectBookingToLead.ts`, `connectLead.ts`), gated Owner Release commands (`releaseOwnerCommands.ts`), and bounded Health state (`healthState.ts`, collection `granot_lifecycle_health_state`; replaced the OperationalEvents reads). Receipt search and live receipt SSE were retired in the 2026-10 slimming. Webhook capture still does not invoke the processor; extension and automation apply capture then call `claimAndProcessOrPoll`. The processor consumes identity and the planner; post-activation live Booking/Release evidence may enter only its separately gated case module. Automatic reconciliation never creates official facts; only an explicit gated Owner command may do so. Queue/cron/requeue enter the same fenced claim service. Lifecycle Booking/Release-case indexes are handled by `scripts/migrations/granot-lifecycle-indexes.ts`. Checked-in effect/creation/case/command flags stay false.
-- `crm/` — Outbound Granot form-lead submit (invoked from lead write paths). Independent of webhook capture.
-
-### Integrations
-- `googleSheets/` + `sheetSync/` — Sheets client/projections + write-behind outbox/drainer/queue
-- `googleAuth/` — Service-account credential loading
-- `googleDriveOAuth/` — Owner OAuth connection, picker, folders, managed tabs, token encryption
-- `googleMaps/` — Geocoding health
-- `leadMessaging/` — Twilio SMS confirmation (Eastern quiet-hours Message Scheduling) + voice helpers + queue
-- `operationalWorkbooks/` — Registered operational spreadsheet IDs/masks
-
-### RingCentral
-- Sales Intelligence keeps deterministic Number Activity only: `numberActivity/` (capture projection, Call Log reconcile/refresh/sweep, webhook fan-out and recovery, directory sync, Number search/detail/timeline, rebuild, queue dispatch) and `salesIntelligence/` (`attachment/`, `repIdentity/`, `nudges/`, `history/`, `review/`, jobs, policy/settings, retention, live SSE, Owner coverage). Services: [`number-activity-capture.md`](../../docs/knowledge/services/number-activity-capture.md), [`number-activity-reads.md`](../../docs/knowledge/services/number-activity-reads.md). Recording media, transcription, analysis, Move assessment, Outreach/Attention and the AI budget were removed in the 2026-10 slimming; there is no server LLM or media code.
-- Routes are HTTP/cron boundaries only. Logic lives in `ringcentral/`: auth/client, webhook capture, candidates, Call Log sync, analytics reconcile, duplicate detection, call-lead ingest. `call-log-sync-state.store.ts` owns the singleton Call Log cursor plus its five-minute owner-fenced run lease (Mongo, not the cron trigger, elects the winner) and `ringcentral-metrics.ts` owns the Section 33 RingCentral metrics. `ringcentral-cron.routes.ts` exposes `createRingCentralCronRouter(deps)` for tests and maps lease contention to a bounded skip.
-- Operations Registry inbound-route snapshot owns runtime inbound-number → source attribution. `call-lead-sources.ts` is migration/test seed only — do not import it at runtime. `ringcentral-call-lead-ingest.service.ts` is the shared promotion path — do not create RC call leads from routes/scripts directly.
-- `ringcentral-config.ts` is the single source for RC env toggles and write posture.
-
-### Admin / analytics / registry
-- `admin/` — Production-only browse/detail/export for the four Lead/Booking/Cancellation resources, search/facets, sheet-sync admin (see [`admin-search.md`](../../docs/knowledge/services/admin-search.md)). `adminScope.service.ts` returns the production models; a retired `historical`/`combined` scope is a 400.
-- `analytics/` — `summary` (daily Owner report) and `overview` (Today › Money), production only. The other reports and the analytics CSV export were retired on 2026-12-18; live Insights is `insights/`.
-- `dailyOperations/` — After-commit Daily Operations writer, snapshot (`snapshot.ts` reads three New York day documents: today, yesterday, day before), events page, live SSE, rebuild, close. Mongo is the book; Redis is a doorbell. Owner reads do not mutate. Pointer: [`daily-operations.md`](../../docs/knowledge/services/daily-operations.md). Contract: [`daily-operations-specification.md`](../../docs/daily-operations/daily-operations-specification.md).
-- `operationsRegistry/` — Agents/merchants/sources/granularities/label mappings/CPL schedules+corrections/RC inbound routes + Granot CRM source lifecycle Registry commands + Owner Granot create / lead-source setup / lead-source projection + change audit
-
-### Reporting / automation / durable
-- `reporting/` — Definitions, revisions, previews, runs, deliveries, destinations; Google adapters; queue worker; live harness/janitor
-- `employeeBookings/` — Public employee booking submit + admin booking-lead reconciliation cases
-- `domainCommands/` — Transaction-owning canonical command executor + existing write adapters + append-only `EntityChange`. See [`domainCommands.service.md`](../../docs/knowledge/services/domain-commands.md). Granot Lead plus Owner Booking/Release commands are registered; Referral remains unavailable. Checked-in effect flags stay false.
-- `durableWork/` — Leases, checksums, actors, checkpoints for long-running jobs
-
-## Admin Route Groups (`/api/v1/admin`)
-
-- **Discovery:** `search`, `facets`
-- **Catalog/people:** `catalog/agents|merchants`, `agents`, `merchants` (+ activation/dependencies). `GET /api/v1/admin/agents` and `/:id` serve the Agent catalog (`{ items }`) for the Operations Registry and reject a retired `database_scope`. There is no Agents or Customers browse resource.
-- **Sources/CPL:** `source-companies`, `source-granularities`, `source-resolution/preview`, `source-label-mappings`, `POST granot-crm-sources`, `cpl-rates`, `cpl/snapshot|simple-schedule`, CPL periods/commands, `cpl-corrections*`
-- **Browse + CSV:** `form-leads`, `call-leads`, `booked-leads`, `cancelled-leads` (+ `exports/{resource}.csv`).
-- **Analytics:** `analytics/summary`, `analytics/overview`
-- **Ops tooling:** `sheet-sync/*` (Owner-only `POST .../contains` live Master Sheet check; Admin may `POST .../retry`), `google-maps/geocoding-health`, `lead-messages/*`, `testimonials` (+ `reviewer-names`), `moving-carriers` (+ `import`)
-- **Booking recon:** `booking-lead-reconciliations/*`
-- **Registry:** `operations-registry/{overview,health,changes,lead-sources,lead-source-setups}`
-- **RingCentral:** `ringcentral/inbound-routes*`
-- **Google Drive:** `google-drive/*` (router file nested in `v1.routes.ts`)
-- **Reporting:** `reporting/{catalog,destinations,definitions,draft,runs}` (separate `app.use` router)
-- **Granot automation:** `granot-automation/runs/*`, `granot-automation/runs/sources`, `granot-automation/run-groups`, `granot-automation/runs/worker` (separate `app.use` router, before v1)
-- **Granot lifecycle:** mutations `activation` / `receipts/:id/requeue` / Owner `booking-cases/:id/{confirm-booking,update-booking,no-action}` / Owner `POST /api/v1/admin/bookings/:bookingId/connect-lead`; protected reads `granot-lifecycle/cases`, `cases/:case_id`, Owner-only `cases/:case_id/candidates` and `cases/:case_id/creating-observation`, Owner-only `GET /api/v1/admin/bookings/:bookingId/connect-lead-candidates`, `jobs/:normalized_job_no`, `leads/:lead_model/:lead_id/lifecycle`, and Owner/Admin `operations/health` (Mongo-backed DTO from `projectGranotLifecycleHealth`; focused router mounted after the `/api/v1` guard; routes remain policy-free)
-- **Daily Operations:** Owner-only `GET /api/v1/admin/daily-operations` (snapshot — loads today, yesterday, and the day before; additive `day_before`, pace `day_before` / `day_before_by_now`, `webhooks.*.day_before`, `companies[].day_before_total`, `hourly.day_before`; a missing day is `null`), `GET .../events`, `GET .../live` (SSE), `POST .../rebuild` (open day). Cron `ALL /api/cron/daily-operations-close`. No mutations from reads. Pointer: [`daily-operations.md`](../../docs/knowledge/services/daily-operations.md). Contract: [`daily-operations-specification.md`](../../docs/daily-operations/daily-operations-specification.md).
-- **Job Number timeline:** Owner-only `GET /api/v1/admin/job-number-timeline?job_no=` (optional `source_granularity_id`, `source_company_id`). Envelope `{ ok, data: JobTimelineAssembleResult }`. Route is authorize → validate → `createJobNumberTimelineModule({ loader }).read` → respond. Unhandled 500 is `{ ok: false, error: "Internal error" }` and does not echo `error.message`. Does not use `projections.ts` or `GranotTimelineEntry`. Separate Owner-only `GET /api/v1/admin/job-number-timeline/recent-official-bookings` is registered first on the same router and returns at most three official Booking Job Numbers (`job_no` + `booked_at`) via `recent-official-bookings.ts` — not `module.read`, not a catalog. CLI (typed module only, no extra HTTP route): `render`, `discover`, and read-only count-stable `proof`. Primary code: `src/services/jobNumberTimeline/`. Enhancement workspace: [`docs/job-number-timeline/README.md`](../../docs/job-number-timeline/README.md). Service: [`job-number-timeline.md`](../../docs/knowledge/services/job-number-timeline.md).
-- **Extension Users:** Owner-only `GET /api/v1/admin/extension-users` and `POST /api/v1/admin/extension-users` (`{ email, password, role }` where create `role` is `owner`, `sales`, or `customer_service`; `employee` cannot be created). Admin `403`. Does not create an Agent. Login stays `POST /api/v1/extension/auth/login`. Service: [`extension-users.md`](../../docs/knowledge/services/extension-users.md).
-
-`database_scope` is transitional: omitted or `production` only; `historical`/`combined` return 400 before Mongo is touched (the historical database was retired in the 2026-10 slimming). No admin delete routes for core leads/bookings/customers — use public v1 writes so sheet sync stays owned by domain services.
-
-Public v1 extras (still behind the v1 guard unless noted): `POST /api/v1/leadless-bookings`, `POST /api/v1/employee-booking-{options,submissions}` (secret + `x-public-client-key-hash` on submit), `POST /api/v1/form-leads/granot-match`, `POST /api/v1/tariff-adjustments` (Owner or Customer Service Bearer; legacy Employee still allowed on this route only; Sales is 403).
-
-## Config Domain Modules (`src/config/domain/`)
-
-`constants`, `sheets`, `sources`, `cpl` / `cplRateDefinitions`, `runtime`, `googleAuth`, `googleDriveOAuth`, `googlePicker`, `sheetSync`, `granotWebhook` (secret + env-scoped lifecycle queue topic/publish guard), `granotLifecycle` (ten processing/shadow/effect flags), `mail` (SendGrid transport for Admin invitations), `salesIntelligence` (retained CSI flags, job stages, nudge and retention settings), `tariff` (`TARIFF_SHEET_ID` / `Master` headers), `granotCarrierCodes`, `leadMessaging` (`getLeadMessagingCredentials()` includes optional `messagingServiceSid` from `TWILIO_MESSAGING_SERVICE_SID`; overnight scheduling stays off unless `LEAD_MESSAGING_QUIET_HOURS_ENABLED=true`; Granot create-if-missing confirmation SMS stays off unless `GRANOT_LEAD_CREATED_SMS_ENABLED=true`), `employeeBookingMatching`, `bookingReconciliation`, `dailyOperations` (doorbell client + collection names; never log tokens), `reportingLiveTest` — barrel-exported via `domain.ts`.
-
-**`reporting`** — delivery limits/flags; import `./domain/reporting` directly (not in barrel).
-
-## Cross-Cutting Write Flow
-
-Typical mutating path:
-
-1. Validate (route Zod + service guards).
-2. Persist Mongo (often transactional when sheet sync is involved).
-3. Enqueue/schedule Google Sheet sync (`schedule*SheetSync`, `runSheetSyncWrite`, `persistSheetSyncIntent`).
-4. Optionally CRM submit, customer upsert, CPL recompute/correction, lead messaging, structured logger events, or domain commands (ingest/automation).
-
-Trace downstream targets before editing a write path.
-
-## Script Launch Map
-
-Run via `package.json` so `.env` + `tsx` stay consistent.
-
-| Folder | Owns |
-|--------|------|
-| `ops/cloud/mongodb-backup/` | Production Cloud Run Job package for daily `vantagemovers` `mongodump` to `gs://vantage-mongodb-backups-496816`. Service: [`mongodb-backup.md`](../../docs/knowledge/services/mongodb-backup.md). Playbook: [`docs/mongodb-backup-automation/README.md`](../../docs/mongodb-backup-automation/README.md). Not `scripts/dev_ops/`. |
-| `scripts/api/` | HTTP hits against this server (`pnpm api:hit`, `vantageApi.ts`) using `VANTAGE_API_SECRET` → `x-api-secret`. Production host and route catalog: `rules/production-url.mdc`. Skill: `.cursor/skills/hit-vantage-api/` |
-| `scripts/dev_ops/` | Personal/admin DB ops, patches, Twilio, nested Google Sheets/Apps Script/Postman/RingCentral probes — treat as potentially destructive |
-| `scripts/granot-automation/` | Local run + seed sources (`pnpm granot:*`) |
-| `scripts/reporting/` | Live Google harness + artifact janitor (`pnpm reporting:*`) |
-| `ops/slimming/` | Server/admin slimming inventory and the one-time purge (`policy.ts`, `inventory.ts`, `purge.ts`, `deletion-manifest.json`). Runbook: [`docs/server-admin-slimming/DATA-AND-STORAGE.md`](../../docs/server-admin-slimming/DATA-AND-STORAGE.md). |
-| `scripts/migrations/` | Ops-registry seed/backfill/RC migrations (`pnpm migrations:*`) and Granot lifecycle receipt/source-registry/index plus owner-gated operator scripts (`pnpm migration:granot-lifecycle:*`, `pnpm migration:granot-crm-source-outbound-sms`, `pnpm migration:granot-crm-source-sms-best-relocation`, `pnpm migration:lead-message-lead-ref`, `pnpm migration:extension-user-roles-sales-backfill`; commands in `scripts/migrations/README.md`) |
-| `scripts/prototypes/granot-lead-lifecycle/specs/` and `delivery/` | Retained Granot lifecycle contract, traceability, unit history, and certification evidence; executable prototype commands were retired in Unit 33 |
-| `scripts/prototypes/job-number-timeline/` | Read-only typed Job Number owner chain. CLI modes are `render --job-no`, `discover`, and `proof` (read-only, masked, count-stable; `pnpm prototype:job-number-timeline`, `pnpm test:prototype:job-number-timeline`). Default DB `testvantagemovers`; production reads require `--confirm-production-db=vantagemovers`. No Mongo, Sheet, or CRM writes. After JTE-01 the CLI adapts over `src/services/jobNumberTimeline/`; do not add new runtime behavior here. Enhancement pack: `docs/job-number-timeline/`. |
-| `scripts/output/` | Generated artifacts (not runtime) |
-| Root one-offs | `dev-server.ts`, `generate-granot-webhook-secret.ts`, `test-setup.ts`, `dump-operations-name-link-inventory.ts` (`pnpm ops:dump-name-link-inventory`), `ingest-moving-carriers.ts` (`pnpm db:ingest-moving-carriers`), `seed-granot-carrier-codes.ts` (`pnpm db:seed-granot-carrier-codes`; live stamp needs `--apply`), `prove-tariff-append.ts` (`pnpm prove:tariff-append`), `test-create-google-spreadsheet.ts` |
-| `scripts/dev_ops/twilio/`, `scripts/dev_ops/ping-db.ts` | `pnpm twilio:*` (incl. `twilio:schedule-sms` to list Messaging Services, dry-run the quiet-hours plan, or create a scheduled message), `pnpm db:ping` |
-| `scripts/dev_ops/ringcentral/` | Manual RC diagnostics/webhook runners and API probes — invoke with `tsx` + `.env`; **no** `pnpm ringcentral:*` scripts in `package.json`. Skill: `.cursor/skills/ringcentral-api/` |
-
-Keep reusable runtime logic in `src/services/`; scripts should call services, not reimplement them.
-
-## Working Rules
-
-- Preserve workflow boundaries: form/call/book/cancel/customer, sheet sync, RC ingest, extension enrich/recon, Granot webhooks (receipt capture + drain; no official Lead/Booking writes), Granot HTTP automation, ops registry, reporting, employee booking/recon, lead messaging, Sales Intelligence Number Activity — separate concerns even when they share models.
-- Prefer focused modules inside existing domain folders over growing `v1.routes.ts` or broad orchestration files.
-- Mongo is source of truth; Sheets/CRM/S3/Twilio/Drive/reporting destinations are mode-aware side effects that need safe identifiers and logging.
-- Registry/source/CPL/RC-route/granot mutations need trusted owner actors when that gate already exists.
-- After runtime TS changes: `pnpm test` and `pnpm typecheck` when practical.
+1. Know the database (`TEST_MODE`), the target sheets, and whether it can post to Granot, text a customer or touch production.
+2. Keep the order: validate, save in Mongo, queue the sheet job in the same transaction, then other side effects after commit.
+3. Never add an `/api/v1` data route outside `requireApiSecret`. Owner edits also need a signed Owner actor.
+4. Call Leads come only from RingCentral qualification. Do not create them from routes or scripts.
+5. Run `pnpm typecheck` and `pnpm test`, and update the matching service doc if behavior changed.

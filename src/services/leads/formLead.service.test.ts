@@ -178,29 +178,42 @@ test("beginFormLeadRemoval tombstones queued Sheet Sync with the Duplicate Lead 
     },
   });
 
+  const deliveryUpdates: unknown[][] = [];
+  mongoose.connection.useDb = (() => ({
+    models: { FormLead },
+    model: () => ({ updateOne: async (...args: unknown[]) => { deliveryUpdates.push(args); } }),
+  })) as unknown as typeof mongoose.connection.useDb;
+
   const removed = await beginFormLeadRemoval(LEAD_ID, false, { now: new Date() });
 
   assert.equal(erased, true);
+  assert.equal(deliveryUpdates.length, 1);
   assert.equal(tombstone?.duplicate, true);
   assert.equal(tombstone?.mongo_id, LEAD_ID);
   assert.equal(removed.mutations.some((mutation) => mutation.deleted === true), true);
   assert.equal(typeof removed.finalize, "function");
 });
 
-test("completeFormLeadIngestion skips CRM and Form Fill owner events for a Duplicate Lead", async () => {
+test("completeFormLeadIngestion posts a Duplicate Lead to Granot and skips Form Fill owner events", async () => {
   process.env.SHEET_SYNC_MODE = "disabled";
   const pending = pendingIngestion({
     duplicate: true,
     cplStatus: "resolved",
     jobs: [formLeadCreateJob()],
   });
+  pending.shouldPostToGranot = true;
+  pending.crmLabel = "TBM Prime Forms";
 
-  const result = await completeFormLeadIngestion(pending);
+  const posted: string[] = [];
+  const result = await completeFormLeadIngestion(pending, async (_lead, label) => {
+    posted.push(label);
+    return { status: "synced", response: "1234,15,DUPLICATE,1,1" };
+  });
 
-  assert.equal(result.crm_sync_status, "skipped");
+  assert.deepEqual(posted, ["TBM Prime Forms"]);
+  assert.equal(result.crm_sync_status, "synced");
   assert.equal(loggedKeys.includes("lead.form.duplicate_detected"), true);
   assert.equal(loggedKeys.includes("lead.form.call_leads_marked_form_fill"), false);
-  assert.equal(loggedKeys.includes("crm.form_lead.submit.skipped"), true);
   assert.deepEqual(capturedFactKinds(), ["form_lead.duplicate"]);
 });
 

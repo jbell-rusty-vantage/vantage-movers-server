@@ -17,6 +17,7 @@ import type {
 } from "../../validation/v1.validation";
 import { V1ServiceError } from "../v1ServiceError";
 import { bestRelocationImportLeadFilter } from "./bestRelocationImportGuard";
+import { bookingSourceGranularity, resolveBookingSourceLabel } from "./bookingSource";
 import {
   applyLeadChangeStamp,
   BOOKING_SOURCE_RESOLVER_ACTOR_ID,
@@ -24,6 +25,18 @@ import {
   loadLeadSnapshot,
   systemLeadChangeContext,
 } from "../domainCommands/leadChangeEmission";
+
+/**
+ * The Owner names a booking's source by one of our labels (`crm_label`), usually to follow Granot. `source` keeps
+ * the company slug, like the other granularity writers; the lead keeps its own company (decision D7).
+ */
+export async function resolveOwnerSourceOverride(label: string, tx: { session?: ClientSession; now: Date }) {
+  const resolved = await resolveBookingSourceLabel(label, tx.session);
+  return {
+    source: resolved.company.company_slug as string,
+    source_granularity: bookingSourceGranularity(resolved, "owner_override", tx.now),
+  };
+}
 
 /** Resolve an existing booking source by ID or import job/phone. A missing Call Lead requires reconciliation. */
 export async function resolveBookingSourceLead(

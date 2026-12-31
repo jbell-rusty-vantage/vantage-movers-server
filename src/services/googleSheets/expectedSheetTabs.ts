@@ -9,7 +9,7 @@ import {
   SHEET_SYNC_ENTITY_MODELS,
   SHEET_TAB_NAMES,
 } from "../../config/domain";
-import { noSyncAppliesToNormalTabs } from "../sheetSync/noSyncLead";
+import { isLeadSheetExcludedCall, noSyncAppliesToNormalTabs } from "../sheetSync/noSyncLead";
 
 export const SHEET_CONTAINS_ENTITY_MODELS = SHEET_SYNC_ENTITY_MODELS;
 export type SheetContainsEntityModel = (typeof SHEET_CONTAINS_ENTITY_MODELS)[number];
@@ -40,7 +40,7 @@ export type SheetContainsTabRef = {
   role: "expected" | "sibling";
 };
 
-export type SheetContainsSkipReason = "created_on_unmatched" | "no_sync" | "missing_call_qualification";
+export type SheetContainsSkipReason = "created_on_unmatched" | "no_sync" | "missing_call_qualification" | "excluded_number";
 
 export type SheetContainsTabPlan = {
   expected: SheetContainsTabRef[];
@@ -151,6 +151,9 @@ export function planExpectedSheetTabs(
       return { expected, siblings };
     }
     case "CallLead": {
+      if (isLeadSheetExcludedCall(flags)) {
+        return { expected: [], siblings: [], skipReason: "excluded_number" };
+      }
       if (flags.created_on_unmatched) {
         return { expected: [], siblings: [], skipReason: "created_on_unmatched" };
       }

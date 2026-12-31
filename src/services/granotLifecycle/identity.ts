@@ -254,7 +254,6 @@ export function createMongoLeadIdentityStore(session?: ClientSession): LeadIdent
         .find({
           lead_source_company: toObjectId(input.lead_source_company_id),
           source_granularity_id: toObjectId(input.source_granularity_id),
-          duplicate: { $ne: true },
           $or: or,
         })
         .session(session ?? null)
@@ -762,7 +761,16 @@ async function evaluateFormContact(
   const eligible = found.filter((lead) => !lead.duplicate && !lead.bad_lead);
   const unique = dedupeFormLeads(eligible);
   if (unique.length === 0) {
-    return unmatchedPending();
+    // Repeats post to Granot, so its job for one can come back when the original is Bad.
+    // That customer is already a Duplicate Form Lead here; never create another.
+    const repeats = found.filter((lead) => lead.duplicate);
+    return repeats.length === 0 ? unmatchedPending() : {
+      outcome: "unmatched",
+      reason_code: "duplicate_form_lead_ineligible",
+      candidates: repeats.map((lead) => ({
+        target: formRef(lead.id), reason_codes: ["duplicate_form_lead_ineligible"],
+      })),
+    };
   }
 
   const conflicts = unique

@@ -3,8 +3,8 @@ type: Service
 title: Lead Browse
 description: Extension GET browse for form and call leads with pagination and attachment chips.
 tags: [search, form-lead, call-lead]
-status: draft
-stale_after: 2026-11-20
+status: current
+stale_after: 2027-03-31
 resource: src/services/search/formLeadBrowse.service.ts
 applies_to:
   - src/services/search/formLeadBrowse.service.ts
@@ -17,18 +17,15 @@ sources:
   - id: primary
     resource: src/services/search/formLeadBrowse.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:docs-keeper
   at: 2026-09-04T20:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/search/formLeadBrowse.service.ts`, `callLeadBrowse.service.ts`, `leadBrowseShared.ts`  
-**Domain terms used:** [Form Lead](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [Lead ID](../../../../CONTEXT.md), [Admin Dashboard (extension search workspace)](../../../../CONTEXT.md)
+**Domain terms used:** [Form Lead](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [Lead ID](../../operations/shared-glossary.md), [Admin Dashboard (extension search workspace)](../../operations/shared-glossary.md)
 
 # Lead Browse
 
@@ -143,11 +140,10 @@ Form cards stay live-field cards (headline Form submitted). Call cards stay live
 
 | | Lead browse (this doc) | POST lead search | Admin search |
 |--|------------------------|------------------|--------------|
-| Audience | Extension Search workspace | Extension identify / CSV / Granot-match fallback | Admin dashboard global search |
+| Audience | Extension Search workspace | Extension identify / Granot-match fallback | Admin dashboard global search |
 | Pagination | `skip`/`limit` + `count` | Limit only | Per-type cap |
 | Duplicate form leads | **Included** | Excluded by default | Included |
 | Source labels | `q` + `source_company` hit snapshots | No | Search fields include snapshots |
-| Historical DB | Production only | Production only | Production only (historical database retired 2026-10) | // pragma: allowlist secret
 
 ## Invariants
 

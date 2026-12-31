@@ -23,22 +23,13 @@
  */
 import { createHash } from "node:crypto";
 import type { CanonicalCommandContext } from "../../src/services/domainCommands/types";
+import { OWNER_MERCHANT_NAMES as MERCHANT_MAP } from "../../src/services/bookingCompare/ownerMerchants";
 import type { DurableActor } from "../../src/services/durableWork/types";
 
 export const OWNER_BOOKINGS_BACKFILL_VERSION = "owner-bookings-backfill-v1";
 export const DEFAULT_BATCH_SIZE = 50;
 
-/** Owner form label → catalog merchant name (E §4). Zelle needs a catalog merchant first (D3). */
-export const MERCHANT_MAP: Record<string, string> = {
-  "elavon cc": "Elavon",
-  "elavon echeck": "Elavon",
-  "paper check wf": "Paper Check",
-  "cardpointe cc": "Cardpointe",
-  seamless: "Seamless",
-  "wire transfer / ach": "Wire Transfer ACH",
-  "maverick cc": "Maverick",
-  zelle: "Zelle",
-};
+export { MERCHANT_MAP };
 
 export type OwnerRow = Record<string, string | number | undefined> & { __row: number };
 export type OwnerWorkbook = Record<string, OwnerRow[]>;

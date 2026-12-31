@@ -3,8 +3,8 @@ type: Service
 title: "Granot receipt capture (`granotLifecycle/`)"
 description: "Webhook and channel-neutral receipt capture with { receipt_id } wake-up. Does not invoke the processor."
 tags: [granot-lifecycle]
-status: draft
-stale_after: 2026-12-19
+status: current
+stale_after: 2027-03-31
 resource: src/services/granotLifecycle/capture.ts
 applies_to:
   - src/services/granotLifecycle/capture.ts
@@ -20,17 +20,15 @@ sources:
   - id: primary
     resource: src/services/granotLifecycle/capture.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:okf-docs-keeper
   at: 2026-08-24T18:54:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)
 **Primary code:** `src/services/granotLifecycle/capture.ts`, `src/services/granotLifecycle/extensionApply.ts`, `src/services/granotLifecycle/queuePublisher.ts`, `src/services/granotLifecycle/receiptEvidence.ts`, `src/services/granotLifecycle/metrics.ts`, `src/models/GranotObservationReceipt.ts`, `src/models/granotLifecycleSchemas.ts`, `src/middleware/requireGranotWebhookSecret.ts`, `src/routes/granot-webhook.routes.ts`, `src/routes/extension-granot-apply.routes.ts`
-**Domain terms used:** [Granot Observation Receipt](../../../../CONTEXT.md), [Observation Channel](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md)
+**Domain terms used:** [Granot Observation Receipt](../../operations/shared-glossary.md), [Observation Channel](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md)
 
 # Granot receipt capture (`granotLifecycle/`)
 
@@ -38,15 +36,28 @@ generated:
 
 **Stack:** thin webhook route → secret middleware → `capture.ts` → optional Vercel Queue publisher; Owner extension routes call `captureChannelOperationReceipt` then `claimAndProcessOrPoll`. Mongo is the **System of Record**. The queue is only a wake-up.
 
+> **No webhooks arrive today.** Granot turned them off on December 21, 2026. [Status, and what happens if they return](../../operations/granot-ingress-code-map.md#granots-webhooks-are-off). The browser extension still captures receipts.
+
 ## Public routes
 
 | Path | Route event class |
 |------|-------------------|
-| `POST /api/webhooks/granot/lead-created` | `lead_created` |
+| `POST /api/webhooks/granot/lead-created` | `lead_created`: [stored in Cloud Storage only](#webhooks-that-are-only-stored) |
 | `POST /api/webhooks/granot/priority-updated` | `priority_updated` |
-| `POST /api/webhooks/granot/booking-status-changed` | `booking_status_changed` |
+| `POST /api/webhooks/granot/booking-status-changed` | `booking_status_changed`: [stored in Cloud Storage only](#webhooks-that-are-only-stored) |
 
 `event_type` in the `202` body is the invoked route class, never payload authority.
+
+### Webhooks that are only stored
+
+jbell decided this for booking-status-changed on December 29, 2026 and for lead-created on December 30. Neither reaches MongoDB. `storeWebhook.ts` writes one JSON object per delivery to the private archive bucket and returns `202`. There is no receipt row, no queue wake-up, no Lead effect, no To finish case and no Daily Operations count. If the bucket write fails, the route returns `503` and Granot can send it again.
+
+- **Where:** `gs://vantage-mongodb-backups-496816/history/<folder>/v1/vantagemovers/<YYYY-MM-DD>/<HHMMSSmmm>-<sha256>.json`, by UTC arrival time. The folder is `granot-booking-webhooks` or `granot-lead-created-webhooks`.
+- **What:** the same evidence a Mongo receipt holds: event class, arrival time, authentication method, allowlisted headers and the payload with the credential removed. Payloads contain customer details.
+- **How long:** nothing expires them. No bucket rule covers either folder.
+- **Read one day:** `gcloud storage cat "gs://vantage-mongodb-backups-496816/history/granot-booking-webhooks/v1/vantagemovers/2027-01-15/*.json"`
+
+`priority_updated` is the only webhook that updates leads. `lead_created` is kept because jbell plans to use it to start outbound calls from a voice agent. That is not built.
 
 ## Authentication
 
@@ -85,7 +96,7 @@ Webhook capture commits the receipt and the New York day/hour counters in one tr
 
 ## Queue wake-up
 
-After webhook commit, `publishGranotLifecycleReceiptWakeup` may send exactly `{ receipt_id }`. Publish requires all of: not the test runner, not `TEST_MODE`, `VERCEL === "1"`, nonempty `VERCEL_REGION`, and [REDACTED] `VERCEL_ENV`. Preview/staging Vercel never publishes. The test runner skips even when those Vercel vars are set. Optional `GRANOT_LIFECYCLE_QUEUE_TOPIC` overrides the default topic (`granot-lifecycle-events` on [REDACTED] Vercel, otherwise `granot-lifecycle-events-dev`). Publish failure is logged/metriced as `granot_lifecycle.queue.publish_failed` and cannot change `202` or the receipt. Capture still does not invoke the processor. // pragma: allowlist secret
+After webhook commit, `publishGranotLifecycleReceiptWakeup` may send exactly `{ receipt_id }`. Publish requires all of: not the test runner, not `TEST_MODE`, `VERCEL === "1"`, nonempty `VERCEL_REGION`, and a production `VERCEL_ENV`. Preview/staging Vercel never publishes. The test runner skips even when those Vercel vars are set. Optional `GRANOT_LIFECYCLE_QUEUE_TOPIC` overrides the default topic (`granot-lifecycle-events` on production Vercel, otherwise `granot-lifecycle-events-dev`). Publish failure is logged/metriced as `granot_lifecycle.queue.publish_failed` and cannot change `202` or the receipt. Capture still does not invoke the processor. // pragma: allowlist secret
 
 Channel capture (`captureChannelOperationReceipt`) does **not** publish. Extension and automation apply enter `claimAndProcessOrPoll` directly.
 
@@ -93,7 +104,7 @@ A dedicated consumer (`api/queues/granot-lifecycle-consumer.ts`) and five-minute
 
 ## Retirement of completed receipts (retire on use)
 
-A receipt leaves MongoDB as soon as it is used. "Used" is defined per channel in [storage retention](./storage-retention-operations.md#retire-on-use): the Lead effect is committed, or the outcome is a terminal already-current, stale or policy-final one. Inbound webhooks also need their Daily Operations day count, and HTTP actions need their row in a verified closed-run replay. Pending matches, retries, conflicts, ambiguous and deferred outcomes stay hot. `booking_status_changed` receipts stay hot by policy.
+A receipt leaves MongoDB as soon as it is used. "Used" is defined per channel in [storage retention](./storage-retention-operations.md#retire-on-use): the Lead effect is committed, or the outcome is a terminal already-current, stale or policy-final one. Inbound webhooks also need their Daily Operations day count, and HTTP actions need their row in a verified closed-run replay. Pending matches, retries, conflicts, ambiguous and deferred outcomes stay hot. `booking_status_changed` receipts from before December 29, 2026 stay hot by policy.
 
 The drainer stamps `processing.retention_review_at` with the completion time on a retirement candidate (an inbound Lead webhook or a `lead_snapshot_apply` channel operation). The two-minute storage cron reviews that queue once the Owner enables it, and the per-route webhook scan remains a backstop. The worker stores the exact receipt BSON, gzipped, as a create-only GCS object and reads it back from the pinned generation, verifying its SHA-256. It then compares the restored bytes with the original. Inside one MongoDB transaction it rereads the receipt and the "used" proof, inserts a compact locator in `granot_archived_receipts` and deletes the hot receipt. Failed storage verification leaves the receipt available for retry.
 

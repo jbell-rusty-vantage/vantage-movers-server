@@ -3,8 +3,8 @@ type: Service
 title: Lead Messaging
 description: Persist and dispatch outbound confirmation SMS for public Form Leads and Granot create-if-missing Leads.
 tags: [lead-messaging, form-lead]
-status: draft
-stale_after: 2026-09-21
+status: current
+stale_after: 2027-03-31
 resource: src/services/leadMessaging/leadMessaging.service.ts
 applies_to:
   - src/services/leadMessaging/leadMessaging.service.ts
@@ -17,15 +17,15 @@ sources:
   - id: primary
     resource: src/services/leadMessaging/leadMessaging.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T00:54:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/leadMessaging/leadMessaging.service.ts`, `src/services/leadMessaging/granotCreatedLead.ts`, `src/config/domain/leadMessaging.ts`  
-**Domain terms used:** [Form Lead](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md)
+**Domain terms used:** [Form Lead](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md)
 
 # Lead Messaging
 
@@ -39,8 +39,6 @@ generated:
 |---------|------|----------|
 | Form create | `POST /api/v1/form-leads` | `persistLeadMessageIntent` in the Form Lead transaction; `dispatchOrQueuePersistedLeadMessage` after commit ([`form-lead.md`](./form-lead.md)) |
 | Granot create-if-missing | `createLeadFromGranot` finalize | `sendGranotCreatedLeadConfirmation` after Sheet Sync finalize ([`processor.md`](../granot-lifecycle/processor.md)) |
-| Admin list / detail | `GET /api/v1/admin/lead-messages`, `GET /api/v1/admin/lead-messages/:id` | `listLeadMessages` (omits `body` / attempts / history), `getLeadMessage` |
-| Admin retry | `POST /api/v1/admin/lead-messages/:id/retry` | `requestLeadMessageRetry` → 202 |
 | Provider callback | Twilio message-status webhook | `applyTwilioStatusCallback` |
 | Queue | `api/queues/lead-messaging-consumer.ts` | `runLeadMessagingDrain("queue")` |
 | Cron | `ALL /api/cron/lead-messaging-drain` | `runLeadMessagingDrain("cron")` (`CRON_SECRET`) |
@@ -82,11 +80,11 @@ Quiet hours stay off unless `LEAD_MESSAGING_QUIET_HOURS_ENABLED=true`. When on a
 | Other Twilio errors | `failed` |
 | Expired `sending` lease on drain | `uncertain` |
 
-If `dispatchOrQueuePersistedLeadMessage` throws after Twilio already accepted, it re-reads the row and returns that status instead of `failed` when the row left the in-flight set. A later `recordMessagingEvent` failure cannot flip an accepted outcome.
+If `dispatchOrQueuePersistedLeadMessage` throws after Twilio already accepted, it re-reads the row and returns that status instead of `failed` when the row left the in-flight set.
 
 Status callbacks apply only to the current `twilio_message_sid` and never move backward. `scheduled` is rank 1 (may advance to queued, sent, or failed). Terminal `delivered` / `read` / `failed` / `undelivered` / `canceled` ignore later callbacks. Sid-mismatch history is recorded but does not change `status`.
 
-`SUCCESSFUL_LEAD_MESSAGE_STATUSES` is `accepted` | `sent` | `delivered`. `failed`, `undelivered`, `skipped`, and in-flight statuses do not count.
+A successful text is `accepted` | `sent` | `delivered`. `failed`, `undelivered`, `skipped`, and in-flight statuses do not count.
 
 ## Happy path — Granot create-if-missing
 
@@ -105,7 +103,7 @@ Body uses the CRM Source template (placeholders `{first_name}`, `{company}` only
 
 ## Manual retry
 
-`requestLeadMessageRetry` accepts only `failed` / `undelivered` rows with no Twilio SID, `manual_retry_count < 3`. Otherwise 409 (`ConflictError`): already has a SID (reconcile, do not retry), retry limit, or wrong status.
+There is none. The admin list, detail and retry routes were deleted in December 2026 because nothing called them. The drainer still retries by itself, up to 4 attempts.
 
 ## Related services
 

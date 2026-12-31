@@ -11,13 +11,12 @@
 - **The machine.** A fresh Ubuntu 24.04 VM with a clone of **one GitHub repository**, about 4 vCPU, 16 GB RAM and 30 GB disk.
   - Background work is lost when an idle VM is reclaimed.
   - Commands time out after 2 minutes by default and 10 minutes at most. Longer runs go to the background for about 30 more minutes.
-- **The workspace root is not a repository.** `C:/Users/Pinda/Proyectos/vantage/` holds `AGENTS.md` (the locked Owner directives), `CONTEXT.md` (the glossary), the specs and `internal/`. None of it is cloned.
-  - The server repo now carries snapshots of both: [owner-directives.md](owner-directives.md) and [shared-glossary.md](shared-glossary.md).
-  - Refresh a snapshot whenever its workspace file changes. See section 6 for the longer-term option.
+- **The workspace root is not a repository.** `D:\dev\vantage` on the laptop holds the workspace `AGENTS.md`, handoffs and tools, and none of it is cloned. The Owner's rules and the glossary are in this repository: [owner-directives.md](owner-directives.md) and [shared-glossary.md](shared-glossary.md).
 - **Local-only assets are not there:** `.env`, `MONGO.env`, `internal/` credentials, `~/.claude` memory, the Owner's global `~/.claude/CLAUDE.md`, user-level quality hooks, local MCP servers and Windows Task Scheduler jobs.
   - Anything a session needs must be in the repo, in the cloud environment, or in a claude.ai connector.
-  - The handoff docs ([NEXT-SESSION](NEXT-SESSION.md), the roadmap and the program) replace local memory.
+  - [NEXT-SESSION](NEXT-SESSION.md) replaces local memory.
 - **Every push to `main` still deploys production** (`vercel-main-server-production.yml`), and cloud sessions push to `claude/`-prefixed branches by default.
+  - **CI bundles the functions before `vercel build`** (`ops/bundle-functions.mjs`), so deployed functions run `dist/functions/**` instead of separate compiled `src/` files. Stack traces still name `src/` files. `ops/verify-granot-retention-build.cjs` checks the packaged result. To bundle locally, run `node ops/bundle-functions.mjs --no-stubs`. The same check starts each of the seven functions outside the repo with only its packaged files, and requests `/health` from the API. A missing package that our code or gaxios loads stops the deploy; one that another dependency loads lazily is not caught.
   - The release rule does not change: open a PR, get an independent review, then merge with Owner approval just after a top-of-hour slot.
   - **`gh pr …` is blocked** in cloud sessions, because the GitHub proxy rejects GraphQL. Use `gh api` REST instead (section 5).
 
@@ -27,8 +26,8 @@
 | --- | --- |
 | `ops/cloud-session/setup.sh` | **Paste into the environment's Setup script field.** Runs as root before Claude starts. Installs Node 24 (latest 24.x, checksum-verified) and pnpm 10.13.1, and pre-pulls `mongo:8.0`. It is cached when it finishes within about 5 minutes, and rebuilt about weekly. |
 | `.claude/settings.json` → `ops/cloud-session/session-start.sh` | SessionStart hook. **Runs only when `CLAUDE_CODE_REMOTE=true`**, so local sessions are untouched. It runs `pnpm install --frozen-lockfile` and starts two loopback-only Docker replicas: `csi01` on `127.0.0.1:27189`, used by the replica suites, and `rs0` on `127.0.0.1:27017`, used by `pnpm dev` and `pnpm vantage`. Repo hooks run only in **single-repo** sessions; in a multi-repo project thread, run the script by hand. |
-| [owner-directives.md](owner-directives.md) | The locked Owner rules and the reporting directive, for clones without the workspace root. |
-| [shared-glossary.md](shared-glossary.md) | The glossary snapshot, already maintained with a provenance checksum. |
+| [owner-directives.md](owner-directives.md) | The Owner's rules that still hold. |
+| [shared-glossary.md](shared-glossary.md) | The glossary for every Vantage repository. This is the original. |
 | `.cursor/environment.json`, `.cursor/Dockerfile` | The Cursor Cloud equivalent: Node 24, pnpm 10.13.1, MongoDB 8.0 and the isolated API launcher. Unchanged. |
 
 ## 3. Environments to create (claude.ai/code → environment settings)
@@ -76,7 +75,7 @@ Use it only when a task needs production evidence, such as reconciliations, expl
 Owner-approved production writes include Sheet re-delivery, canonical deletes, index builds and Atlas operator actions. They need writer credentials: the app's Atlas user, the writer Google service account and the `MONGO.env` Atlas admin service account. **Do not keep them in a standing environment.**
 
 When the Owner approves a specific operation, either:
-- run it as a **GitHub Actions `workflow_dispatch`** job with repository secrets and a protected environment that requires approval (this is the preferred long-term path, and fits workstream 4), or
+- run it as a **GitHub Actions `workflow_dispatch`** job with repository secrets and a protected environment that requires approval (the preferred path), or
 - create a short-lived `vantage-prod-operator` environment for that session, then delete it, or rotate the credential, afterwards.
 
 The production app itself keeps all of its variables in Vercel; none of the above changes Vercel.
@@ -84,7 +83,7 @@ The production app itself keeps all of its variables in Vercel; none of the abov
 ## 4. One-time Owner setup
 
 1. **GitHub:** connect the **`jbell-rusty-vantage`** account. Either install the Claude GitHub App on the Vantage repos, or run `/web-setup` locally while `gh auth status` shows `jbell-rusty-vantage` active. Commits and PRs carry that identity.
-   - The Granot extension repo is under `Overton77` (`vantage-movers-browser-extensions`) and needs that account's access instead.
+   - The extension repository is `jbell-rusty-vantage/granot_sync_extensions_and_services`, under the same account.
 2. **Atlas:**
    - Create the read-only user for environment B.
    - Decide network access. Anthropic does not publish the cloud egress IPs, so Atlas's IP access list cannot name them. The options, in order of preference:
@@ -114,10 +113,10 @@ The production app itself keeps all of its variables in Vercel; none of the abov
 | Was on the laptop | Cloud replacement |
 | --- | --- |
 | Windows Task Scheduler one-off jobs, such as the November 20 index drop | A deterministic script goes in a GitHub Actions `schedule` or `workflow_dispatch` job with repository secrets. A Claude **scheduled task** (UTC cron, at most hourly, starts a full session) is for checks that need judgment, such as the open clocks in NEXT-SESSION. |
-| `~/.claude` auto-memory | The handoff docs in this repo (NEXT-SESSION "Start here", roadmap, program). |
-| Workspace `AGENTS.md`/`CONTEXT.md` | Snapshots in this repo today. Longer term, a private `vantage-workspace` repo under `jbell-rusty-vantage` holding the root docs (never `internal/`), cloned alongside the server repo in a project. |
+| `~/.claude` auto-memory | [NEXT-SESSION](NEXT-SESSION.md). |
+| Workspace `AGENTS.md` | [owner-directives.md](owner-directives.md) and [shared-glossary.md](shared-glossary.md) here. A private repository for the workspace files would be the longer-term answer. |
 | `vantage-atlas` MCP launcher (reads `MONGO.env`) | The claude.ai MongoDB Atlas connector, or environment B's read-only `MONGO_URI`. |
-| User-level quality hooks | Workstream 4: git- or CI-triggered checks. Lifecycle hooks are not portable to the cloud. |
+| User-level quality hooks | Git- or CI-triggered checks. Lifecycle hooks are not portable to the cloud. |
 | Local Docker replicas (`csi01`, `vantage-local-mongo`) | Started by the SessionStart hook in the VM. |
 
 ## 7. First cloud session checklist (*untested items*)

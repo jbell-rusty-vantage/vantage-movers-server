@@ -13,7 +13,6 @@ applies_to:
   - src/services/leads/duplicateLead.service.ts
   - src/services/leads/drainFormFillWork.ts
   - src/services/leads/formFillWork.ts
-  - src/services/domainCommands/callFormFillBackfill.ts
   - src/services/domainCommands/entityChange.ts
   - src/services/leads/callLead.service.ts
   - src/services/leads/callLeadReportingDisposition.ts
@@ -24,7 +23,7 @@ sources:
   - id: formfill
     resource: src/services/leads/duplicateLead.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 ---
 
@@ -38,9 +37,9 @@ Ordinary Call creation requires RingCentral queue qualification. Reporting also 
 
 ## Form duplicate rule
 
-A Form Lead is a [Duplicate Lead](../../../../CONTEXT.md) when an earlier, non-duplicate Form Lead in the **same exact Source Granularity** has the same phone number **or** the same email. The creation paths below persist that classification. Later contact edits do not reclassify an existing Form.
+A Form Lead is a [Duplicate Lead](../../operations/shared-glossary.md) when an earlier, non-duplicate Form Lead in the **same exact Source Granularity** has the same phone number **or** the same email. The creation paths below persist that classification. Later contact edits do not reclassify an existing Form.
 
-**Source:** `src/services/leads/duplicateLead.service.ts:findDuplicateFormLeadMatch` L78–L151 @ `9955430d` (cutoff constant L31). Callers: `src/services/leads/formLead.service.ts:prepareTheQuoteForIngestion` L357–L368 (paths M1–M3 in [form-leads.md](form-leads.md#minting-paths-at-a-glance)) and `src/services/employeeBookings/bookingLeadAttachment.service.ts:createAndAttachReconciliationFormLead` L149–L158 (M5). `createLeadFromGranot` (M4) uses the default `duplicate: false`. The retained Top 10 delivery path separately calls the same matcher before sending to Granot when Mongo is available and the Form has yet to be saved (`leads/top10GranotRecovery.ts:sendRetainedTop10`).
+**Source:** `src/services/leads/duplicateLead.service.ts:findDuplicateFormLeadMatch` L78–L151 @ `9955430d` (cutoff constant L31). Callers: `src/services/leads/formLead.service.ts:prepareTheQuoteForIngestion` L357–L368 (paths M1–M3 in [form-leads.md](form-leads.md#minting-paths-at-a-glance)) and `src/services/employeeBookings/bookingLeadAttachment.service.ts:createAndAttachReconciliationFormLead` L149–L158 (M5). `createLeadFromGranot` (M4) uses the default `duplicate: false`. Granot delivery and recovery never consult this matcher.
 
 | Part | Rule | Source |
 |---|---|---|
@@ -59,7 +58,7 @@ A Form Lead is a [Duplicate Lead](../../../../CONTEXT.md) when an earlier, non-d
 |---|---|---|
 | Sheet tab | Duplicate Forms for a canonical duplicate without a bad reason. A later bad reason controls the destination as described below. | `src/services/googleSheets/leadReportingTargets.ts:expectedFormTabs` @ `95743490` |
 | CPL stored | Full rate, `cpl_resolution_status: resolved`. Forms never get `duplicate_zero`. Billing exclusion is a reader decision ([reporting-and-sheets.md](reporting-and-sheets.md)). | `formLead.service.ts` L374–L379; `cplCorrections.ts` L602, L1355 |
-| CRM Posting | Never (`post_to_granot = requested && !duplicate`) | `formLead.service.ts:decideWhetherToPostToGranot` L412–L417 |
+| CRM Posting | None since December 28, 2026: a duplicate posts to Granot when the form asked for it, and Granot handles the repeat (Owner rule). Duplicates saved before that date were not posted. | `formLead.service.ts:prepareTheQuoteForIngestion` |
 | Lead message | Recorded as `skipped`, reason `duplicate_lead` | `leadMessaging.service.ts:persistLeadMessageIntent` L140–L145 |
 | Inline Form Fill | Not run | `formLead.service.ts` L469 |
 | `form_fill_work` | Still scheduled; the drain skips a duplicate Form | `formLead.service.ts` L465; `drainFormFillWork.ts` L37–L41 |
@@ -119,11 +118,11 @@ A **Duplicate Lead** on the Call side is a qualified Call from the same caller t
 | **Eligible predecessor** | Passes `reportingEligibleCallLeadFilter()` (RingCentral-qualified, Best Relocation historical inventory, or trusted final admission; [call-leads.md](call-leads.md#5-reporting-admission-what-is-an-admitted-call)) **and** `duplicate !== true`. Not excluded: `form_fill`, external bad review, overnight Missed, `booked`, `cancelled`, `no_sync`, `created_on_unmatched`. Excluded: the same physical call (same telephony session, session or Call Log id), the adopted Lead itself (`callLeadIdToExclude`), and a still-pending or conflicted Granot-created Call with no RingCentral identity. |
 | **Window** | `timestamp ≥ t − 90 days` and `timestamp < t` (L128–L131, L89). Lower bound inclusive, current instant exclusive: earlier-only. `RINGCENTRAL_CALL_LEAD_DUPLICATE_WINDOW_DAYS = 90` is hard-coded (L8). `RINGCENTRAL_DUPLICATE_WINDOW_HOURS` (default 24) is display metadata only (`ringcentral-config.ts` L156–L158). |
 | **Clock** | `t = toFloridaTimestamp(call start)`: the New York wall-clock of the call start, stored as if UTC, compared with the same-shaped stored `timestamp` of earlier Calls. 90 days are 90 × 24 h on that axis. |
-| **Precedence** | Runs after the idempotency skip and after adoption, before create (ingest L277–L287). For adoption it runs again inside the transaction with the adopted Lead excluded (`callLeadConvergence.service.ts` L500–L511). Call Log sync ingests oldest-first so a same-run earlier call is seen. A later call that arrives by webhook before an earlier call reaches the cron can still miss its predecessor. |
+| **Precedence** | Runs after the idempotency skip, before create (ingest L277–L287).service.ts` L500–L511). Call Log sync ingests oldest-first so a same-run earlier call is seen. A later call that arrives by webhook before an earlier call reaches the cron can still miss its predecessor. |
 | **Chaining** | Duplicates never serve as predecessors. The clock runs from the latest **non-duplicate** eligible Call, not from the latest call. Example: calls on day 0, 60 and 120 → day 60 is a duplicate; day 120 has no non-duplicate predecessor in [day 30, day 120) and is new and billable. |
 | **Idempotency** | Pure read; the result is stored on the Call (`duplicate`) and on the processed-call ledger (`duplicate`, `duplicateReason`). |
 | **Effects** | Create stores `duplicate: true`, `cpl: 0`, `cpl_resolution_status: "duplicate_zero"` (base period kept). Ledger status `lead_created_duplicate` or `lead_adopted_duplicate`. Log `ringcentral.call_lead.duplicate_created`. Daily Operations kind `call_lead.duplicate` (`recordDomainFacts.ts` L238–L243). Sheet: Duplicate Calls. Billing: not billable. |
-| **Ways out** | None automatic. The guard runs once, at create or adoption; it is never re-run. PATCH `duplicate: false` (manual) clears it and reprices (`callLead.service.ts` L570–L594); PATCH `duplicate: true` sets it, except on a booked Call (L494–L508). Production: one manual `duplicate` change (`updateSourceOwnedLead`, 2026-09-03). |
+| **Ways out** | None automatic. The guard runs once, at create; it is never re-run. PATCH `duplicate: false` (manual) clears it and reprices (`callLead.service.ts` L570–L594); PATCH `duplicate: true` sets it, except on a booked Call (L494–L508). Production: one manual `duplicate` change (`updateSourceOwnedLead`, 2026-09-03). |
 
 Production, read 2026-11-20 17:48 UTC: 320 Calls with `duplicate: true`; the ledger shows 243 `same_source_phone_within_window` and 1,551 `unique`.
 
@@ -272,9 +271,7 @@ What it shows:
 | Rule | Tests | Kind |
 |---|---|---|
 | 90-day window boundaries, scope, adopted/unresolved exclusions | `ringcentral/ringcentral-duplicate-guard.test.ts` | unit |
-| Adoption before duplicate | `ringcentral/ringcentral-call-lead-ingest.service.test.ts`, `ringcentral/callLeadConvergence.test.ts` | unit |
 | Form Fill flip shares one execution and session | `leads/duplicateLead.service.test.ts` | unit |
 | Duplicate wins, keeps bad reasons | `leads/callLeadReportingDisposition.test.ts` | unit |
 | `hasFormFillForCallLead` at create, both directions, drain, company scope | `ops/call-billing-review/replica.ts` | replica (not run) |
-| `repairCallFormFillForReporting` | `ops/best-relocation-retirement/callBackfill.test.ts` (plan/apply with injected repair) | unit |
 | `form_fill` never clears | GAP | — |

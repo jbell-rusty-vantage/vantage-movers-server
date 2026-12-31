@@ -3,8 +3,8 @@ type: Service
 title: "Granot Observation normalization (`granotLifecycle/normalization`)"
 description: Convert one Granot Observation Receipt into one Observation. No matching or effects.
 tags: [granot-lifecycle]
-status: draft
-stale_after: 2026-11-19
+status: current
+stale_after: 2027-03-31
 resource: src/services/granotLifecycle/normalization.ts
 applies_to:
   - src/services/granotLifecycle/normalization.ts
@@ -14,17 +14,15 @@ sources:
   - id: primary
     resource: src/services/granotLifecycle/normalization.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:okf-docs-keeper
   at: 2026-08-24T18:54:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/granotLifecycle/normalization.ts`, `src/models/GranotObservation.ts`  
-**Domain terms used:** [Granot Observation](../../../../CONTEXT.md), [Granot Observation Receipt](../../../../CONTEXT.md), [Granot Priority](../../../../CONTEXT.md), [Granot Booking Action](../../../../CONTEXT.md), [Observation Channel](../../../../CONTEXT.md)
+**Domain terms used:** [Granot Observation](../../operations/shared-glossary.md), [Granot Observation Receipt](../../operations/shared-glossary.md), [Granot Priority](../../operations/shared-glossary.md), [Granot Booking Action](../../operations/shared-glossary.md), [Observation Channel](../../operations/shared-glossary.md)
 
 # Granot Observation normalization (`granotLifecycle/normalization`)
 

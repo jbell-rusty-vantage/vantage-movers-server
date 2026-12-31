@@ -17,11 +17,8 @@ owners: [team:main-server, team:vantage-admin]
 sources:
   - id: primary
     resource: src/services/insights/
-  - id: design
-    resource: ../dashboard-redesign-proposal/09-analytics-redesign.md
-    title: Analytics redesign (workspace root)
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
 generated:
   by: agent:claude-code
@@ -88,7 +85,6 @@ good for the business (`better`: up / down / none). Below `INSIGHTS_MIN_BASE` (2
 | Route | Returns | Access |
 |---|---|---|
 | `GET /api/v1/admin/insights/analytics?period&compare&from&to&sources` | `InsightsAnalyticsReport`: scorecards, current + comparison series, movers (sentences), data quality, sources (companies with feeds, local/LD, pickup states, lanes), team (sales agents, receivers), bookings (merchants, mix, time to book, cancellations), definitions | Owner, Admin |
-| `GET /api/v1/admin/insights/reviews?period&compare&from&to` | `InsightsReviewsReport` (published testimonials: averages, star histogram, monthly, newest three, `last_ingested_at`, `stale` after 14 days) | Owner, Admin |
 | `GET /api/v1/admin/insights/allocation-cost?period&compare` | `InsightsAllocationReport`: per receiver agent (the Desk's assignment) leads, allocated spend, share, by source company and feed, booked, cost per booked; every active rep and an Unassigned row | Owner (signed actor) |
 | `GET /api/v1/admin/daily-operations/lead-spend` | `InsightsLeadSpendDay`: spend today / yesterday / day before (and by this hour), hourly, by company with rate labels | Owner (signed actor) |
 | `GET /api/v1/admin/money/spend?range=today\|yesterday\|this_week\|this_month` | Today › Finance uses the Money read. `rep_cost` remains null with `compensation_missing` until rep pay is recorded | Owner (signed actor) |
@@ -119,11 +115,11 @@ the loopback replica), then `ops/local-integration/serve.ts` and the Admin per `
 
 ## Call reporting disposition
 
-The November 3 shared Call policy uses `hasReportingEligibleCall` / `reportingEligibleCallLeadFilter` (`leads/callLeadAdmission.ts`): saved RingCentral qualification, the closed 69-ID native Best Relocation historical manifest, or protected final source admission with matching canonical company/feed IDs. It excludes Calls missing that admission and unmatched Calls, prices Form Fill and effective duplicate/bad Calls at zero, and retains reporting-eligible exception volume separately. Facts project `external_call_admission`, RingCentral final evidence, `form_fill`, and trusted imported review facts before pricing. Analytics, allocation, daily spend, Money and the Desk use billable volume for counts/costs and expose separate `bad_calls` counters (`bad_calls_today` on the daily view). Live feed rates and canonical `duplicate` meanings remain intact. Official Booking/Cancellation totals are independent of call billability. See [release record](../../lead-reporting-retirement/README.md) for deployment and backfill qualification.
+The November 3 shared Call policy uses `hasReportingEligibleCall` / `reportingEligibleCallLeadFilter` (`leads/callLeadAdmission.ts`): saved RingCentral qualification, the closed 69-ID native Best Relocation historical manifest, or protected final source admission with matching canonical company/feed IDs. It excludes Calls missing that admission and unmatched Calls, prices Form Fill and effective duplicate/bad Calls at zero, and retains reporting-eligible exception volume separately. Facts project `external_call_admission`, RingCentral final evidence, `form_fill`, and trusted imported review facts before pricing. Analytics, allocation, daily spend, Money and the Desk use billable volume for counts/costs and expose separate `bad_calls` counters (`bad_calls_today` on the daily view). Live feed rates and canonical `duplicate` meanings remain intact. Official Booking/Cancellation totals are independent of call billability. See [release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/lead-reporting-retirement/README.md) for deployment and backfill qualification.
 
 The final Best Relocation source-admission implementation is separate from production application: the entire source apply is owner-held, including the 125 proposed new normal Calls, and no production final-import admissions have been applied. The Source Company remains active. The independent general November 1 Call backfill and ingestion-policy shutdown do not claim source-ingestion completion.
 
 The historical manifest restores reporting eligibility for already saved scoped Calls while final ingestion is held. It uses exact IDs rather than a Source Company bypass, applies existing quality/billing flags, and writes no admission/checker facts, revisions or source receipts. Full native evidence stays private; the runtime exports its version, capture time and ID hash.
 
 
-**November 4 Call parity review:** [canonical billing policy](../../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) owns company-scoped Form Fill, bounded transactional follow-up and final-result ordering. Reporting exclusions remain separate from Booking/Cancellation reporting and Desk eligibility. [Evidence and release limits](../../call-billing-review-2026-11-04.md).
+**November 4 Call parity review:** [canonical billing policy](../../call-lead-billing.md#form-fill-convergence-and-final-evidence-ordering) owns company-scoped Form Fill, bounded transactional follow-up and final-result ordering. Reporting exclusions remain separate from Booking/Cancellation reporting and Desk eligibility. [Evidence and release limits](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/call-billing-review-2026-11-04.md).

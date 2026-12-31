@@ -23,23 +23,11 @@ import {
 } from "./findingTranslation";
 import { buildReadinessPlan } from "../leadSourceSetup";
 
-const DETAIL_ROUND_TRIP_BOUND = 10;
-const LIST_ROUND_TRIP_BOUND = 6;
-
 let projectionRoundTrips = 0;
-
-export function getProjectionRoundTripCount(): number {
-  return projectionRoundTrips;
-}
 
 export function resetProjectionRoundTripCount(): void {
   projectionRoundTrips = 0;
 }
-
-export const PROJECTION_ROUND_TRIP_BOUNDS = {
-  detail: DETAIL_ROUND_TRIP_BOUND,
-  list: LIST_ROUND_TRIP_BOUND,
-} as const;
 
 export type EmptySection<T> = {
   empty: boolean;

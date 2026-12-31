@@ -21,26 +21,22 @@ sources:
   - id: primary
     resource: src/services/analytics/
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:okf-docs-optimization
   at: 2026-08-22T04:51:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/analytics/`  
-**Domain terms used:** [Analytics](../../../../CONTEXT.md), [Lead Message](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md), [CPL](../../../../CONTEXT.md), [Source Company](../../../../CONTEXT.md), [Agent Allocation](../../../../CONTEXT.md), [Cancellation](../../../../CONTEXT.md), [Reporting Sheets](../../../../CONTEXT.md)
+**Domain terms used:** [Analytics](../../operations/shared-glossary.md), [Lead Message](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md), [CPL](../../operations/shared-glossary.md), [Source Company](../../operations/shared-glossary.md), [Agent Allocation](../../operations/shared-glossary.md), [Cancellation](../../operations/shared-glossary.md), [Reporting Sheets](../../operations/shared-glossary.md)
 
 # Analytics Service
 
 > **Retirement (2026-12-18):** Admin has no Insights workspace. The Owner uses his own dashboard over the Master Sheets
 > and his Booked Deals (Form Responses) sheet, and the MCP server's Insights read ([`insights.md`](./insights.md)).
 > Fourteen analytics reports and the analytics CSV export were removed because nothing called them. Two reads remain.
-> Workspace plan: `VANTAGE-LEAD-BOOKING-PLAN.md` (workspace root, outside this repo). Before retiring another admin read,
-> search `vantage-critical-alerts` and `vantage-movers-mcp` for callers.
+> Before retiring another admin read, search `vantage-critical-alerts` and `vantage-movers-mcp` for callers.
 
 **System of Record:** read-only MongoDB aggregations over the production Form Lead, Call Lead, Booking and Cancellation collections. No Sheets, no writes, no Sheet Sync. The historical database was retired in the 2026-10 slimming (SLIM-03). // pragma: allowlist secret
 

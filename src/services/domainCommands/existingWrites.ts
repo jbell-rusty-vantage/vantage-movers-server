@@ -23,6 +23,7 @@ import {
   updateBookedLeadInTransaction,
   deleteBookedLeadInTransaction,
 } from "../bookings/bookedLead.service";
+import { replayedLeadResult } from "../bookings/autoBooking.service";
 import { createBookedLeadFromSourceInTransaction } from "../bookings/bookedLeadFromSource.service";
 import { BookingLeadReconciliationCase } from "../../models/BookingLeadReconciliationCase";
 import { createLeadlessBookingInTransaction } from "../bookings/leadlessBooking.service";
@@ -43,10 +44,12 @@ import {
   correctCallLead,
 } from "../leads/callLead.service";
 import {
+  acceptedFormLeadIngestion,
   beginFormLeadIngestion,
   beginFormLeadRemoval,
   completeFormLeadIngestion,
   correctFormLead,
+  type FormLeadIngestionResult,
 } from "../leads/formLead.service";
 import {
   deriveFormLeadIngestionOrigin,
@@ -121,13 +124,15 @@ export async function runExistingCreateFormLead(input: {
   data: unknown;
   context: CanonicalCommandContext;
   intakeLeadId?: mongoose.Types.ObjectId;
+  /** Takes over the post-commit work (Granot, text, sheets) so the caller can answer once the lead is saved. */
+  runInBackground?: (finish: () => Promise<FormLeadIngestionResult>) => void;
 }): Promise<{
   command: CompatibilityCanonicalCommandResult;
-  data: Awaited<ReturnType<typeof completeFormLeadIngestion>>;
+  data: FormLeadIngestionResult;
 }> {
   const data = { ...createFormLeadSchema.parse(input.data), ingestion_source: undefined };
   const changeIds = preallocatedChangeIds(1);
-  let finalized: Awaited<ReturnType<typeof completeFormLeadIngestion>>;
+  let finalized: FormLeadIngestionResult;
   const command = await executeCanonicalCommandWithPostCommit({
     command_name: "createFormLead",
     context: input.context,
@@ -161,15 +166,23 @@ export async function runExistingCreateFormLead(input: {
       };
     },
     finalize: async (pending) => {
-      try {
-        finalized = await completeFormLeadIngestion(pending);
-      } finally {
-        // Post-commit, bounded and non-throwing: mint the Contact Number promptly. A reused
-        // (duplicate) submission committed no change, so it wakes nothing.
-        if (!pending.reusedExistingLead) {
-          // Bounded and never throws: the Lead's `lead_link` job mints its number and links it.
-          await wakeLeadLinksAfterLeadCommand({ target: { model: "FormLead", id: pending.lead._id.toString() }, change_ids: changeIds.map(String) });
+      const finish = async () => {
+        try {
+          return await completeFormLeadIngestion(pending);
+        } finally {
+          // Post-commit, bounded and non-throwing: mint the Contact Number promptly. A reused
+          // (duplicate) submission committed no change, so it wakes nothing.
+          if (!pending.reusedExistingLead) {
+            // Bounded and never throws: the Lead's `lead_link` job mints its number and links it.
+            await wakeLeadLinksAfterLeadCommand({ target: { model: "FormLead", id: pending.lead._id.toString() }, change_ids: changeIds.map(String) });
+          }
         }
+      };
+      if (input.runInBackground && !pending.reusedExistingLead) {
+        finalized = acceptedFormLeadIngestion(pending);
+        input.runInBackground(finish);
+      } else {
+        finalized = await finish();
       }
     },
   });
@@ -732,6 +745,10 @@ export async function runExistingCreateBookedLeadFromSource(input: {
   });
   if (command.status === "already_applied" && finalized === undefined) {
     finalized = await replayedFromSourceBooking(command);
+    const booking = (finalized as { booking?: Parameters<typeof replayedLeadResult>[0] } | undefined)?.booking;
+    if (booking && (input.data as { lead_type?: unknown }).lead_type === "Auto") {
+      finalized = { ...(finalized as object), lead_result: await replayedLeadResult(booking) };
+    }
   }
   return { command, data: finalized };
 }

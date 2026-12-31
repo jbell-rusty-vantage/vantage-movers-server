@@ -1,8 +1,5 @@
 import type { RegistryActorContext } from "../operationsRegistry/types";
-import type { DurableActor, DurableAuditEnvelope } from "./types";
-
-const SENSITIVE_KEY =
-  /authorization|cookie|credential|password|secret|token|api[_-]?key|refresh|raw[_-]?row|report[_-]?row/i;
+import type { DurableActor } from "./types";
 
 export function durableActorFromRegistryActor(
   actor: RegistryActorContext,
@@ -85,51 +82,4 @@ export function createRingCentralCallIngestActor(
     request_id: requestId,
     origin: "ringcentral",
   };
-}
-
-export function createDurableAuditEnvelope(input: {
-  actor: DurableActor;
-  initiator: DurableActor;
-  run_id?: string | null;
-  command_id?: string | null;
-  source_receipt_id?: string | null;
-  occurred_at: Date;
-}): DurableAuditEnvelope {
-  return {
-    actor: input.actor,
-    initiator: input.initiator,
-    run_id: input.run_id ?? null,
-    command_id: input.command_id ?? null,
-    source_receipt_id: input.source_receipt_id ?? null,
-    occurred_at: input.occurred_at,
-  };
-}
-
-export function sanitizeDurableMetadata(
-  value: Record<string, unknown>,
-): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-  for (const [key, entry] of Object.entries(value)) {
-    if (SENSITIVE_KEY.test(key)) {
-      result[key] = "[redacted]";
-    } else if (isRecord(entry)) {
-      result[key] = sanitizeDurableMetadata(entry);
-    } else if (Array.isArray(entry)) {
-      result[key] = entry.map((item) =>
-        isRecord(item) ? sanitizeDurableMetadata(item) : item,
-      );
-    } else {
-      result[key] = entry;
-    }
-  }
-  return result;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    !(value instanceof Date)
-  );
 }

@@ -121,7 +121,7 @@ export function expectedPlacement(record: ReconcileRecord): Expectation {
   let reasons: string[] = [];
   if (!expected.size) {
     reasons = record.model === "CallLead" ? getCallLeadReportingDecision(record.flags).reason_codes : [];
-    if (plan.skipReason === "no_sync") reasons = ["no_sync", ...reasons];
+    if (plan.skipReason === "no_sync" || plan.skipReason === "excluded_number") reasons = [plan.skipReason, ...reasons];
     if (!reasons.length) reasons = [plan.skipReason ?? "no_expected_tab"];
   }
   return { record, expected, reasons };

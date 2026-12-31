@@ -3,7 +3,6 @@ import {
   getMongoDatabaseName,
   getSheetSyncMode,
   isTestMode,
-  shouldAllowLeadMessagingInTestMode,
   type LocalType,
   type SourceCompany,
 } from "../../config/domain";
@@ -17,7 +16,7 @@ import type {
   CreateFormLeadInput,
   UpdateFormLeadInput,
 } from "../../validation/v1.validation";
-import { deliverFormLead, recordGranotIntent } from "../crm/formLeadDelivery";
+import { closeGranotDelivery, deliverFormLead, recordGranotIntent } from "../crm/formLeadDelivery";
 import {
   collectDocumentFieldChanges,
   FORM_LEAD_CHANGE_PATHS,
@@ -41,7 +40,6 @@ import {
   type FullSheetSyncJob,
 } from "../sheetSync";
 import {
-  deleteBookedLead,
   refreshAttachedBookingFromLead,
 } from "../v1.service";
 import { recordFormLeadDailyOperationsFact } from "../dailyOperations/recordDomainFacts";
@@ -97,8 +95,6 @@ export type FormLeadIngestionInProgress = {
   reusedExistingLead?: boolean;
 };
 
-export type FormLeadCreateTransactionResult = FormLeadIngestionInProgress;
-
 type FormLeadPersistInput = Omit<
   CreateFormLeadInput,
   | "crm_company_label"
@@ -139,25 +135,6 @@ type PreparedQuote = {
 // or the owner may remove it.
 
 // ── 1. Form Lead Ingestion ────────────────────────────────
-
-export async function ingestFormLead(input: CreateFormLeadInput) {
-  const messagingAllowedInRuntime =
-    !isTestMode() || shouldAllowLeadMessagingInTestMode();
-  const pending = await runSheetSyncWrite(
-    (session) =>
-      beginFormLeadIngestion(input, {
-        session,
-        now: new Date(),
-        ingestion_origin: "wordpress_form",
-      }),
-    {
-      forceTransaction:
-        (input.sms_consent === true && messagingAllowedInRuntime) ||
-        Boolean(input.wordpress_submission_key),
-    },
-  );
-  return completeFormLeadIngestion(pending);
-}
 
 export async function beginFormLeadIngestion(
   input: CreateFormLeadInput,
@@ -226,6 +203,21 @@ export async function beginFormLeadIngestion(
     );
   }
   return createdPending;
+}
+
+export type FormLeadIngestionResult = Awaited<ReturnType<typeof completeFormLeadIngestion>>;
+
+/** What is known once the lead has committed, for a caller that answers before `completeFormLeadIngestion` runs. */
+export function acceptedFormLeadIngestion(pending: FormLeadIngestionInProgress): FormLeadIngestionResult {
+  return {
+    lead: pending.lead,
+    sheet_sync_status: "pending",
+    crm_sync_status: pending.shouldPostToGranot ? "pending" : "skipped",
+    crm_company_label: pending.crmLabel,
+    crm_response: "",
+    messaging_status: pending.leadMessage?.status ?? "not_requested",
+    lead_message_id: pending.leadMessage?._id.toString() ?? null,
+  };
 }
 
 export async function completeFormLeadIngestion(
@@ -364,10 +356,8 @@ async function prepareTheQuoteForIngestion(
     session,
   );
   const duplicate = duplicateMatch.duplicate;
-  const shouldPostToGranot = decideWhetherToPostToGranot(
-    post_to_granot,
-    duplicate,
-  );
+  // A Duplicate Form Lead posts too. Granot decides what to do with a repeat (Owner rule, 2026-12-28).
+  const shouldPostToGranot = Boolean(post_to_granot);
   const crmLabel = sourceResolution.crm_label_snapshot;
   const cplSnapshot = await resolveLeadCplSnapshot({
     sourceGranularityId: sourceAssignment.source_granularity_id
@@ -405,13 +395,6 @@ function normalizeTheCustomer(form: FormLeadPersistInput) {
 
 async function locateTheMove(form: FormLeadPersistInput) {
   return resolveRequiredLocation(form, { workflow: "form_lead_create" });
-}
-
-function decideWhetherToPostToGranot(
-  requested: boolean | undefined,
-  duplicate: boolean,
-): boolean {
-  return Boolean(requested) && !duplicate;
 }
 
 function giveTheLeadAnIdentity(form: FormLeadPersistInput) {
@@ -849,11 +832,6 @@ function isStateCode(value?: string): value is string {
 
 // ── 3. Lookup ─────────────────────────────────────────────
 
-export async function listRecentFormLeads() {
-  const FormLead = getFormLeadModel();
-  return FormLead.find().sort({ createdAt: -1 }).limit(200);
-}
-
 export async function findFormLeadForEnrichment(id: string) {
   const FormLead = getFormLeadModel();
   const lead = await FormLead.findById(id).select(
@@ -872,32 +850,6 @@ export async function findFormLeadForEnrichment(id: string) {
 }
 
 // ── 4. Removal ────────────────────────────────────────────
-
-export async function removeFormLead(id: string, cascade: boolean) {
-  const FormLead = getFormLeadModel();
-  const lead = await FormLead.findById(id);
-  if (!lead) {
-    throw new NotFoundError("Form lead not found", {
-      metadata: { resource: "form_lead", id },
-    });
-  }
-  refuseRemovalIfBookedWithoutCascade(lead, cascade, id);
-  if (lead.booked && cascade) {
-    await deleteBookedLead(lead.booked.toString(), true);
-  }
-
-  if (getSheetSyncMode() === "queued") {
-    await runSheetSyncWrite(async (session) => {
-      await tombstoneSheetSync(lead, id, session);
-      await eraseTheFormLead(lead, session);
-    });
-    await finalizeSheetSyncDelete();
-    return;
-  }
-
-  await deleteFormLeadFromSheets(lead);
-  await eraseTheFormLead(lead);
-}
 
 export async function beginFormLeadRemoval(
   id: string,
@@ -940,6 +892,7 @@ export async function beginFormLeadRemoval(
     deleted: true,
   });
   const captured = lead.toObject();
+  await closeGranotDelivery(lead._id, tx.session);
   await eraseTheFormLead(lead, tx.session);
   return {
     mutations,
@@ -1027,67 +980,3 @@ function hasFormLeadSourceAffectingInput(input: UpdateFormLeadInput): boolean {
 // ── Compatibility aliases ─────────────────────────────────
 // Callers still learning the story names. Remove once existingWrites,
 // the v1 facade, and CSV sync have migrated.
-
-export async function createFormLead(input: CreateFormLeadInput) {
-  return ingestFormLead(input);
-}
-
-export async function createFormLeadInTransaction(
-  input: CreateFormLeadInput,
-  tx: FormLeadSession & { ingestion_origin: FormLeadIngestionOrigin },
-) {
-  return beginFormLeadIngestion(input, tx);
-}
-
-export async function finalizeFormLeadCreateAfterCommit(
-  pending: FormLeadIngestionInProgress,
-) {
-  return completeFormLeadIngestion(pending);
-}
-
-export async function updateFormLead(
-  id: string,
-  input: UpdateFormLeadInput,
-  options: {
-    expected?: Record<string, unknown>;
-    transaction?: FormLeadSession;
-  } = {},
-) {
-  return correctFormLead(id, input, options);
-}
-
-export async function updateFormLeadInTransaction(
-  id: string,
-  input: UpdateFormLeadInput,
-  tx: FormLeadSession,
-  options: { expected?: Record<string, unknown> } = {},
-) {
-  return correctFormLead(id, input, { ...options, transaction: tx });
-}
-
-export async function persistFormLeadUpdateInTransaction(
-  lead: FormLeadDocument,
-  tx: FormLeadSession,
-) {
-  return persistTheCorrectionAndRefreshTheBookingChain(lead, tx);
-}
-
-export async function findAllFormLeads() {
-  return listRecentFormLeads();
-}
-
-export async function findFormLead(id: string) {
-  return findFormLeadForEnrichment(id);
-}
-
-export async function deleteFormLead(id: string, cascade: boolean) {
-  return removeFormLead(id, cascade);
-}
-
-export async function deleteFormLeadInTransaction(
-  id: string,
-  cascade: boolean,
-  tx: FormLeadSession,
-) {
-  return beginFormLeadRemoval(id, cascade, tx);
-}

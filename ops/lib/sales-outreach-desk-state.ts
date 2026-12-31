@@ -45,7 +45,7 @@ import { composeRepDay, fallbackCountScope, resolveRepDayGoal, type RepDayRow } 
 import { deriveChannelAt, type StoredChannel } from "../../src/services/salesOutreach/reads/present";
 import { toCallsCaptureRow, type SyncStateLean } from "../../src/services/salesOutreach/reads/store";
 import { salesOutreachConfigurationValueSchema } from "../../src/validation/v1/salesOutreach";
-import { assertReadOnlyPipeline, isCommandAllowed } from "../slimming/lib/guarded-mongo";
+import { assertReadOnlyPipeline, isReadCommand } from "./readOnlyMongoGuard";
 
 /**
  * 2 (OPS-0b): unconfirmed calls by direction + the OPS-1 acceptance split, served rep-day `actual_basis`, calls freshness inputs, subjects without numbers by Lead phone.
@@ -58,8 +58,7 @@ export const DESK_STATE_SUMMARY_VERSION = 3;
 
 /**
  * CC-04 commit instant: `call_interactions` rows started before it predate the `call_log_state`
- * stamp (OPS-1 settles the Inbound/Outbound ones; `Internal` rows stay null on purpose). Same
- * instant as `CC04_INSTANT` in `sales-outreach-settle-pre-cc04.ts` (a unit test pins it).
+ * stamp (OPS-1 settles the Inbound/Outbound ones; `Internal` rows stay null on purpose).
  */
 export const DESK_STATE_CC04_INSTANT = new Date("2026-09-24T01:28:03Z");
 /** Directions OPS-1 settles; every other direction (`Internal`, null) is reported apart. */
@@ -172,7 +171,7 @@ export const READ_GUARD_EXIT_CODE = 97;
 
 /**
  * Driver-level net under the reader: every command the client is about to send passes the read
- * allowlist (`ops/slimming/lib/guarded-mongo.ts`), otherwise the process exits before sending it.
+ * allowlist (`ops/lib/readOnlyMongoGuard.ts`), otherwise the process exits before sending it.
  * The client must be created with `monitorCommands: true`.
  */
 export function installReadOnlyCommandGuard(
@@ -180,7 +179,7 @@ export function installReadOnlyCommandGuard(
   io: { exit: (code: number) => never; report: (line: string) => void } = { exit: process.exit, report: (line) => process.stderr.write(line) },
 ): void {
   client.on("commandStarted", (event) => {
-    if (isCommandAllowed("read", event.commandName, event.command)) return;
+    if (isReadCommand(event.commandName, event.command)) return;
     io.report(`\n[desk-state guard] refused command '${event.commandName}'; exiting before it is sent.\n`);
     io.exit(READ_GUARD_EXIT_CODE);
   });
@@ -447,7 +446,7 @@ export function composeServedRepDays(input: {
   now: Date;
   configuration: ConfigurationInspection;
   rows: readonly RepDayRow[];
-  /** Capture + derivation call watermarks, as the read assembles them (`reads/service.ts` `repDayCallWatermarks`). */
+  /** Capture + derivation call watermarks, as the read assembles them (`reads/service.ts` `readCallWatermarks`). */
   marks: CallWatermarks;
 }): ServedRepDays {
   const { business_day, today, now, configuration } = input;

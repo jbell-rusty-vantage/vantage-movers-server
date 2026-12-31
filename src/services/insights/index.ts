@@ -1,21 +1,19 @@
 /**
  * Insights entry points (doc 09). Read-only; every lead is priced with the live lead cost (`pricing.ts`).
- * Routes: `GET /api/v1/admin/insights/{analytics,reviews,allocation-cost}`,
+ * Routes: `GET /api/v1/admin/insights/{analytics,allocation-cost}`,
  * `GET /api/v1/admin/daily-operations/lead-spend`, `GET /api/v1/admin/money/spend`.
  */
 import { z } from "zod";
 import { easternHour } from "../dailyOperations/dayDocument";
 import { buildAnalyticsReport, comparisonCoverage } from "./analyticsReport";
-import { insightsCollection, loadInsightsCatalog } from "./catalog";
+import { loadInsightsCatalog } from "./catalog";
 import { filterFacts, loadLeadFacts, loadPeriodFacts, loadRecentLeadFacts } from "./facts";
 import {
   buildAllocationReport,
   buildLeadSpendDay,
   buildMoneySpend,
-  buildReviewsReport,
   moneyRangeDays,
   type MoneySpendResponse,
-  type ReviewFact,
 } from "./otherReports";
 import { resolvePeriods } from "./period";
 import {
@@ -25,7 +23,6 @@ import {
   type InsightsAnalyticsReport,
   type InsightsComparison,
   type InsightsLeadSpendDay,
-  type InsightsReviewsReport,
 } from "./types";
 
 export * from "./types";
@@ -81,32 +78,6 @@ export async function getInsightsAnalytics(query: InsightsQueryInput, now: Date 
     then: previous ? filterFacts(previous, query.sources) : null,
     generatedAt: now,
   });
-}
-
-export async function getInsightsReviews(query: InsightsQueryInput, now: Date = new Date()): Promise<InsightsReviewsReport> {
-  const resolved = resolvePeriods({ preset: query.period, from: query.from, to: query.to, compare: query.compare }, now);
-  const docs = await insightsCollection("testimonials")
-    .find(
-      { published: { $ne: false } },
-      { projection: { review_date: 1, rating: 1, reviewer_name: 1, review_text: 1, business_response: 1, source: 1, createdAt: 1 } },
-    )
-    .toArray();
-  const all: ReviewFact[] = docs
-    .filter((doc) => doc.review_date instanceof Date && typeof doc.rating === "number")
-    .map((doc) => ({
-      id: String(doc._id),
-      day: (doc.review_date as Date).toISOString().slice(0, 10),
-      rating: doc.rating as number,
-      reviewer_name: String(doc.reviewer_name ?? "Customer"),
-      text: String(doc.review_text ?? ""),
-      responded: Boolean(doc.business_response),
-      source: String(doc.source ?? "BBB"),
-      created_at: doc.createdAt instanceof Date ? doc.createdAt : null,
-    }));
-  const comparison: InsightsComparison | null = resolved.comparison
-    ? { ...resolved.comparison, coverage: all.some((row) => row.day < resolved.comparison!.end_exclusive) ? "full" : "none" }
-    : null;
-  return buildReviewsReport({ all, period: resolved.period, comparison, now });
 }
 
 export async function getInsightsAllocation(query: InsightsQueryInput, now: Date = new Date()): Promise<InsightsAllocationReport> {

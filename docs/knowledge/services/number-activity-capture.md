@@ -14,27 +14,6 @@ applies_to:
   - src/models/salesIntelligence/capture.ts
 owners: [team:main-server]
 sources:
-  - id: release-2026-11-19
-    resource: docs/operations/OUTREACH-NUMBERS-RELEASE-2026-11-19.md
-    title: Sales Outreach and RingCentral Capture and Numbers release (2026-11-19)
-  - id: jobs-release-2026-11-19
-    resource: docs/operations/SALES-INTELLIGENCE-JOBS-RELEASE-2026-11-19.md
-    title: Sales Intelligence jobs release (2026-11-19)
-  - id: specification
-    resource: docs/call-sales-intelligence/03-server-pipeline-and-jobs.md
-    title: Removed from main 2026-10-29 (fc8166bf); read it from git history
-  - id: models
-    resource: docs/call-sales-intelligence/02-domain-models.md
-    title: Removed from main 2026-10-29 (fc8166bf); read it from git history
-  - id: handoff
-    resource: docs/call-sales-intelligence/workspace/evidence/csi-02/HANDOFF.md
-    title: Removed from main 2026-10-29 (fc8166bf); read it from git history
-  - id: review
-    resource: docs/call-sales-intelligence/workspace/evidence/csi-02/INDEPENDENT-REVIEW.md
-    title: Removed from main 2026-10-29 (fc8166bf); read it from git history
-  - id: call-log-completeness
-    resource: ../CALL-LOG-CAPTURE-COMPLETENESS-SPECIFICATION.md
-    title: Workspace-root specification; not present in the current workspace checkout
 ---
 
 # Number Activity capture
@@ -43,7 +22,7 @@ sources:
 
 **2026-10 server/admin slimming.** Capture is retained. It no longer nominates `outreach_ensure` or `recording_discovery` work, the ContactNumber rollups lost their Outreach and analysis counters, and the old capture-recovery repair tooling was removed (slimming specification §7.3–7.4, removed from main on 2026-10-29; the Admin keeps a pointer in `vantage-admin/docs/server-admin-slimming/README.md`). Provider recording metadata stays on `call_interactions.recordings[]`; the server never downloads audio.
 
-**Role:** turns every RingCentral telephony observation — inbound, outbound, missed, unanswered, transferred, internal, withheld — into one canonical [Call Interaction](../../../../CONTEXT.md) per provider session, keyed by provider account plus session/Call Log aliases. It feeds Number Activity; it never widens [Call Qualification](../../../../CONTEXT.md), never imports `ingestRingCentralQualifiedCall`, and never writes Leads.
+**Role:** turns every RingCentral telephony observation — inbound, outbound, missed, unanswered, transferred, internal, withheld — into one canonical [Call Interaction](../../operations/shared-glossary.md) per provider session, keyed by provider account plus session/Call Log aliases. It feeds Number Activity; it never widens [Call Qualification](../../operations/shared-glossary.md), never imports `ingestRingCentralQualifiedCall`, and never writes Leads.
 
 **System of record:** `call_interactions`, `call_interaction_aliases`, `contact_numbers`, `sales_intelligence_sync_state` (scopes `call_log_all_directions` and `call_log_sweep`) and `sales_intelligence_jobs`. Capture reads `ringcentral_webhook_events` receipts through the [fan-out job](sales-intelligence-webhook-fanout.md). [Storage, indexes and read paths](#storage-indexes-and-read-paths) lists every index and the queries that use it.
 
@@ -113,10 +92,10 @@ Every server path authenticates as one JWT user, and RingCentral limits each app
 
 `ringcentral/rateLimitGate.ts` keeps one document per group in `ringcentral_rate_limit_gates` (`ringcentral:heavy`, `ringcentral:light`, `ringcentral:other`), decided by one atomic pipeline `findOneAndUpdate`:
 
-- `open_until`: any provider 429 (from `ringCentralRequest` or `ringCentralReadResponse`; the scoped analysis read left with the 2026-10 slimming) sets it to `now + Retry-After` (else the window, 60 s) and never shortens it. While it is in the future nobody sends in that group.
+- `open_until`: any provider 429 (from `ringCentralRequest`) sets it to `now + Retry-After` (else the window, 60 s) and never shortens it. While it is in the future nobody sends in that group.
 - `grants`: Heavy send times inside a sliding 60 s window. High-priority callers (reconcile, sweep, Call Log Sync, qualified-call sync) may send while fewer than `RINGCENTRAL_HEAVY_REQUESTS_PER_MINUTE` (8) were sent and wait up to `RINGCENTRAL_RATE_GATE_MAX_WAIT_MS` (70 s) for a slot. Low-priority callers (`call_log_refresh`; the `media_fetch` and analysis readers were retired) may send only while fewer than `RINGCENTRAL_HEAVY_LOW_PRIORITY_PER_MINUTE` (4) were sent, and never wait.
 - Light grants use the same sliding window with a fixed budget (RINGCENTRAL-CAPTURE §7): 40/min for high-priority callers (webhook-driven rep SMS syncs, which wait at most 10 s) and 10/min for low-priority callers (the 5-minute SMS safety poll, which never waits). A provider 429 whose `X-Rate-Limit-Group` is `light` closes the Light gate for its `Retry-After`.
-- A refused send is never sent. `ringCentralRequest` throws a `RingCentralApiError` 429 with `throttle.gated = true` and `retryAfterMs` = the gate's wait; `ringCentralReadResponse` answers a local 429 with `Retry-After`. Callers treat it exactly like a provider throttle: a deferral that spends no attempt and dead-letters nothing.
+- A refused send is never sent. `ringCentralRequest` throws a `RingCentralApiError` 429 with `throttle.gated = true` and `retryAfterMs` = the gate's wait. Callers treat it exactly like a provider throttle: a deferral that spends no attempt and dead-letters nothing.
 - No Mongo connection (unit tests) or `RINGCENTRAL_RATE_GATE=off`: no-op. A gate read failure fails open.
 
 `call_log_refresh` under throttle: the deferral is the gate/provider wait plus up to 5 min jitter; a job older than 45 min (`CALL_LOG_REFRESH_MAX_AGE_MS`) completes `expired` and a row the reconcile already settled completes `already_settled`, both without a provider read. With `SALES_INTELLIGENCE_CALL_LOG_SYNC=on` the refresh is narrowed to sessions ISync has not confirmed: due 5 min after hang-up, retried after 5 and 15 min, and a row already present in the Call Log (`call_log_state: provisional`) completes `already_confirmed` without a provider read. The job-recovery drain stops at the first throttle. Processes outside this database (a local script with the production JWT) share RingCentral's bucket but not the gate.
@@ -240,7 +219,7 @@ The capture job loads its receipt by `_id`. A stored receipt keeps `provider`, `
 
 ### Measured baseline
 
-Window 2026-11-18T23:07Z to 2026-11-19T23:59Z, primary `01` ([stock before cleanup](../../operations/evidence/outreach-numbers-stock-before.json)). Bytes are logical BSON, WiredTiger allocated data and total index size. Reads and writes are server operation counters over the window.
+Window 2026-11-18T23:07Z to 2026-11-19T23:59Z, primary `01` ([stock before cleanup](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/evidence/outreach-numbers-stock-before.json)). Bytes are logical BSON, WiredTiger allocated data and total index size. Reads and writes are server operation counters over the window.
 
 | Collection | Documents | Logical | Allocated | Indexes | Reads | Writes |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -249,7 +228,7 @@ Window 2026-11-18T23:07Z to 2026-11-19T23:59Z, primary `01` ([stock before clean
 | `call_interaction_aliases` | 112,492 | 29,246,842 | 7,892,992 | 5,885,952 | 8,362 | 1,214 |
 | `contact_numbers` | 11,231 | 8,946,205 | 3,928,064 | 4,292,608 | 35,783 | 2,073 |
 
-The four together held 119.27 MiB allocated data plus indexes. After the 2026-11-19 preview and header cleanup the receipts held 91,574,867 logical bytes ([stock after](../../operations/evidence/outreach-numbers-stock-after.json), 2026-11-20T00:13Z). On 2026-11-18 (New York day) capture took in 5,162 receipts (22.62 MiB), 582 interactions, 1,746 aliases and 99 Numbers, and ran 4,916 `capture_projection` jobs (p50/p95 185/428 ms), 580 `call_log_refresh` jobs (309/488 ms) and 732 `lead_link` jobs (26.654/56.269 s) ([observations](../../operations/evidence/outreach-numbers-observations.json), [release record](../../operations/OUTREACH-NUMBERS-RELEASE-2026-11-19.md#ringcentral-capture-and-numbers)). Per-index sizes and per-query counts are unmeasured.
+The four together held 119.27 MiB allocated data plus indexes. After the 2026-11-19 preview and header cleanup the receipts held 91,574,867 logical bytes ([stock after](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/evidence/outreach-numbers-stock-after.json), 2026-11-20T00:13Z). On 2026-11-18 (New York day) capture took in 5,162 receipts (22.62 MiB), 582 interactions, 1,746 aliases and 99 Numbers, and ran 4,916 `capture_projection` jobs (p50/p95 185/428 ms), 580 `call_log_refresh` jobs (309/488 ms) and 732 `lead_link` jobs (26.654/56.269 s) ([observations](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/evidence/outreach-numbers-observations.json), [release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/OUTREACH-NUMBERS-RELEASE-2026-11-19.md#ringcentral-capture-and-numbers)). Per-index sizes and per-query counts are unmeasured.
 
 ### Observations for the index and read phase
 

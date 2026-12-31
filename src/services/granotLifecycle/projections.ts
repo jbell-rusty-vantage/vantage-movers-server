@@ -16,6 +16,7 @@ import { getGranotObservationReceiptModel } from "../../models/GranotObservation
 import { getGranotRecordLinkModel } from "../../models/GranotRecordLink";
 import { getSynchronizationDecisionModel } from "../../models/SynchronizationDecision";
 import { getEntityChangeModel, type EntityChangeDocument } from "../../models/EntityChange";
+import { suggestLeadsForBooking, type LeadSummary } from "../bookings/bookingLeadLookup";
 import { BookedLead } from "../../models/BookedLead";
 import { Merchant } from "../../models/Merchant";
 import { CancelledLead } from "../../models/CancelledLead";
@@ -76,7 +77,6 @@ import type {
   EntityRef,
   ExecutionMode,
   GranotBookingAction,
-  GranotObservationKind,
   NormalizationIssueCode,
   NormalizationResult,
   ReceiptWorkState,
@@ -92,6 +92,7 @@ import type {
 } from "../../validation/v1/granotLifecycle.validation";
 import {
   bookingSourceAssignment,
+  connectNeedsOverrideReason,
   isConnectableLeadlessBooking,
   leadMatchesBookingSource,
 } from "./connectLead";
@@ -99,8 +100,6 @@ import { candidateSearchOr, matchesCaseSearch } from "./candidateSearch";
 import { resolveConfirmAttachment } from "./confirmAttachment";
 
 export const DEFAULT_TIMELINE_LIMIT = 100;
-export const JOB_PROJECTION_LIMIT = DEFAULT_TIMELINE_LIMIT;
-
 export type SafeRecordLinkProjection = {
   id: string;
   state: "active" | "superseded";
@@ -461,20 +460,16 @@ export function projectBookingIntakeCapabilities(input: {
   latest_action: BookingIntakeLatestAction;
   booking_commands_enabled: boolean;
   referral_booking_enabled: boolean;
-  release_commands_enabled: boolean;
   is_referral_booking?: boolean;
 }): GranotLifecycleCaseDetail["capabilities"] {
   const referral = input.kind === "booking" && (
     input.mode === "create_referral_booking" || input.is_referral_booking === true
   );
-  const commands = input.state === "open" && (
-    (input.kind === "booking" &&
-      input.booking_commands_enabled &&
-      (referral
-        ? input.referral_booking_enabled
-        : input.mode === "create_missing_booking" || input.mode === "review_existing_booking")) ||
-    (input.kind === "release" && input.release_commands_enabled)
-  );
+  // Release cases are historical and read-only.
+  const commands = input.state === "open" && input.kind === "booking" && input.booking_commands_enabled &&
+    (referral
+      ? input.referral_booking_enabled
+      : input.mode === "create_missing_booking" || input.mode === "review_existing_booking");
   const confirm_cancellation = Boolean(
     commands &&
     input.kind === "booking" &&
@@ -494,7 +489,7 @@ export function projectBookingIntakeCapabilities(input: {
 
 export type GranotLifecycleHealthProjection = {
   generated_at: string;
-  flags: Record<(typeof GRANOT_LIFECYCLE_FLAG_NAMES)[number], boolean>;
+  flags: ReturnType<typeof flagsToNamedBooleans>;
   activation: {
     present: boolean;
     id?: string;
@@ -944,7 +939,6 @@ export async function getGranotLifecycleCaseDetail(
       latest_action,
       booking_commands_enabled: flags.booking_commands_enabled,
       referral_booking_enabled: flags.referral_booking_enabled,
-      release_commands_enabled: flags.release_commands_enabled,
       is_referral_booking: booking?.is_referral_booking === true,
     }),
     priority_pairing: projectCaseDetailPriorityPairing({
@@ -1058,7 +1052,7 @@ export async function listGranotLifecycleCaseCandidates(
 export async function listConnectLeadCandidates(
   bookingId: string,
   query: GranotLifecycleConnectLeadCandidateQuery,
-): Promise<{ items: GranotLifecycleCandidateItem[]; next_cursor: string | null }> {
+): Promise<{ items: GranotLifecycleCandidateItem[]; next_cursor: string | null; suggestions?: LeadSummary[] }> {
   const booking = await BookedLead.findById(bookingId).lean().exec();
   if (!booking) {
     throw new GranotLifecycleError(
@@ -1067,19 +1061,12 @@ export async function listConnectLeadCandidates(
       404,
     );
   }
-  const openCase = await BookingLeadReconciliationCase.exists({
-    booking: booking._id,
-    status: "pending",
-  });
-  if (!isConnectableLeadlessBooking(booking, { hasOpenReconciliationCase: Boolean(openCase) })) {
+  if (!isConnectableLeadlessBooking(booking)) {
     throw new GranotLifecycleError(
       "Booking is not a connectable Leadless Booking",
       GRANOT_LIFECYCLE_ERROR_CODES.IDENTITY_CONFLICT,
       409,
     );
-  }
-  if (!query.q) {
-    return { items: [], next_cursor: null };
   }
   const link = await getGranotRecordLinkModel().findOne({
     provider: "granot",
@@ -1087,6 +1074,12 @@ export async function listConnectLeadCandidates(
     state: "active",
   }).lean().exec();
   const assignment = bookingSourceAssignment(booking, link?.source_scope);
+  if (!query.q) {
+    // One click must be enough, so a lead that would need a typed reason is found by searching instead.
+    const suggestions = await suggestLeadsForBooking(booking, (lead) =>
+      !connectNeedsOverrideReason(booking, leadMatchesBookingSource(lead, assignment)));
+    return { items: [], next_cursor: null, suggestions };
+  }
   const cursor = query.cursor ? decodeCursor<{ key: string }>(query.cursor, isCandidateCursor) : undefined;
   const browsed = await browseConnectLeadViews(query, cursor?.key);
   const ordered = browsed.sort((left, right) => candidateKey(left).localeCompare(candidateKey(right)));
@@ -1123,7 +1116,7 @@ export async function listConnectLeadCandidates(
       in_source_scope: inScope,
       eligibility: "eligible" as const,
       suggested: false,
-      requires_override_reason: !inScope,
+      requires_override_reason: connectNeedsOverrideReason(booking, inScope),
     } satisfies GranotLifecycleCandidateItem;
   });
   const last = visible.at(-1);
@@ -1516,6 +1509,7 @@ type CandidateLeadView = {
   source_company_label_snapshot?: string | null;
   source_granularity_id?: unknown;
   source_granularity_label_snapshot?: string | null;
+  crm_source_label_snapshot?: string | null;
   ingested_contact_snapshot?: unknown;
   granot_contact_snapshot?: unknown;
 };
@@ -1539,6 +1533,7 @@ const CANDIDATE_LEAD_PROJECTION = {
   source_company_label_snapshot: 1,
   source_granularity_id: 1,
   source_granularity_label_snapshot: 1,
+  crm_source_label_snapshot: 1,
   ingested_contact_snapshot: 1,
   granot_contact_snapshot: 1,
 } as const;
@@ -1910,9 +1905,15 @@ function stringOrUndefined(value: unknown): string | undefined {
   return typeof value === "string" && value.trim() ? value : undefined;
 }
 
+/** Retired December 29, 2026. Admin's health page refuses a response without them, so they stay as `false`. */
+const RETIRED_FLAGS = {
+  GRANOT_LIFECYCLE_RELEASE_CASES_ENABLED: false,
+  GRANOT_LIFECYCLE_RELEASE_COMMANDS_ENABLED: false,
+};
+
 export function flagsToNamedBooleans(
   flags: GranotLifecycleFlags,
-): Record<(typeof GRANOT_LIFECYCLE_FLAG_NAMES)[number], boolean> {
+): Record<(typeof GRANOT_LIFECYCLE_FLAG_NAMES)[number] | keyof typeof RETIRED_FLAGS, boolean> {
   return {
     GRANOT_LIFECYCLE_PROCESSING_ENABLED: flags.processing_enabled,
     GRANOT_LIFECYCLE_SHADOW_MODE: flags.shadow_mode,
@@ -1920,10 +1921,9 @@ export function flagsToNamedBooleans(
     GRANOT_LIFECYCLE_LEAD_CREATION_ENABLED: flags.lead_creation_enabled,
     GRANOT_LIFECYCLE_BOOKING_CASES_ENABLED: flags.booking_cases_enabled,
     GRANOT_LIFECYCLE_BOOKING_COMMANDS_ENABLED: flags.booking_commands_enabled,
-    GRANOT_LIFECYCLE_RELEASE_CASES_ENABLED: flags.release_cases_enabled,
-    GRANOT_LIFECYCLE_RELEASE_COMMANDS_ENABLED: flags.release_commands_enabled,
     GRANOT_LIFECYCLE_REFERRAL_BOOKING_ENABLED: flags.referral_booking_enabled,
     GRANOT_LIFECYCLE_EMAIL_ENABLED: flags.email_enabled,
+    ...RETIRED_FLAGS,
   };
 }
 
@@ -2453,5 +2453,3 @@ export function assertProjectionSafe(projection: unknown): void {
     throw new Error(`Lifecycle projection leaked forbidden keys: ${forbidden.join(",")}`);
   }
 }
-
-export const assertJobProjectionMasked = assertProjectionSafe;

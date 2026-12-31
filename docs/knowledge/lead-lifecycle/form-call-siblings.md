@@ -23,9 +23,6 @@ applies_to:
   - vantage-admin/components/leads/form-call-pair-box.tsx
 owners: [team:main-server, team:vantage-admin]
 sources:
-  - id: owner
-    resource: ../../../../VANTAGE-LEAD-BOOKING-PLAN.md
-    title: Owner decisions (jbell acting as Owner), December 18–19, 2026
   - id: rule
     resource: src/services/leads/formCallPair.ts
   - id: booking
@@ -74,7 +71,7 @@ The marker keeps Outreach on the Form. `salesOutreach/subjects/eligibility.ts` e
 
 Granot sends Booked for job B. The booking case is scoped to the Call's channel. The case detail now carries **`form_call_pair`**, built by `projectCaseFormCallPair` in [`formCallPairBooking.ts`](../../../src/services/granotLifecycle/formCallPairBooking.ts). It is found from the Call holding job B, or the case's suggested Call.
 
-**In Admin** (Bookings to finish → Finish booking), the subject is the **"Original Form · same customer"** card ([`form-call-pair-card.tsx`](../../../../vantage-admin/components/intakes/form-call-pair-card.tsx)):
+**In Admin** (Bookings to finish → Finish booking), the subject is the **"Original Form · same customer"** card (`form-call-pair-card.tsx`):
 
 - It shows the Form, both jobs and a **Second Granot job** badge.
 - The Form is selected by default. **Use a different lead** and **No lead** stay available.
@@ -104,7 +101,7 @@ Granot sends Booked for job B. The booking case is scoped to the Call's channel.
 4. It clears the Call's `booked` and sets `booked_via`.
 5. It writes three EntityChanges and queues the Booking chain and the Call row.
 
-It is idempotent, and a second call returns `already_satisfied`. Admin offers it on the intake review and on both lead records (the **Form–Call pair** box, [`form-call-pair-box.tsx`](../../../../vantage-admin/components/leads/form-call-pair-box.tsx)). The backfill of past pairs (the C1 scan's 6 `pair_different_job` bookings) uses it **one Booking at a time, each approved by the Owner**.
+It is idempotent, and a second call returns `already_satisfied`. Admin offers it on the intake review and on both lead records (the **Form–Call pair** box, `form-call-pair-box.tsx`). The backfill of past pairs (the C1 scan's 6 `pair_different_job` bookings) uses it **one Booking at a time, each approved by the Owner**.
 
 ## 5. Sheets: what each tab shows
 

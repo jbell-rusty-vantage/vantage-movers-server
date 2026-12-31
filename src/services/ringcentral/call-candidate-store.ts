@@ -122,20 +122,6 @@ export async function storeRingCentralCallCandidateDecision(
   await collection.insertOne(document);
 }
 
-export async function listRingCentralCallCandidates(limit: number) {
-  const collection = await getCallCandidatesCollection();
-  return collection
-    .find({}, { projection: { rawLatestParty: 0 } })
-    .sort({ updatedAt: -1 })
-    .limit(limit)
-    .toArray();
-}
-
-export async function listRingCentralCallCandidateDecisions(limit: number) {
-  const collection = await getCallCandidateDecisionsCollection();
-  return collection.find({}).sort({ createdAt: -1 }).limit(limit).toArray();
-}
-
 export async function findRingCentralCallCandidatesByTelephonySessionId(
   telephonySessionId: string,
 ) {
@@ -144,20 +130,6 @@ export async function findRingCentralCallCandidatesByTelephonySessionId(
     .find({ provider: "ringcentral", telephonySessionId })
     .sort({ updatedAt: -1 })
     .toArray();
-}
-
-/**
- * Pure folder: applies a normalized party event onto the existing per-party
- * candidate (or builds a fresh one). Exported so offline tooling (the
- * workflow test harness) can replay webhook payloads into candidates without
- * a database.
- */
-export function buildRingCentralCandidateDocument(
-  existing: RingCentralCallCandidateDocument | null,
-  event: NormalizedRingCentralPartyEvent,
-  now: Date = new Date(),
-): RingCentralCallCandidateDocument {
-  return buildCandidateDocument(existing, event, now);
 }
 
 function buildCandidateDocument(

@@ -6,6 +6,7 @@ import { BookedLead } from "../../../models/BookedLead";
 import { CallLead } from "../../../models/CallLead";
 import { FormLead } from "../../../models/FormLead";
 import type { SheetSyncJobDocument } from "../../../models/SheetSyncJob";
+import { planExpectedSheetTabs } from "../../googleSheets/expectedSheetTabs";
 import { planJobWrites } from "./jobPlanner";
 import { writeBatchedTargets } from "./batchWriter";
 import type { QuotaLimiter } from "./quotaLimiter";
@@ -430,6 +431,34 @@ test("Booking Chain + ordinary No-Sync Call upserts Booked Deals and deletes Cal
     leadPlan.writes.some((write) => write.op === "upsert"),
     false,
   );
+});
+
+test("Main Site line Calls never touch a lead sheet, and their Booking still reaches Booked Deals", async () => {
+  useMasterSheetIds();
+  const onSheet = [{ target: "master_calls", spreadsheet_id: "master-leads-test", tab_name: SHEET_TAB_NAMES.calls, row_number: 7 }];
+  for (const [target_phone_number, overrides, excluded] of [
+    ["+18884779232", {}, true],
+    ["(888) 477-9232", { duplicate: true }, true],
+    ["+18884779232", { sheet_sync: onSheet }, true],
+    ["+18887240625", {}, false],
+  ] as const) {
+    const lead = callLeadStub({ source_company: "main_site", ...overrides });
+    Object.assign(lead.ringcentral, { target_phone_number });
+    stubCallLead(lead);
+    assert.equal(planExpectedSheetTabs("CallLead", lead).skipReason, excluded ? "excluded_number" : undefined);
+    assert.equal((await planJobWrites(sourceLeadJob(lead._id.toString(), "CallLead"))).length, excluded ? 0 : 1);
+
+    const booking = {
+      _id: new Types.ObjectId(), timestamp: new Date(), book_date: new Date(), job_no: "JN-MAIN",
+      customer_name: "Synthetic", source: "main_site", merchant: "authorize_net",
+      lead_ref: lead._id, lead_model: "CallLead", agent_allocations: [], sheet_sync: [],
+      get(key: string) { return this[key as keyof typeof booking]; },
+    };
+    stubBookedLead(booking);
+    const plans = await planJobWrites({ _id: new Types.ObjectId(), resource: "booking_chain", operation: "booked_lead.update", entity_id: booking._id.toString() } as SheetSyncJobDocument);
+    const upserts = plans.flatMap((plan) => plan.writes).filter((write) => write.op === "upsert").map((write) => write.target);
+    assert.deepEqual(upserts, excluded ? ["master_booked"] : ["master_booked", "master_calls"]);
+  }
 });
 
 test("Unmatched Call without no_sync stays an empty plan with no deletes", async () => {

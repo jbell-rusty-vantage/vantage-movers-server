@@ -9,7 +9,6 @@ import {
 import { deriveBookedLeadAgentAllocations } from "../agents";
 import { getLinkedLead, type SourceLeadDocument } from "../leads";
 import {
-  createBookedLead,
   createBookedLeadInTransaction,
   finalizeBookedLeadCreateAfterCommit,
   populateBookedLead,
@@ -23,11 +22,13 @@ import {
   recordMissingLeadCplRate,
   resolveLeadCplSnapshot,
 } from "../leads/leadCplResolution";
+import { createAutoBookingInTransaction } from "./autoBooking.service";
+import { statedBookingSource } from "./bookingSource";
 import { requireBestRelocationImportSource } from "./bestRelocationImportGuard";
 import { createLeadlessBookingInTransaction } from "./leadlessBooking.service";
 import { finalizeSheetSync } from "../sheetSync";
 import { assertLeadBookableForNewBooking, NewBookingRefusedError } from "./newBookingGuard";
-import { normalizeJobNo } from "./bookingIdentity";
+import { jobNumbersEquivalent, normalizeJobNo } from "./bookingIdentity";
 import { V1ServiceError } from "../v1ServiceError";
 import {
   evaluateOwnerCallLeadMatch,
@@ -125,6 +126,7 @@ export async function createBookedLeadFromSourceInTransaction(
   tx: { session?: import("mongoose").ClientSession; now: Date },
 ) {
   const input = createBookedLeadFromSourceSchema.parse(rawInput);
+  if (input.lead_type === "Auto") return createAutoBookingInTransaction(input, tx);
   const plan = await resolveFromSourceAttach(input, tx.session);
   if (plan.kind === "owner_pending") {
     if (input.require_unbooked_lead) await refuseUnbookableCallLead(plan, tx.session);
@@ -142,7 +144,8 @@ export async function createBookedLeadFromSourceInTransaction(
   const jobNoOverrideReason = input.require_unbooked_lead
     ? requiredJobNoOverrideReason(lead.job_no, jobNo, input.job_no_override_reason)
     : undefined;
-  const overrideSource = input.source_company?.trim();
+  // "not provided" is no source: it must never rewrite the lead to Main Site.
+  const overrideSource = statedBookingSource(input.source_company);
   const overrideResolution = overrideSource
     ? await resolveLeadSourceAssignment({
         value: overrideSource,
@@ -302,87 +305,6 @@ export async function createBookedLeadFromSourceInTransaction(
   };
 }
 
-export async function createBookedLeadFromSource(input: CreateBookedLeadFromSourceInput) {
-  const plan = await resolveFromSourceAttach(input);
-  if (plan.kind === "owner_pending") {
-    return persistOwnerFromSourcePending(input, plan);
-  }
-  const { lead, leadModel, jobNo, bookingOrigin } = plan;
-  const overrideSource = input.source_company?.trim();
-  const overrideResolution = overrideSource
-    ? await resolveLeadSourceAssignment({
-        value: overrideSource,
-        channel: leadModel === "CallLead" ? "call" : "form",
-        local: lead.local as LocalType | undefined,
-        source_site: lead.source_company_site,
-      })
-    : undefined;
-  const effectiveSourceCompany =
-    overrideResolution?.assignment.source_company ??
-    effectiveBookingSourceCompany(undefined, lead);
-  const isBestRelocationImport = requireBestRelocationImportSource(
-    input.ingestion_source,
-    effectiveSourceCompany,
-  );
-  if (isBestRelocationImport) {
-    requireBestRelocationImportSource(
-      input.ingestion_source,
-      effectiveBookingSourceCompany(undefined, lead),
-    );
-  }
-  let bookingSource = sourceDisplayLabelFromLead(lead) ?? effectiveSourceCompany;
-  if (overrideResolution) {
-    const { assignment } = overrideResolution;
-    Object.assign(lead, assignment);
-    Object.assign(
-      lead,
-      await resolveLeadCplSnapshot({
-        sourceGranularityId: assignment.source_granularity_id
-          ? String(assignment.source_granularity_id)
-          : null,
-        storedBusinessTimestamp: lead.timestamp,
-        duplicate: leadModel === "CallLead" && lead.duplicate === true,
-      }),
-    );
-    bookingSource = sourceDisplayLabelFromAssignment(assignment);
-    await lead.save();
-    if (lead.cpl_resolution_status === "missing_rate") {
-      await recordMissingLeadCplRate({
-        leadModel,
-        leadId: lead._id.toString(),
-        sourceCompany: String(assignment.source_company),
-        sourceGranularityId: assignment.source_granularity_id
-          ? String(assignment.source_granularity_id)
-          : null,
-        sourceGranularityKey: assignment.source_granularity_key,
-      });
-    }
-  }
-
-  return createBookedLead({
-    timestamp: input.timestamp,
-    book_date: input.book_date,
-    job_no: jobNo,
-    lead_ref: lead._id.toString(),
-    lead_model: leadModel,
-    agent_allocations: deriveBookedLeadAgentAllocations(input),
-    total_binder_amount: input.binder_amount,
-    deposit_amount: input.deposit_amount,
-    merchant: input.merchant,
-    source: bookingSource,
-    local: lead.local as LocalType | undefined,
-    submission_id: input.submission_id,
-    customer_name: input.customer_name,
-    customer_phone: input.customer_phone,
-    allow_inactive_agents: isBestRelocationImport,
-    set_primary_agent_as_receiver: isBestRelocationImport,
-    receiver_agent_source_value: isBestRelocationImport
-      ? `Booked Deals:${jobNo ?? "unknown-job"}`
-      : undefined,
-    ...(bookingOrigin ? { booking_origin: bookingOrigin } : {}),
-  });
-}
-
 type SourceDisplayLead = {
   crm_source_label_snapshot?: unknown;
   source_granularity_label_snapshot?: unknown;
@@ -424,7 +346,7 @@ function leadlessInputFromOwnerCallLead(
   return {
     book_date: input.book_date,
     job_no: jobNo,
-    source_company: input.source_company?.trim() || "not_provided",
+    source_company: input.source_company,
     source: input.source_company,
     customer_name: input.customer_name,
     customer_phone: input.customer_phone || callPhone,
@@ -476,26 +398,6 @@ async function persistOwnerFromSourcePendingInTransaction(
   };
 }
 
-async function persistOwnerFromSourcePending(
-  input: CreateBookedLeadFromSourceInput,
-  plan: Extract<FromSourceAttachPlan, { kind: "owner_pending" }>,
-) {
-  const pending = await createLeadlessBookingInTransaction(
-    leadlessInputFromOwnerCallLead(input, plan.jobNo),
-    { now: new Date() },
-    plan.extras,
-  );
-  await finalizeSheetSync(pending.sheetJob);
-  const booking = await populateBookedLead(pending.booking._id);
-  return {
-    booking,
-    message: "Booking created pending Booking Lead Reconciliation.",
-    warnings: pending.warnings,
-    total_binder_amount: booking.total_binder_amount,
-    reconciliation_case_id: pending.reconciliation_case_id,
-  };
-}
-
 /**
  * Book lead on a Call Lead (`require_unbooked_lead`): the matched lead turned out booked, cancelled or a duplicate,
  * or the job number is held. Refuse instead of filing a leadless booking with a reconciliation case. A Call Lead
@@ -524,7 +426,8 @@ export function requiredJobNoOverrideReason(
 ): string | undefined {
   const lead = normalizeJobNo(typeof leadJobNo === "string" ? leadJobNo : null);
   const booking = normalizeJobNo(bookingJobNo ?? null);
-  if (!lead || !booking || lead === booking) return undefined;
+  // "P5561881" and "5561881" are one job, so the prefix alone needs no reason.
+  if (!lead || !booking || jobNumbersEquivalent(lead, booking)) return undefined;
   const trimmed = reason?.trim();
   if (!trimmed) {
     throw new V1ServiceError(

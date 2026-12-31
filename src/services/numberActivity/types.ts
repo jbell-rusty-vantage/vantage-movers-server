@@ -21,8 +21,6 @@ export type CaptureSource = "webhook" | "call_log_reconcile" | "backfill";
  * `settled`: a Call Log record that is final by its shape or by the settle horizon.
  */
 export type CallLogState = "provisional" | "settled";
-export const CALL_LOG_STATES = ["provisional", "settled"] as const satisfies readonly CallLogState[];
-
 export type ProjectedParty = {
   party_id: string | null;
   last_webhook_sequence: number | null;

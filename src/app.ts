@@ -12,9 +12,9 @@ import { MONGO_DATABASE_NAME } from "./config/domain";
 import { connectMongo } from "./db";
 import { logger } from "./logger";
 import { httpLogger } from "./middleware/httpLogger";
+import { securityHeaders } from "./middleware/securityHeaders";
 import bookingReconciliationCronRoutes from "./routes/booking-reconciliation-cron.routes";
 import ringCentralCronRoutes from "./routes/ringcentral-cron.routes";
-import ringCentralWebhookLocalRoutes from "./routes/ringcentral-webhook-local.routes";
 import ringCentralWebhookRoutes from "./routes/ringcentral-webhook.routes";
 import granotWebhookRoutes from "./routes/granot-webhook.routes";
 import sheetSyncCronRoutes from "./routes/sheet-sync-cron.routes";
@@ -54,6 +54,7 @@ type RequestWithLogger = Request & {
 };
 
 app.use(httpLogger);
+app.use(securityHeaders);
 app.use(cors(corsOptions));
 app.use(express.json({ limit: "5mb" }));
 app.use(express.urlencoded({ extended: true, limit: "5mb" }));
@@ -61,7 +62,6 @@ app.use(express.urlencoded({ extended: true, limit: "5mb" }));
 app.use(saveSheetSyncReceiptMiddleware);
 app.use(ringCentralWebhookRoutes);
 app.use(granotWebhookRoutes);
-app.use(ringCentralWebhookLocalRoutes);
 app.use(ringCentralCronRoutes);
 app.use(bookingReconciliationCronRoutes);
 app.use(sheetSyncCronRoutes);

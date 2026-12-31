@@ -3,8 +3,8 @@ type: Service
 title: "Granot HTTP automation apply (`granotLifecycle/`)"
 description: Scheduled Estimates compare Granot fields with MongoDB and apply changes to uniquely matched Leads.
 tags: [granot-lifecycle]
-status: draft
-stale_after: 2026-12-19
+status: current
+stale_after: 2027-03-31
 resource: src/services/granotLifecycle/automationApply.ts
 applies_to:
   - src/services/granotLifecycle/automationApply.ts
@@ -20,17 +20,15 @@ sources:
   - id: primary
     resource: src/services/granotLifecycle/automationApply.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:docs-keeper
   at: 2026-09-04T20:00:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)
 **Primary code:** `src/services/granotHttpCollector/scheduledLeadChange.ts`, `src/services/granotHttpCollector/runWorkflow.ts`, `src/services/granotHttpCollector/lifecycleStatement.ts`, `src/services/granotLifecycle/automationApply.ts` (pre-cutover resume)
-**Domain terms used:** [Granot Observation Receipt](../../../../CONTEXT.md), [Observation Channel](../../../../CONTEXT.md), [Synchronization Decision](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md)
+**Domain terms used:** [Granot Observation Receipt](../../operations/shared-glossary.md), [Observation Channel](../../operations/shared-glossary.md), [Synchronization Decision](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md)
 
 # Granot HTTP automation apply (`granotLifecycle/`)
 
@@ -152,7 +150,7 @@ Nonterminal `accepted_for_processing` does not increment completed progress, yie
 
 ## Scheduled identity
 
-Lifecycle defaults stay processing/shadow true and all eight effect flags false. The scheduled worker requires processing, Lead writes and live execution; otherwise each changed action records `policy_blocked`. There is no bypass of those gates. Dashboard-initiated runs, Owner approval and `GRANOT_AUTOMATION_APPLY_ENABLED` were retired on November 18 ([release record](../../operations/GRANOT-SLIMMING-RELEASE-2026-11-18.md)).
+The checked-in lifecycle defaults are processing and shadow mode on and every effect flag off; Production sets its own values. The scheduled worker requires processing, Lead writes and live execution; otherwise each changed action records `policy_blocked`. There is no bypass of those gates. Dashboard-initiated runs, Owner approval and `GRANOT_AUTOMATION_APPLY_ENABLED` were retired on November 18 ([release record](https://github.com/jbell-rusty-vantage/vantage-movers-server/blob/acc9c448a59e37a601e5051f9d5cccf9630f9a0b/docs/operations/GRANOT-SLIMMING-RELEASE-2026-11-18.md)).
 
 The recurring cron covers trailing 90 inclusive Open Dates plus verified older provider-date months at 08:00, 11:00, 14:00, 17:00 and 20:00 America/New_York.
 A deterministic run `_id` keyed by the scheduled slot, date window and selection makes retries

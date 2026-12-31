@@ -50,26 +50,11 @@ export const OWNER_TARIFF_SERVICE_RULES = {
   ],
 } as const;
 
-export const OWNER_TARIFF_SERVICES = Object.keys(
-  OWNER_TARIFF_SERVICE_RULES,
-) as Array<keyof typeof OWNER_TARIFF_SERVICE_RULES>;
-
 export const TARIFF_SERVICE_RULES = {
   [LINEHAUL_SERVICE]: LINEHAUL_RULES,
   [BINDING_ESTIMATE_FEE_SERVICE]: [BINDING_ESTIMATE_FEE_RULE],
   ...OWNER_TARIFF_SERVICE_RULES,
 } as const;
-
-export function mapLinehaulCubicFeetToRule(
-  cubicFeet: number,
-): string | undefined {
-  if (!Number.isFinite(cubicFeet) || cubicFeet < 0) {
-    return undefined;
-  }
-  const whole = Math.floor(cubicFeet);
-  return LINEHAUL_RANGES.find((range) => whole >= range.min && whole <= range.max)
-    ?.label;
-}
 
 export function rulesForTariffService(service: string): readonly string[] {
   return TARIFF_SERVICE_RULES[service as keyof typeof TARIFF_SERVICE_RULES] ?? [];
@@ -77,8 +62,4 @@ export function rulesForTariffService(service: string): readonly string[] {
 
 export function isCatalogTariffPair(service: string, rule: string): boolean {
   return rulesForTariffService(service).includes(rule);
-}
-
-export function isBindingEstimateFeeLabel(value: string): boolean {
-  return /^binding estimate fee$/i.test(value.trim());
 }

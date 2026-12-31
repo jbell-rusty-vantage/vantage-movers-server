@@ -10,7 +10,6 @@
 import { buildDirectoryLookup, type DirectoryLookup } from "./directory";
 
 export const SYNTHETIC_ACCOUNT_ID = "800000000001";
-export const SYNTHETIC_OTHER_ACCOUNT_ID = "800000000002";
 export const SYNTHETIC_COMPANY_DID = "+15550100100";
 export const SYNTHETIC_SALES_DID = "+15550100101";
 export const SYNTHETIC_CUSTOMER = "+15550100200";
@@ -144,55 +143,6 @@ export function outboundUnansweredDeliveries(sessionId = "s-outbound-1") {
   };
 }
 
-/** Internal extension-to-extension call: both sides are account parties. */
-export function internalCallDelivery(sessionId = "s-internal-1", sequence = 1) {
-  return webhookDelivery({
-    uuid: `${sessionId}-u${sequence}`,
-    telephonySessionId: sessionId,
-    sequence,
-    eventTime: at(0),
-    parties: [
-      {
-        id: `p-${sessionId}-caller`,
-        extensionId: SYNTHETIC_USER_EXTENSION.id,
-        direction: "Outbound",
-        status: "Answered",
-        from: { extensionId: SYNTHETIC_USER_EXTENSION.id, extensionNumber: SYNTHETIC_USER_EXTENSION.number, name: SYNTHETIC_USER_EXTENSION.name },
-        to: { extensionId: SYNTHETIC_USER_EXTENSION_B.id, extensionNumber: SYNTHETIC_USER_EXTENSION_B.number, name: SYNTHETIC_USER_EXTENSION_B.name },
-      },
-      {
-        id: `p-${sessionId}-callee`,
-        extensionId: SYNTHETIC_USER_EXTENSION_B.id,
-        direction: "Inbound",
-        status: "Answered",
-        from: { extensionId: SYNTHETIC_USER_EXTENSION.id, extensionNumber: SYNTHETIC_USER_EXTENSION.number, name: SYNTHETIC_USER_EXTENSION.name },
-        to: { extensionId: SYNTHETIC_USER_EXTENSION_B.id, extensionNumber: SYNTHETIC_USER_EXTENSION_B.number, name: SYNTHETIC_USER_EXTENSION_B.name },
-      },
-    ],
-  });
-}
-
-/** Inbound call with no caller id (withheld). */
-export function withheldInboundDelivery(sessionId = "s-withheld-1", status = "Missed") {
-  return webhookDelivery({
-    uuid: `${sessionId}-u1`,
-    telephonySessionId: sessionId,
-    sequence: 1,
-    eventTime: at(0),
-    parties: [
-      {
-        id: `p-${sessionId}-rep`,
-        extensionId: SYNTHETIC_USER_EXTENSION.id,
-        direction: "Inbound",
-        status,
-        from: { name: "Anonymous" },
-        to: { phoneNumber: SYNTHETIC_SALES_DID },
-        missedCall: status === "Missed",
-      },
-    ],
-  });
-}
-
 // ---------------------------------------------------------------------------
 // Detailed Call Log records
 // ---------------------------------------------------------------------------
@@ -235,16 +185,6 @@ export function callLogRecord(input: {
     transport: "PSTN",
     ...(input.legs ? { legs: input.legs } : {}),
   };
-}
-
-/** Tiny synthetic WAV header/payload for CSI-11 stream/digest proofs; contains no real voice. */
-export function syntheticRecordingWav(): Uint8Array {
-  const bytes = Buffer.alloc(48);
-  bytes.write("RIFF", 0); bytes.writeUInt32LE(40, 4); bytes.write("WAVEfmt ", 8);
-  bytes.writeUInt32LE(16, 16); bytes.writeUInt16LE(1, 20); bytes.writeUInt16LE(1, 22);
-  bytes.writeUInt32LE(8000, 24); bytes.writeUInt32LE(16000, 28); bytes.writeUInt16LE(2, 32); bytes.writeUInt16LE(16, 34);
-  bytes.write("data", 36); bytes.writeUInt32LE(4, 40);
-  return bytes;
 }
 
 export function inboundConnectedCallLog(sessionId = "s-inbound-1", overrides: Partial<Parameters<typeof callLogRecord>[0]> = {}) {

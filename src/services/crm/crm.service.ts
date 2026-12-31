@@ -1,6 +1,5 @@
 import type { FormLeadDocument } from "../../models/FormLead";
 import { logger } from "../../logger";
-import { recordCrmFailedDailyOperationsFact } from "../dailyOperations/recordDomainFacts";
 import {
   CRM_FORM_LEAD_ENDPOINT,
   crmEndpointForLog,
@@ -31,7 +30,7 @@ import type { CrmFormLeadPayload, CrmSubmitResult } from "./types";
  */
 export async function submitFormLeadToCrm(
   lead: FormLeadDocument,
-  options: { companyLabel?: string; offline?: boolean } = {},
+  options: { companyLabel?: string } = {},
 ): Promise<CrmSubmitResult> {
   const payload: CrmFormLeadPayload = buildCrmFormLeadPayload(
     lead,
@@ -67,9 +66,14 @@ export async function submitFormLeadToCrm(
     const responseText = await response.text();
     // The gateway can return HTTP 200 with an application-level refusal.
     const receipt = responseText.trim().split(",");
+    const code = receipt[1]?.trim() ?? "";
+    const word = receipt[2]?.trim().toUpperCase();
+    // `81698213,15,DUPLICATE,1,1`: Granot has this customer and handled the repeat. Delivered.
     const ok = response.ok && (receipt.length >= 3
-      ? receipt[1]?.trim() === "0" && receipt[2]?.trim().toUpperCase() === "OK"
+      ? (code === "0" && word === "OK") || word === "DUPLICATE"
       : responseText.trim().toUpperCase() === "OK");
+    // Only Granot's own numbered receipt is a decision. An error page is not.
+    const refused = !ok && response.ok && receipt.length >= 3 && /^\d+$/.test(code);
 
     logger[ok ? "info" : "error"]({
       msg: ok
@@ -85,23 +89,12 @@ export async function submitFormLeadToCrm(
       responseText,
     });
 
-    if (!ok && !options.offline) {
-      await recordCrmFailedDailyOperationsFact({
-        leadId,
-        leadModel: "FormLead",
-        customer_name: lead.name,
-        phone: lead.phone_number,
-        source_company: sourceCompany,
-        detail: `crm_http_${response.status}`,
-      });
-    }
-
     return {
       ok,
       status: response.status,
       responseText,
       payload,
-      safeToRetry: response.status === 429,
+      retryable: !ok && !refused,
     };
   } catch (error) {
     const message =
@@ -119,28 +112,13 @@ export async function submitFormLeadToCrm(
       "CRM form lead submission failed",
     );
 
-    if (!options.offline) await recordCrmFailedDailyOperationsFact({
-      leadId,
-      leadModel: "FormLead",
-      customer_name: lead.name,
-      phone: lead.phone_number,
-      source_company: sourceCompany,
-      detail: message,
-    });
-
     return {
       ok: false,
       status: 0,
       responseText: "",
       payload,
       error: message,
-      safeToRetry: connectionNeverOpened(error),
+      retryable: true,
     };
   }
-}
-
-function connectionNeverOpened(error: unknown): boolean {
-  const cause = error instanceof Error ? error.cause : undefined;
-  return typeof cause === "object" && cause !== null && "code" in cause &&
-    ["ENOTFOUND", "EAI_AGAIN", "ECONNREFUSED", "UND_ERR_CONNECT_TIMEOUT"].includes(String(cause.code));
 }

@@ -18,6 +18,8 @@ const docs: Record<string, RecordData> = {
     cancelled: "cancel",
     lead_model: "FormLead",
     lead_ref: "lead",
+    deposit_amount: 534.06,
+    total_binder_amount: 1002,
     sheet_sync: [{ target: "master_booked", row_number: 24, status: "synced" }],
   },
   CancelledLead: {
@@ -40,6 +42,8 @@ const rows = {
       "Job No": "TEST",
       "Book Date": "2026-05-06",
       "Mongo Lead ID": "lead",
+      "Binder Amount": "$1,002.00",
+      "Deposit Amount": "534.06",
       Cancelled: "cancelled",
     },
   },
@@ -81,7 +85,7 @@ test("fictional linked regression finds moved rows without saved evidence and ch
     pass.targets.map((t) => t.rows[0]).sort((a, b) => a - b),
     [4, 23, 221],
   );
-  for (const field of ["Refund Amount", "Booked", "Cancelled", "Mongo Lead ID", "Lead Mongo ID", "Book Date", "Job No"]) {
+  for (const field of ["Refund Amount", "Deposit Amount", "Binder Amount", "Booked", "Cancelled", "Mongo Lead ID", "Lead Mongo ID", "Book Date", "Job No"]) {
     const fail = await run({ [field]: "" });
     assert.equal(fail.outcome, "Issues");
     assert.ok(fail.targets.some((t) => t.fields.includes(field)));
@@ -126,6 +130,8 @@ test("qualified calls, ordinary bookings, referrals and intentionally hidden lea
                   cells: {
                     "Mongo ID": "booking",
                     "Mongo Lead ID": "",
+                    "Binder Amount": "",
+                    "Deposit Amount": "",
                     "Job No": "TEST",
                     "Book Date": "2026-05-06",
                     Cancelled: "",

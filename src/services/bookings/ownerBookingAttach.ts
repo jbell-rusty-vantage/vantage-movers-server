@@ -19,13 +19,12 @@ import type {
   SourceAssignmentSnapshot,
 } from "../employeeBookings/types";
 import { normalizeComparisonName, normalizeJobNo } from "./bookingIdentity";
+import { notProvidedSourceAssignment, statedBookingSource } from "./bookingSource";
 import type { FullSheetSyncJob } from "../sheetSync";
 
 const NOT_PROVIDED_PHONE = "not provided";
 const NOT_PROVIDED_NORMALIZED_PHONE = "not_provided";
 const UNKNOWN_LEAD_NAME = "Unknown";
-
-export type OwnerBookingOrigin = "owner_booking";
 
 export type OwnerSourceAssignment = SourceAssignmentSnapshot;
 
@@ -35,6 +34,8 @@ export type OwnerPendingMatchExtras = {
   channel?: "call" | "form";
   phoneNumber?: string;
   leadName?: string;
+  /** The Owner's booking form: the exact reason it showed, and whether the cron may still link by job number. */
+  shown?: { reason: string; retry: boolean };
 };
 
 export function isBestRelocationFromSource(
@@ -77,8 +78,10 @@ export async function resolveOwnerSourceAssignment(input: {
   sourceLabel?: string;
   channel: "call" | "form";
 }): Promise<OwnerSourceAssignment> {
+  const stated = statedBookingSource(input.sourceLabel ?? input.sourceCompany);
+  if (!stated) return notProvidedSourceAssignment(input.channel);
   const { assignment } = await resolveLeadSourceAssignment({
-    value: input.sourceLabel ?? input.sourceCompany,
+    value: stated,
     channel: input.channel,
   });
   return {
@@ -198,6 +201,7 @@ export function buildOwnerPendingCasePayload(input: {
   sourceAssignment: OwnerSourceAssignment;
   reason: BookingLeadReconciliationReason;
   candidates?: EvaluatedLeadCandidate[];
+  shown?: OwnerPendingMatchExtras["shown"];
 }) {
   const normalizedJob = normalizeJobNo(input.jobNo) ?? input.jobNo;
   const normalizedPhone =
@@ -238,14 +242,14 @@ export function buildOwnerPendingCasePayload(input: {
             : candidates.length > 0
               ? ("conflict" as const)
               : ("no_match" as const),
-        reason: input.reason,
+        reason: input.shown?.reason ?? input.reason,
         candidate_count: candidates.length,
         candidate_snapshot_hash: hashCandidates(candidates),
         auto_match_policy_version: policy.auto_match_policy_version,
         enabled_auto_match_rules: policy.enabled_auto_match_rules,
       },
     ],
-    retry: buildRetryState(input.reason),
+    retry: input.shown?.retry === false ? { attempt_count: 0 } : buildRetryState(input.reason),
     resolution_history: [],
     revision: 0,
   };
@@ -291,4 +295,3 @@ function hashCandidates(candidates: EvaluatedLeadCandidate[]): string {
     )
     .digest("hex");
 }
-

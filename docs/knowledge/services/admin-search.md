@@ -3,8 +3,8 @@ type: Service
 title: Admin Search Service
 description: Global admin free-text search across the four Lead/Booking/Cancellation resources (production database only), unlike paginated browse.
 tags: [search, admin]
-status: draft
-stale_after: 2026-11-20
+status: current
+stale_after: 2027-03-31
 resource: src/services/admin/adminSearch.service.ts
 applies_to:
   - src/services/admin/adminSearch.service.ts
@@ -18,18 +18,15 @@ sources:
   - id: primary
     resource: src/services/admin/adminSearch.service.ts
   - id: glossary
-    resource: ../CONTEXT.md
+    resource: docs/operations/shared-glossary.md
     title: Platform glossary
-  - id: adr-0001
-    resource: ../docs/adr/0001-mongodb-system-of-record.md
 generated:
   by: process:docs-keeper
   at: 2026-09-04T21:50:00Z
 ---
-**Platform glossary:** [`../../../../CONTEXT.md`](../../../../CONTEXT.md)  
-**ADRs:** [`../../../../docs/adr/`](../../../../docs/adr/) — [0001 Mongo SoR](../../../../docs/adr/0001-mongodb-system-of-record.md)  
+**Platform glossary:** [glossary](../../operations/shared-glossary.md)  
 **Primary code:** `src/services/admin/adminSearch.service.ts`  
-**Domain terms used:** [Admin Dashboard](../../../../CONTEXT.md), [Lead ID](../../../../CONTEXT.md), [Form Lead](../../../../CONTEXT.md), [Call Lead](../../../../CONTEXT.md), [No-Sync Lead](../../../../CONTEXT.md), [Booking](../../../../CONTEXT.md), [Cancellation](../../../../CONTEXT.md), [System of Record](../../../../CONTEXT.md)
+**Domain terms used:** [Admin Dashboard](../../operations/shared-glossary.md), [Lead ID](../../operations/shared-glossary.md), [Form Lead](../../operations/shared-glossary.md), [Call Lead](../../operations/shared-glossary.md), [No-Sync Lead](../../operations/shared-glossary.md), [Booking](../../operations/shared-glossary.md), [Cancellation](../../operations/shared-glossary.md), [System of Record](../../operations/shared-glossary.md)
 
 # Admin Search Service
 
@@ -42,14 +39,14 @@ generated:
 | Param | Default | Notes |
 |-------|---------|-------|
 | `q` | required | Trimmed, min length 1 |
-| `database_scope` | omitted | Transitional: omitted or `production` only. `historical` and `combined` return 400 (the historical database was retired in the 2026-10 slimming). | // pragma: allowlist secret
+| `database_scope` | omitted | Omitted or `production`. `historical` and `combined` return 400. | // pragma: allowlist secret
 | `limit` | `5` | Per resource type **after** scopes are flattened; max 25 |
 
 Unlike browse (`adminBrowse.service.ts`), search has no pagination, date filters, or facet filters — only free-text `q`. Schema uses `.strip()`.
 
 ## Database scope
 
-Every admin read (search, browse, detail, facets, export, Analytics, Overview) reads the live production models from `getAdminModels()` in `adminScope.service.ts`. The historical database and its models were removed (SLIM-03); handlers validate the query before connecting, so a retired scope never reaches Mongo.
+Every admin read (search, browse, detail, facets, export, Analytics, Overview) reads the live production models from `getAdminModels()` in `adminScope.service.ts`.
 
 ## Happy path
 
@@ -93,7 +90,7 @@ Admin browse (`adminBrowse.service.ts`) Form and Call `q` / `name` / `email` / `
 { groups: [{ record_type, items: [{ id, primary_label, secondary_label, badges, href }] }] }
 ```
 
-Items carry no `database_scope`: every hit is a production record. Customers and Agents are not searchable (their browse resources were removed); the Agent catalog serves the Operations Registry.
+Items carry no `database_scope`: every hit is a production record. Customers and Agents are not searchable.
 
 ## Skip / fail paths
 
@@ -112,7 +109,7 @@ Items carry no `database_scope`: every hit is a production record. Customers and
 | Module | Relationship |
 |--------|----------------|
 | `adminScope.service.ts` | `getAdminModels()`: the four production resource models |
-| `adminBrowse.service.ts` | Paginated list/filter/detail. Form/Call **Source Company** filter is exact `source_granularity_key` (plus snapshot / catalog id). Leftover `source_company` is bookmark compatibility only, exact (not substring), and loses when both params are present. Form-leads / call-leads browse accept optional `no_sync`: Yes `{ no_sync: true }`, No `{ no_sync: { $ne: true } }` (missing-field counts as No), omit no clause. Not a global-search filter or badge. Owner desk copy is Hidden from Master Leads; the API field is `no_sync`. Customers and Agents are no longer browse resources: `GET /api/v1/admin/agents` and `/:id` serve the Agent catalog (`{ items }`, honors `include_inactive`) for the Operations Registry. |
+| `adminBrowse.service.ts` | Paginated list/filter/detail. Form/Call **Source Company** filter is exact `source_granularity_key` (plus snapshot / catalog id). Leftover `source_company` is bookmark compatibility only, exact (not substring), and loses when both params are present. Form-leads / call-leads browse accept optional `no_sync`: Yes `{ no_sync: true }`, No `{ no_sync: { $ne: true } }` (missing-field counts as No), omit no clause. Not a global-search filter or badge. Owner desk copy is Hidden from Master Leads; the API field is `no_sync`. Agents are read through the [catalog](./catalog.md). |
 | `adminFacets.service.ts` / `filterCatalog.ts` | Filter Catalog (`catalog`) plus compatibility arrays, production only. `"facets"` invalidation evicts the cache. Catalog rows carry no `origin`. |
 | `adminExport.service.ts` | CSV export for the four Lead/Booking/Cancellation resources. |
 

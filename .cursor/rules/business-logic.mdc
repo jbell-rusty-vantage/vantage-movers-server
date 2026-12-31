@@ -8,35 +8,19 @@ alwaysApply: false
 
 Read the matching Service under [`docs/knowledge/`](../../docs/index.md). This rule keeps only cross-service invariants that are not already in one Service file. Prefer the **docs-keeper** agent so the matching glob-scoped rule and layer stay in sync.
 
-## Three documentation layers
-
-| Layer | Location | Contains |
-|-------|----------|----------|
-| **Domain language** | [`CONTEXT.md`](../../../CONTEXT.md) + [`docs/adr/`](../../../docs/adr/) | What things **are**. No routes, env vars, or step lists. |
-| **Business logic** | `docs/knowledge/**/*.md` | How owner rules manifest in each service. **Link glossary terms; do not redefine.** |
-| **Software logic** | `.cursor/rules/*.mdc` | Folder ownership, thin routes, TEST_MODE, outbox/drainer, TypeScript/testing. |
-
-## Drift policy
-
-| Change type | Update |
-|-------------|--------|
-| New or renamed domain term | Root [`CONTEXT.md`](../../../CONTEXT.md) via `/domain-modeling` |
-| Architectural decision | [`docs/adr/`](../../../docs/adr/) |
-| Service behavior, invariants, routing, side-effect order | Matching `docs/knowledge/**/*.md` |
-| Cross-service structure, env, process mechanics | The `.mdc` whose `globs` already match |
+Where each kind of fact belongs: [documentation maintenance](documentation-maintenance.mdc).
 
 ## Cross-service invariants
 
 - Lead create/update CPL snapshots go through `leads/leadCplResolution.ts` → `operationsRegistry.resolveCpl`. Legacy `cpl.ts` / `cplRate.service.ts` are older reads, not the write-path authority.
 - Preserve traceability from Landing Page or Call Lead Ingestion through CRM, Mongo, Reporting Sheets, booking, cancellation, and Analytics.
 - Do not bypass helpers for Source Company parsing, phone normalization, CPL/Move Type derivation, agent allocation, Duplicate Lead / Form Fill checks, or Sheet Sync scheduling.
-- Duplicates, Unmatched Call Leads, cancellations, and [REDACTED] backfills are high-risk — focused tests or explicit validation notes required. // pragma: allowlist secret
+- Duplicates, Unmatched Call Leads, cancellations, and production backfills are high-risk — focused tests or explicit validation notes required. // pragma: allowlist secret
 
 ## Service index
 
 - Leads: [`form-lead.md`](../../docs/knowledge/services/form-lead.md), [`call-lead.md`](../../docs/knowledge/services/call-lead.md), [`ringcentral-call-lead-qualification.md`](../../docs/knowledge/services/ringcentral-call-lead-qualification.md)
 - Bookings / cancellations: [`bookings.md`](../../docs/knowledge/services/bookings.md), [`cancelled-lead.md`](../../docs/knowledge/services/cancelled-lead.md), [`cancellation-mirror.md`](../../docs/knowledge/services/cancellation-mirror.md), [`customer.md`](../../docs/knowledge/services/customer.md)
 - Search: [`form-lead-search.md`](../../docs/knowledge/services/form-lead-search.md), [`call-lead-search.md`](../../docs/knowledge/services/call-lead-search.md), [`lead-browse.md`](../../docs/knowledge/services/lead-browse.md), [`admin-search.md`](../../docs/knowledge/services/admin-search.md)
-- Integrations: [`sheet-sync.md`](../../docs/knowledge/services/sheet-sync.md), [`google-sheets.md`](../../docs/knowledge/services/google-sheets.md), [`enrichment.md`](../../docs/knowledge/services/enrichment.md), [`domain-commands.md`](../../docs/knowledge/services/domain-commands.md), [`ingestion.md`](../../docs/knowledge/services/ingestion.md), [`operations-registry.md`](../../docs/knowledge/services/operations-registry.md), [`mongodb-backup.md`](../../docs/knowledge/services/mongodb-backup.md)
+- Integrations: [`sheet-sync.md`](../../docs/knowledge/services/sheet-sync.md), [`google-sheets.md`](../../docs/knowledge/services/google-sheets.md), [`enrichment.md`](../../docs/knowledge/services/enrichment.md), [`domain-commands.md`](../../docs/knowledge/services/domain-commands.md), [`operations-registry.md`](../../docs/knowledge/services/operations-registry.md), [`mongodb-backup.md`](../../docs/knowledge/services/mongodb-backup.md)
 - Granot: [`granot-lifecycle-capture.mdc`](granot-lifecycle-capture.mdc) → [`docs/knowledge/granot-lifecycle/`](../../docs/knowledge/granot-lifecycle/)
-- ADR SoR / CRM post: [`0001`](../../../docs/adr/0001-mongodb-system-of-record.md), [`0002`](../../../docs/adr/0002-granot-crm-post-despite-downstream-failures.md)

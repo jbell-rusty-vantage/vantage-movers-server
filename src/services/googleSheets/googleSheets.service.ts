@@ -1,20 +1,15 @@
 import { getCallLeadReportingDecision } from "../leads/callLeadReportingDisposition";
 import { noSyncAppliesToNormalTabs } from "../sheetSync/noSyncLead";
-import { assertLeadTabWritesAllowed } from "../sheetSync/writerFence";
 import { allFormLeadTargets, callLeadTargets, formLeadTargets, staleFormTargets, staleFormTargetKeys, CALL_REPORTING_TARGET_KEYS, FORM_REPORTING_TARGET_KEYS, staleCallTargetKeys } from "./leadReportingTargets";
 import {
   BOOKED_SHEET_HEADERS,
   CANCELLED_SHEET_HEADERS,
   getMasterBookedSheetContainerId,
-  getMasterLeadsSheetContainerId,
-  getSourceLeadSheetContainerId,
   SHEET_TAB_NAMES,
-  SOURCE_COMPANY_CONFIGS,
   type SourceCompany,
 } from "../../config/domain";
 import type { SheetSyncEntry } from "../../models/schemaHelpers";
 import type { SheetSyncUpdateEntry } from "../sheetSync/sheetSyncPersistence";
-import { getSheetsClient } from "./auth";
 import { deleteRowsFromTargets } from "./deleteRows";
 import { bookedLeadToRow } from "./projections/bookedLeadRow";
 import { callLeadToRow } from "./projections/callLeadRow";
@@ -23,10 +18,7 @@ import { formLeadToRow } from "./projections/formLeadRow";
 import { syncRowToTargets } from "./syncRows";
 import {
   getMasterBookedTabs,
-  getMasterLeadsTabs,
-  getSourceLeadTabs,
 } from "./targets";
-import { ensureTabsAndHeaders } from "./tabs";
 import type {
   BookedLeadSheetSource,
   CallLeadSheetSource,
@@ -147,22 +139,4 @@ export async function deleteCancelledLeadFromSheets(cancellation: SyncableDocume
     ],
     ["master_cancelled"],
   );
-}
-
-export async function ensureAllConfiguredSheetTabs(): Promise<void> {
-  await assertLeadTabWritesAllowed();
-  const sheets = getSheetsClient();
-  await ensureTabsAndHeaders(sheets, getMasterLeadsSheetContainerId(), getMasterLeadsTabs());
-  await ensureTabsAndHeaders(sheets, getMasterBookedSheetContainerId(), getMasterBookedTabs());
-
-  for (const source of Object.values(SOURCE_COMPANY_CONFIGS)) {
-    if (!source.leadSheetEnvVar) {
-      continue;
-    }
-    const sourceLeadSheetContainerId = getSourceLeadSheetContainerId(source.slug);
-    if (!sourceLeadSheetContainerId) {
-      continue;
-    }
-    await ensureTabsAndHeaders(sheets, sourceLeadSheetContainerId, getSourceLeadTabs(source.slug));
-  }
 }
